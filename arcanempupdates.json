@@ -3,7 +3,7 @@
     "UpdateStageName": "Fetch ArcaneMP AMP helper",
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
-    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/f750ca83c3b62a338f30f37cc6e2f26967988029/amp_arcanemp.py",
+    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/1908c4c36bfe3da92c7ede87ab453288de491aac/amp_arcanemp.py",
     "UpdateSourceTarget": "amp_arcanemp.py",
     "OverwriteExistingFiles": true,
     "SkipOnFailure": false
@@ -12,7 +12,7 @@
     "UpdateStageName": "Create ArcaneMP server.json when absent",
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
-    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/f750ca83c3b62a338f30f37cc6e2f26967988029/server.json",
+    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/1908c4c36bfe3da92c7ede87ab453288de491aac/server.json",
     "UpdateSourceTarget": "server.json",
     "OverwriteExistingFiles": false,
     "SkipOnFailure": false
@@ -21,7 +21,7 @@
     "UpdateStageName": "Fetch pinned Foundations manifest catalog",
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
-    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/f750ca83c3b62a338f30f37cc6e2f26967988029/foundations-resources.json",
+    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/1908c4c36bfe3da92c7ede87ab453288de491aac/foundations-resources.json",
     "UpdateSourceTarget": "foundations-resources.json",
     "OverwriteExistingFiles": true,
     "SkipOnFailure": false

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0-beta.1 - 2026-11-27
+
 - Add operator installation, custom resource development, and server update/rollback guides and clarify the actual AMP configuration categories.
 - Reject helper operations when invoked as root and require a successful database connectivity preflight before any Foundations update, even if database backups are disabled.
 - Expand local ignore rules for uploaded archives, credentials, SQL dumps, backups, runtime data and logs.

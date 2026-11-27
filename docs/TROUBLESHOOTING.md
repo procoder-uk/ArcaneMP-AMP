@@ -99,7 +99,6 @@ The Generic Module template and helper use these instance-scoped paths consisten
 - Check schema/user/password manually without placing the password in shell history or command arguments. A dedicated user needs privileges only on its instance database.
 - Install `default-mysql-client` on Ubuntu for the `mysql` preflight and `mysqldump` backup commands.
 
-
 - If backup fails, the code update stops before replacing resources. Check free space and database privileges. Keep the backup folder private; SQL dumps contain player data.
 - Each AMP instance should use a separate DB/schema and account. Never open 3306 publicly or publish it from Docker to all interfaces.
 

@@ -98,7 +98,6 @@
     "DisplayName": "Database password",
     "Description": "Use a dedicated least-privilege account scoped to this database.",
     "FieldName": "DatabasePassword",
-
     "InputType": "password",
     "Category": "Foundations Database Settings",
     "DefaultValue": ""
@@ -199,7 +198,6 @@
     "Category": "Foundations General Settings",
     "DefaultValue": ""
   },
-
   {
     "DisplayName": "hmp-activities — Gameplay",
     "Description": "Reusable activity definitions, public group discovery, role composition, readiness, and session lifecycle for HogwartsMP.",
@@ -300,7 +298,6 @@
     "Category": "Custom Resource Replacements",
     "DefaultValue": ""
   },
-
   {
     "DisplayName": "hmp-blips — User Interface",
     "Description": "Owner-scoped map, minimap, compass, search-area, and player tracking markers for HogwartsMP.",
@@ -401,7 +398,6 @@
     "Category": "Custom Resource Replacements",
     "DefaultValue": ""
   },
-
   {
     "DisplayName": "hmp-duels — Gameplay",
     "Description": "Consensual, non-lethal wizard duels built on Foundations activities and composable PvP policy.",
@@ -502,7 +498,6 @@
     "Category": "Custom Resource Replacements",
     "DefaultValue": ""
   },
-
   {
     "DisplayName": "hmp-inventory — Inventory",
     "Description": "Character-scoped custom items and a unified Hogwarts Legacy inventory for HogwartsMP.",
@@ -603,7 +598,6 @@
     "Category": "Custom Resource Replacements",
     "DefaultValue": ""
   },
-
   {
     "DisplayName": "hmp-npcs — Gameplay",
     "Description": "Verified Hogwarts Legacy NPC catalog and resource-scoped spawn lifecycle for HogwartsMP.",
@@ -704,7 +698,6 @@
     "Category": "Custom Resource Replacements",
     "DefaultValue": ""
   },
-
   {
     "DisplayName": "hmp-spells — Gameplay",
     "Description": "Character-scoped spell entitlements, loadouts, policy rules, and advisory cast events for HogwartsMP.",
@@ -805,7 +798,6 @@
     "Category": "Custom Resource Replacements",
     "DefaultValue": ""
   },
-
   {
     "DisplayName": "hmp-gauntlet — Gameplay (optional)",
     "Description": "Cooperative randomized wave survival using Foundations activities, NPCs and interactions; includes its HUD and configuration UI. Requires Foundations v0.12.0 and every listed dependency. Enable in either Full or Custom mode.",

@@ -99,7 +99,6 @@ See [installation](docs/INSTALLATION.md), [custom resource development](docs/CUS
 ## Resource policy
 
 
-
 The 30 upstream resources appear in AMP's **Foundations … Resources** categories, grouped by their official manifest category. Database connection controls are under **Foundations Database Settings**; per-resource custom paths are under **Custom Resource Replacements**. Full mode enables the whole versioned pack; Custom mode applies individual toggles and blocks missing transitive dependencies or cycles. Disabled resources are parked outside active discovery.
 
 Vanilla standalone custom resources use direct child directories under `resources/` with names outside the reserved `hmp-*` namespace. Their manifests, script paths, client asset patterns, dependencies, and version pins are validated. Known legacy/demo overlaps are blocked while Foundations is on; no files are automatically deleted.

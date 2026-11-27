@@ -99,7 +99,6 @@ class ArchiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
 
-
             (root / "ArcaneMPServer").write_bytes(self.fake_x64_elf(b"prefix\x001.15.1\x00b8ce055\x00middle\x0044.1.1\x006cca59a3\x00"))
             (root / "libnode.so.147").write_bytes(self.fake_x64_elf(b"v20.19.0\x00v26.12.1\x00"))
             detected = amp.detect_arcane_runtime(root)
@@ -199,7 +198,6 @@ class ArchiveTests(unittest.TestCase):
 
     def test_uploaded_archive_action_rejects_path_outside_instance(self):
         with tempfile.TemporaryDirectory() as temp:
-
             root = Path(temp) / "instance"
 
             root.mkdir()
@@ -300,7 +298,6 @@ class ResourceAndConfigTests(unittest.TestCase):
             (resource / "sentinel").write_text("preserve-code", encoding="utf-8")
             (root / "data").mkdir()
             (root / "data" / "hmp-gauntlet.json").write_text("preserve-config", encoding="utf-8")
-
             amp.reconcile_gamemode_selection(root, {})
             self.assertEqual("preserve-code", (root / "foundations-disabled" / "hmp-gauntlet" / "sentinel").read_text())
 
@@ -401,7 +398,6 @@ class ResourceAndConfigTests(unittest.TestCase):
     def test_compatibility_check_reads_release_matrix_and_rejects_old_host(self):
         matrix = b"| HogwartsMP scripting host | `1.11` or newer | Supported |\n| MafiaHub Framework | `16.2.0` or newer | Supported |\n"
         runtime = {"arcane_version": "1.15.1", "mafiahub_framework_version": "16.2.0", "node_version": "26.12.1"}
-
         response = BytesIO(matrix)
         with patch("amp_arcanemp.urllib.request.urlopen", return_value=response):
             self.assertEqual("v0.12.0", amp.validate_foundations_compatibility("v0.12.0", runtime))
@@ -502,7 +498,6 @@ class ResourceAndConfigTests(unittest.TestCase):
             root = Path(temp)
             self.populate_foundations(root, "0.11.0")
             (root / "resources" / "hmp-gauntlet").mkdir()
-
             (root / "resources" / "hmp-gauntlet" / "custom-sentinel").write_text("custom game code")
             self.write_resource(root, "custom-one")
             (root / "resources" / "custom-one" / "player-data.json").write_text("keep")
@@ -603,7 +598,6 @@ class ResourceAndConfigTests(unittest.TestCase):
                  patch("amp_arcanemp.check_database", return_value={"database": "hogwartsmp", "password": "secret", "host": "127.0.0.1", "port": "3306", "user": "hogwartsmp"}), \
                  patch("amp_arcanemp.backup_before_update", side_effect=amp.IntegrationError("simulated SQL backup failure")), \
                  patch("amp_arcanemp.download", side_effect=fake_download):
-
                 with self.assertRaisesRegex(amp.IntegrationError, "SQL backup failure"):
                     amp.install_foundations(root, "v0.12.0", update=True)
             self.assertEqual(old_manifest, (root / "resources" / "hmp-core" / "package.json").read_bytes())
@@ -704,7 +698,6 @@ class TemplateTests(unittest.TestCase):
         prohibited_names = {".env", "server-linux.zip"}
         offenders = [path for path in paths if Path(path).name.lower() in prohibited_names
                      or Path(path).name.lower().startswith(".env.")
-
                      or Path(path).suffix.lower() in prohibited_suffixes]
         self.assertEqual([], offenders, f"Runtime archives, binaries, or private data must not be tracked: {offenders}")
 
@@ -805,7 +798,6 @@ class TemplateTests(unittest.TestCase):
 
     def test_embedded_amp_json_values_are_valid(self):
         kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
-
         pairs = [line.split("=", 1) for line in kvp.splitlines() if "=" in line and not line.startswith("#")]
         keys = [key for key, _value in pairs]
         self.assertEqual(len(keys), len(set(keys)), "KVP template must not repeat keys")
@@ -905,7 +897,6 @@ class TemplateTests(unittest.TestCase):
                 self.assertEqual(2, amp.main())
                 self.assertIn("did not substitute", stderr.getvalue())
                 self.assertIn(field, stderr.getvalue())
-
 
     def test_environment_substitution_validates_booleans_but_keeps_password_literals(self):
         password = 'P@ss$word! \'quoted\' "x" \\ {{literal}} tail'
@@ -1007,7 +998,6 @@ class TemplateTests(unittest.TestCase):
 
             full_base_dir = str(app_root) + "/"
             launch_args = values["App.CommandLineArgs"].replace("{{$FullBaseDir}}", full_base_dir)
-
             self.assertEqual(f'"{app_root}/amp_arcanemp.py" run --root "{full_base_dir}"', launch_args)
             update_executable = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))[-1]
             self.assertEqual("/usr/bin/python3", update_executable["UpdateSourceData"])

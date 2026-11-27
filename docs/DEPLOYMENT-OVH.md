@@ -98,7 +98,6 @@ Do this only after vanilla startup and connectivity work. Foundations supports M
 3. Create a dedicated empty schema and least-privilege login. In the local MariaDB shell (`sudo mariadb`), substitute a strong unique password in your terminal; never paste it into Git, this guide, or a public issue:
 
    ```sql
-
    CREATE DATABASE hogwartsmp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    CREATE USER 'hogwartsmp'@'127.0.0.1' IDENTIFIED BY 'REPLACE_WITH_A_UNIQUE_SECRET';
    GRANT ALL PRIVILEGES ON hogwartsmp.* TO 'hogwartsmp'@'127.0.0.1';

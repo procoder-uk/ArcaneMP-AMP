@@ -736,6 +736,37 @@ class TemplateTests(unittest.TestCase):
             if param:
                 self.assertIn(param, server)
 
+    def test_repository_refresh_metadata_is_internally_consistent(self):
+        """Guard repository identity and the files AMP needs to refresh a template.
+
+        This validates our published metadata only. AMP's internal existing-instance
+        repository lookup is not part of this repository and cannot be simulated here.
+        """
+        repository = json.loads(Path("manifest.json").read_text(encoding="utf-8"))
+        values = dict(
+            line.split("=", 1)
+            for line in Path("arcanemp.kvp").read_text(encoding="utf-8").splitlines()
+            if "=" in line and not line.startswith("#")
+        )
+
+        self.assertEqual("f98d7fc7-0124-41b3-9884-04cdab15ad29", repository["id"])
+        self.assertEqual("https://github.com/procoder-uk/ArcaneMP-AMP.git", repository["origin"])
+        self.assertEqual("https://github.com/procoder-uk/ArcaneMP-AMP", repository["url"])
+        self.assertEqual("", repository["prefix"])
+
+        # The fetched cache name observed on AMP is owner-repo-branch. This
+        # guards our expected source identity, not AMP's internal lookup code.
+        repo_slug = repository["origin"].removeprefix("https://github.com/").removesuffix(".git").replace("/", "-")
+        expected_source = f"{repo_slug}-main"
+        self.assertEqual("procoder-uk-ArcaneMP-AMP-main", expected_source)
+        self.assertNotIn("--main", expected_source)
+        self.assertEqual("489e2846-a995-4a2a-aed7-9aac1b1084b7", values["Meta.AppConfigId"])
+        self.assertEqual("arcanempconfig.json", values["Meta.ConfigManifest"])
+        self.assertEqual("arcanempmetaconfig.json", values["Meta.MetaConfigManifest"])
+        self.assertEqual("arcanemp.kvp", values["Meta.ConfigRoot"])
+        for filename in (values["Meta.ConfigManifest"], values["Meta.MetaConfigManifest"], values["Meta.ConfigRoot"]):
+            self.assertTrue(Path(filename).is_file(), f"AMP refresh source file is missing: {filename}")
+
     def test_foundations_resource_controls_match_all_upstream_catalog_entries(self):
         catalog = amp.foundations_catalog()
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
@@ -1076,6 +1107,7 @@ class TemplateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
 
 
 

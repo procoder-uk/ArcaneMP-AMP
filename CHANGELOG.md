@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the AMP 2.8 Generic Module `DeploymentTemplates/--main` refresh failure, preserve the repository and application identifiers, and add a metadata-consistency test. No template-side fix or `Meta.ConfigVersion` increment was made because public AMP documentation and the matching support report do not establish a safe cause or repair.
 - Rename the AMP settings category to **Server and Framework Updates** and add selector-safety tests for every category and field identifier.
 - Fix AMP custom-setting interpolation: use `{{SettingName}}` for Generic Module `AppSettings` in environment variables and update executable arguments, retain `$` only for built-in AMP values, and fail clearly when AMP passes unresolved placeholders or invalid booleans.
 - Add regression coverage for update-action selection, all Foundations toggles/replacements, empty optional fields, paths containing spaces, special-character database passwords, unresolved tokens, and launch/update setting propagation.
@@ -50,6 +51,7 @@
 - Add safe manual archive import, AMP-managed port configuration, and live stdio integration.
 - Add optional Foundations installation, pinned releases, dependency checks, database validation, backups, and reversible disable behavior.
 - Add CI and integration helper tests.
+
 
 
 

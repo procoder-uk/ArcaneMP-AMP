@@ -8,6 +8,25 @@ Use the AMP instance console and Update output first. Do not paste server tokens
 - Check the main instance log for manifest fetch errors. The repository needs root-level `manifest.json` and matching lower-case KVP/config/port/update files.
 - Confirm AMP is version 2.8.0.10 or newer and that the Create Instance host is Linux x86-64.
 
+## Refresh Configuration looks for `DeploymentTemplates/--main`
+
+An error such as `Config manifest file does not exist: Plugins/ADSModule/DeploymentTemplates/--main/arcanempconfig.json` means AMP's existing-instance refresh step is looking under a different repository-cache directory than the one it fetched. The expected cache directory for `procoder-uk/ArcaneMP-AMP:main` is `procoder-uk-ArcaneMP-AMP-main`.
+
+The repository metadata has been checked against the cached template: `manifest.json` has the matching GitHub origin and URL, while `arcanemp.kvp` points to the existing config, metaconfig, and KVP filenames and retains the existing application UUID. The repository prefix is empty to keep the requested display label. CubeCoders documents `prefix` as the creator-selected prefix shown for newly listed configs; it does not document the internal lookup used by Refresh Configuration. A separate community template with a non-empty `omsi` prefix has reported the same `--main` path failure, so the available evidence does not establish that this repository's empty prefix caused it.
+
+CubeCoders support has a separate report of this exact class of failure on AMP 2.8.0.8: its owner and repository are missing from the lookup path although the correct cache directory and `Meta.OriginalSource` are present. That report did not establish AMP's internal cause. Earlier AMP release notes also mention a fix for a related Generic Module `-main` source-path error, but do not document this current refresh failure's resolution. See the [CubeCoders support report](https://discourse.cubecoders.com/t/unable-to-upgrade-own-custom-instance-state-3/43504) and [AMP 2.6.2.2 release notes](https://discourse.cubecoders.com/t/amp-phobos-2-6-2-release-notes/28134).
+
+**No safe template-side repair is verified.** Do not create a `--main` directory, rename the fetched cache directory, change repository/application UUIDs, edit `Meta.OriginalSource`, or recreate the instance. Those actions do not correct AMP's lookup and can make future refreshes harder. The `Meta.ConfigVersion` field is still `1`: the current Generic Module documentation does not define a required incrementing policy or describe it as a refresh-source selector, so this value was not changed speculatively.
+
+Safe handling for an affected existing instance:
+
+1. Keep the existing instance and its application data in place. Before any later configuration refresh or template migration, take and verify an AMP backup that includes the instance data directory; separately retain the uploaded runtime archive if it is still available.
+2. In the ADS configuration repository list, verify the entry is exactly `procoder-uk/ArcaneMP-AMP:main` and that Fetch Latest completes. Confirm the on-disk fetched directory remains `procoder-uk-ArcaneMP-AMP-main` and contains `arcanempconfig.json`, `arcanempmetaconfig.json`, and `arcanemp.kvp`.
+3. Leave the instance's `Meta.OriginalSource`, repository ID, application UUID, `Meta.ConfigVersion`, and copied settings unchanged. Do not retry a destructive recreation as a workaround. If Refresh Configuration still reports `--main`, stop there and send CubeCoders support the sanitized ADS deployment log, AMP build number, repository entry, and the cache-directory listing.
+4. After CubeCoders confirms a fix for the AMP build, take a fresh backup, update AMP/ADS as directed, fetch the repository again, and refresh the existing instance. Then verify `server.json`, port/token/password settings, Foundations selections, custom resources, runtime files, backups, and player data before starting it.
+
+The regression test for repository metadata checks only our source URLs, IDs, filenames, and expected cache name. It cannot reproduce or certify AMP's proprietary Refresh Configuration lookup.
+
 ## AMP cannot save `amp_arcanemp.py` during Update
 
 - The third deployment log confirms AMP joins `App.RootDir`, `UpdateSourceTarget`, and the URL-derived filename. The old `App.RootDir={{$FullBaseDir}}` was not expanded in this path operation, and `UpdateSourceTarget=GenericApplication` appended another directory. Do not add the app directory as an update target when it is already the configured root.
@@ -114,6 +133,7 @@ The Generic Module template and helper use these instance-scoped paths consisten
 - The template uses readable/writable STDIO and sends `stop` as the AMP exit string. Confirm the upstream server still supports this command and that console output is not redirected by another wrapper.
 - Use AMP's normal stop action, not `kill -9`; inspect the final output for the ArcaneMP shutdown confirmation.
 - If the server process exits but AMP shows stale state, capture AMP's instance and ADS logs with secrets removed. This requires live AMP diagnosis; repository tests cannot exercise AMP's process supervisor.
+
 
 
 

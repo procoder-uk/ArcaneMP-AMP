@@ -1174,12 +1174,6 @@ def install_gamemodes(root: Path, tag: str, selected: set[str], update: bool) ->
     normalized = tag if tag.startswith("v") else "v" + tag
     if normalized != "v" + version:
         raise IntegrationError(f"Unsupported gamemode upgrade {normalized}; the pinned catalog only supports v{version}")
-    release, _core_asset = foundations_release(normalized)
-    assets = release.get("assets", [])
-    asset_name = catalog["compatibility"].get("gamemodeReleaseAsset")
-    asset = next((item for item in assets if item.get("name") == asset_name), None)
-    if not asset or not asset.get("browser_download_url"):
-        raise IntegrationError(f"Foundations release {normalized} has no official {asset_name} archive")
     managed = set(read_state(root).get("managed_gamemodes", []))
     live, parked = root / "resources", root / "foundations-disabled"
     for name in selected:
@@ -1189,6 +1183,14 @@ def install_gamemodes(root: Path, tag: str, selected: set[str], update: bool) ->
             raise IntegrationError(f"Refusing to replace unowned gamemode {name}; move or back it up first")
         if (live / name).exists() and (parked / name).exists():
             raise IntegrationError(f"Both active and parked copies exist for {name}; resolve the collision before updating")
+    # Reject unsafe ownership/collision states before making a network request.
+    # This keeps recovery actionable even when GitHub is unavailable or rate-limited.
+    release, _core_asset = foundations_release(normalized)
+    assets = release.get("assets", [])
+    asset_name = catalog["compatibility"].get("gamemodeReleaseAsset")
+    asset = next((item for item in assets if item.get("name") == asset_name), None)
+    if not asset or not asset.get("browser_download_url"):
+        raise IntegrationError(f"Foundations release {normalized} has no official {asset_name} archive")
     temp = Path(tempfile.mkdtemp(prefix=".arcanemp-gamemode-download-", dir=root))
     stage = Path(tempfile.mkdtemp(prefix=".arcanemp-gamemode-stage-", dir=root))
     old = Path(tempfile.mkdtemp(prefix=".arcanemp-gamemode-old-", dir=root))

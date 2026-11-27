@@ -5,6 +5,7 @@
 - Audit ArcaneMP 1.15.1 against the official HMP Foundations v0.12.0 matrix and source manifests; document the HogwartsMP-to-ArcaneMP lineage, Framework/Node requirements, asset loading, legacy overlaps, and unverified live behavior.
 - Preserve separate ownership records for the official core pack and optional gamemode pack during resource reconciliation, preventing unrelated updates from misclassifying resources.
 - Refuse to take ownership of pre-existing optional gamemode directories during install/reconciliation; keep unowned resource content intact and require a deliberate move before official adoption.
+- Check gamemode ownership and active/parked collisions before requesting release metadata, so safe local refusals remain clear during GitHub outages or rate limits.
 - Add a pinned 30-resource catalog with categories, descriptions, dependencies, priorities, exports, scripts, client files, and the official release archive digest; reject unsupported mixed-version upgrades.
 - Catalog the two actual v0.12.0 separately packaged gamemodes (`hmp-gauntlet`, `hmp-quidditch`), add default-off AMP toggles, exact pack/manifest/digest checks, dependency closure, safe parking, and startup status output.
 - Clarify that ArcaneMP 1.15.1 meets the Foundations v0.12.0 published HogwartsMP 1.11+ numeric floor by product-lineage inference; no exact ArcaneMP 1.15.1 matrix row or live runtime confirmation is claimed.

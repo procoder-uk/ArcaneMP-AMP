@@ -18,7 +18,7 @@ The uploaded `server-linux.zip` contains the official runtime layout with `Arcan
 - Foundations Disabled, Full (30 core resources), and Custom modes, with every upstream core-resource toggle and both separately packaged official gamemode toggles, dependency graph validation, replacement contracts, and version-pinned installation.
 - Runtime version detection from the imported binary plus ArcaneMP's local `GET /` information API; no manually typed server version.
 - SHA-256 verification of the official Foundations v0.12.0 pack and preservation of existing data/configuration.
-- Database preflight using the installed `mysql` CLI, private/loopback address validation, and optional `mysqldump` backups.
+- A separate **Database Setup** category for private MySQL connection details, explicit database validation, protected backups, and opt-in database access for standalone custom resources.
 - Dependency and built-script validation for Foundations and standalone resources. ArcaneMP's own manifest loader remains responsible for runtime dependency ordering.
 - Reversible Foundations disable: all active `hmp-*` resources, including a manually installed partial pack, are parked outside the loader's `resources/` tree and restored when re-enabled. Player data, databases, resource config, and custom resources are not deleted.
 - Previous Foundations code is retained under `backups/` after pack updates. Database migrations are forward-only; restore a matching SQL backup if a code rollback also needs the database schema reversed.
@@ -32,7 +32,7 @@ AMP provides per-instance start/stop/restart, live console, CPU/RAM monitoring, 
 - AMP instance process runs as a non-root account. Startup refuses root.
 - `python3` on the AMP host (Ubuntu's system Python is used as the launcher/helper runtime).
 - ArcaneMP's documented Ubuntu runtime packages: `ca-certificates`, `libcurl4t64`, `libssh2-1`, `libssl3t64`, `libstdc++6`, `zlib1g`, and `unzip`. The uploaded archive supplies its matching `libnode.so.*`; keep it beside `ArcaneMPServer` and `crashpad_handler`.
-- For Foundations, MySQL 8.x or MariaDB 10.6+ on loopback or a private network; `mysql-client` is required for authenticated preflight and `mysqldump` backups.
+- For database-backed Foundations/custom resources, MySQL 8.x or MariaDB 10.6+ on loopback or a private network; `mysql-client` is required for authenticated preflight and `mysqldump` backups.
 - A compatible official ArcaneMP Linux server archive uploaded by the operator.
 - Foundations version compatible with the ArcaneMP runtime. Check the upstream compatibility matrix before changing the pinned version.
 
@@ -85,6 +85,16 @@ Choose a mode under **Foundations → General Settings**:
 - **Custom**: select resources individually. The core trio (`hmp-mysql`, `hmp-lib`, `hmp-core`) is required. Optional dependency closure and load priorities are validated. Each resource can use its official version or an instance-relative custom replacement path.
 
 To enable Foundations, first start vanilla once so the server API version can be detected. Then configure an empty MySQL 8.x/MariaDB 10.6+ database and a database-scoped user, select Full or Custom, and run AMP **Update**. Compatibility is checked against the official matrix and the core/gamemode archive SHA-256 digests are pinned. Example JSON files are copied to `data/` only when absent. The helper checks DB connectivity before framework startup and does not open a database port.
+
+## Database Setup
+
+Connection settings now live in the separate **Database Setup** sidebar category; the `hmp-mysql` resource toggle remains under **Foundations → Database Settings**. The setting fields keep their existing identifiers, so refreshing an existing instance retains their values. Selecting a host, schema or username does not create a database service, schema, account or grants. AMP has no integrated database provisioning interface ([CubeCoders support response](https://discourse.cubecoders.com/t/is-there-a-built-in-mysql-database-intergration/8191)), though the official [AMPTemplates MariaDB template](https://github.com/CubeCoders/AMPTemplates/blob/main/mariadb.kvp) can run MariaDB as a separate AMP service instance. It does not create this game instance's schema or user automatically. That template currently declares `App.ApplicationIPBinding=0.0.0.0`; administrators must review and restrict its binding/firewall before starting it, rather than assuming the template is private by default.
+
+Prefer an already-managed private database or a separately administered database container on an isolated/private network. Avoid binding/publishing port 3306 on public interfaces; do not add it to UFW or OVH firewall rules. The per-instance helper rejects public-address database endpoints. If the existing host MariaDB service is used, it must be installed/administered by the host administrator rather than the unprivileged game instance. Give each ArcaneMP instance its own schema and least-privilege account.
+
+Use **Validate database connection** in **Server and Framework Updates → Update operation**, save, then click **Status → Update** to run an authenticated `SELECT 1` check. **Back up database now** performs a private mode-0600 `mysqldump` under the instance's `backups/` directory even if automatic pre-update backups are disabled. Automatic backup before Foundations updates is controlled by the separate checkbox in **Database Setup**. Foundations remains off by default; when both Foundations and **Enable database for standalone custom resources** are off, the helper neither requires a DB nor passes `HMP_MYSQL_*` credentials to ArcaneMP. Enable that opt-in only if an enabled standalone custom resource consumes those variables.
+
+Foundations resource code may run its own schema migrations on server startup. The integration backs up before an automatic framework code update/first startup after a code change when backup is enabled, and provides the manual backup action. It does not run migrations itself, provision schemas, or automatically restore SQL. Code rollback does not reverse migrations; stop the game server and restore the matching SQL dump using a database administrator's client if schema rollback is needed. Never put a database password on a command line or in source control.
 
 The two official optional v0.12.0 gamemodes are **hmp-gauntlet** (cooperative wave survival) and **hmp-quidditch** (server-authoritative Quidditch). Each has an independent AMP toggle in **Foundations → Gamemodes**, stays pinned to the same version as the core pack, and is parked outside active resource discovery when disabled.
 

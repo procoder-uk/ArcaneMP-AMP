@@ -720,7 +720,7 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual("Foundations", framework[0]["Category"])
         self.assertEqual("General Settings:settings:1", framework[0]["Subcategory"])
         categories = {setting.get("Category") for setting in config}
-        self.assertEqual({"Server Settings", "Server and Framework Updates", "Foundations"}, categories)
+        self.assertEqual({"Server Settings", "Server and Framework Updates", "Foundations", "Database Setup"}, categories)
         self.assertEqual("server.json", meta[0]["ConfigFile"])
         self.assertEqual("", repository["prefix"])
         kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
@@ -759,8 +759,7 @@ class TemplateTests(unittest.TestCase):
         expected_fields = {
             "EnableFoundations", "AutoInstallFoundations", "AutoUpdateFoundations",
             "EnableCustomResources", "FoundationsMode", "AdminBootstrapSecret",
-            "FoundationsVersion", "DatabaseHost", "DatabasePort", "DatabaseName",
-            "DatabaseUsername", "DatabasePassword", "BackupDatabaseBeforeUpdates",
+            "FoundationsVersion",
         }
         for resource in catalog["resources"]:
             slug = re.sub(r"[^A-Za-z0-9]", "_", resource["name"])
@@ -782,18 +781,42 @@ class TemplateTests(unittest.TestCase):
         expected_defaults = {
             "EnableFoundations": "0", "AutoInstallFoundations": "0", "AutoUpdateFoundations": "0",
             "EnableCustomResources": "1", "FoundationsMode": "full", "AdminBootstrapSecret": "",
-            "FoundationsVersion": "auto", "DatabaseHost": "127.0.0.1", "DatabasePort": "3306",
-            "DatabaseName": "hogwartsmp", "DatabaseUsername": "hogwartsmp", "DatabasePassword": "",
-            "BackupDatabaseBeforeUpdates": "1",
+            "FoundationsVersion": "auto",
         }
         for field_name, default_value in expected_defaults.items():
             self.assertEqual(default_value, by_name[field_name]["DefaultValue"], field_name)
-        self.assertEqual("Database Settings:dns:2", by_name["BackupDatabaseBeforeUpdates"]["Subcategory"])
         self.assertEqual("General Settings:settings:1", by_name["AutoUpdateFoundations"]["Subcategory"])
         self.assertEqual("General Settings:settings:1", by_name["FoundationsVersion"]["Subcategory"])
         for setting in foundation_settings:
             if setting["FieldName"].endswith("_Replacement"):
                 self.assertEqual("", setting["DefaultValue"], setting["FieldName"])
+
+    def test_database_setup_category_preserves_database_identifiers_and_hmp_mysql_resource(self):
+        config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
+        db_settings = [item for item in config if item["Category"] == "Database Setup"]
+        self.assertEqual(1, len({item["Category"] for item in db_settings}))
+        self.assertEqual({
+            "DatabaseHost", "DatabasePort", "DatabaseName", "DatabaseUsername",
+            "DatabasePassword", "BackupDatabaseBeforeUpdates", "EnableDatabaseForCustomResources",
+        }, {item["FieldName"] for item in db_settings})
+        by_name = {item["FieldName"]: item for item in config}
+        self.assertEqual("127.0.0.1", by_name["DatabaseHost"]["DefaultValue"])
+        self.assertEqual("3306", by_name["DatabasePort"]["DefaultValue"])
+        self.assertEqual("hogwartsmp", by_name["DatabaseName"]["DefaultValue"])
+        self.assertEqual("hogwartsmp", by_name["DatabaseUsername"]["DefaultValue"])
+        self.assertEqual("", by_name["DatabasePassword"]["DefaultValue"])
+        self.assertEqual("1", by_name["BackupDatabaseBeforeUpdates"]["DefaultValue"])
+        self.assertEqual("0", by_name["EnableDatabaseForCustomResources"]["DefaultValue"])
+        self.assertEqual("Foundations", by_name["Resource_hmp_mysql_Enabled"]["Category"])
+        self.assertEqual("Database Settings:dns:2", by_name["Resource_hmp_mysql_Enabled"]["Subcategory"])
+
+    def test_database_setup_controls_are_mapped_and_update_operation_is_available(self):
+        config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
+        update = next(item for item in config if item["FieldName"] == "UpdateAction")
+        self.assertEqual("check-database", update["EnumValues"]["Validate database connection"])
+        self.assertEqual("backup-database", update["EnumValues"]["Back up database now"])
+        self.assertIn("HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES", amp.update_setting_allowlist())
+        self.assertEqual("EnableDatabaseForCustomResources", amp.amp_setting_field_map()["HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES"])
 
     def test_repository_refresh_metadata_is_internally_consistent(self):
         """Guard repository identity and the files AMP needs to refresh a template.
@@ -910,6 +933,7 @@ class TemplateTests(unittest.TestCase):
         update_args = update_sources[3]["UpdateSourceArgs"]
         self.assertIn("HMP_AMP_FOUNDATIONS_MODE", update_args)
         self.assertIn("HMP_AMP_RESOURCE_HMP_CORE_ENABLED", update_args)
+        self.assertIn("HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES={{EnableDatabaseForCustomResources}}", update_args)
 
         self.assertIn("HMP_AMP_IMPORT_ARCHIVE_SHA256={{ImportArchiveSHA256}}", update_args)
         self.assertNotIn("HMP_MYSQL_PASSWORD", update_args)
@@ -920,7 +944,7 @@ class TemplateTests(unittest.TestCase):
         action = next(setting for setting in config if setting["FieldName"] == "UpdateAction")
         self.assertEqual("Server and Framework Updates", action["Category"])
         self.assertEqual("reconcile", action["DefaultValue"])
-        self.assertEqual({"check-updates", "reconcile", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations"}, set(action["EnumValues"].values()))
+        self.assertEqual({"check-updates", "reconcile", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations", "check-database", "backup-database"}, set(action["EnumValues"].values()))
         self.assertIn("Status > Update", action["Description"])
         self.assertTrue(any(setting["FieldName"] == "ImportArchivePath" and setting["Category"] == action["Category"] for setting in config))
         self.assertTrue(any(setting["FieldName"] == "ImportArchiveSHA256" and setting["Category"] == action["Category"] for setting in config))
@@ -932,6 +956,7 @@ class TemplateTests(unittest.TestCase):
         self.assertIn('"{{$FullBaseDir}}amp_arcanemp.py" update --root "{{$FullBaseDir}}"', executable["UpdateSourceArgs"])
         self.assertIn('--action "{{UpdateAction}}"', executable["UpdateSourceArgs"])
         self.assertIn("HMP_AMP_IMPORT_ARCHIVE={{ImportArchivePath}}", executable["UpdateSourceArgs"])
+        self.assertIn("HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES={{EnableDatabaseForCustomResources}}", executable["UpdateSourceArgs"])
         self.assertNotIn("HMP_MYSQL_PASSWORD", executable["UpdateSourceArgs"])
         self.assertNotIn("UpdateSourceWorkingDirectory", executable)
 
@@ -959,6 +984,7 @@ class TemplateTests(unittest.TestCase):
             captured_environment = {}
             argv = ["amp_arcanemp.py", "update", "--root", str(root), "--action", "check-updates",
                     "--setting", "HMP_AMP_ENABLE_FOUNDATIONS=0",
+                    "--setting", "HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES=1",
                     "--setting", "HMP_AMP_IMPORT_ARCHIVE=uploads/server files.zip",
                     "--setting", "HMP_AMP_IMPORT_ARCHIVE_SHA256=",
                     "--setting", "HMP_AMP_RESOURCE_HMP_CORE_ENABLED=1",
@@ -970,6 +996,7 @@ class TemplateTests(unittest.TestCase):
             self.assertEqual(0, result)
             update_action.assert_called_once_with(root.resolve(), "check-updates")
             self.assertEqual("0", captured_environment["HMP_AMP_ENABLE_FOUNDATIONS"])
+            self.assertEqual("1", captured_environment["HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES"])
             self.assertEqual("uploads/server files.zip", captured_environment["HMP_AMP_IMPORT_ARCHIVE"])
             self.assertEqual("", captured_environment["HMP_AMP_IMPORT_ARCHIVE_SHA256"])
             self.assertEqual("1", captured_environment["HMP_AMP_RESOURCE_HMP_CORE_ENABLED"])
@@ -1127,6 +1154,70 @@ class TemplateTests(unittest.TestCase):
                 amp.run_server(root)
             check_database.assert_not_called()
             execute.assert_called_once()
+            for name in ("HMP_MYSQL_HOST", "HMP_MYSQL_PORT", "HMP_MYSQL_DATABASE", "HMP_MYSQL_USER", "HMP_MYSQL_PASSWORD"):
+                self.assertNotIn(name, execute.call_args.kwargs["env"])
+
+    def test_standalone_custom_resources_can_opt_in_to_database_without_foundations(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "ArcaneMPServer").write_bytes(b"fixture")
+            (root / "ArcaneMPServer").chmod(0o755)
+            values = {
+                "HMP_AMP_ENABLE_FOUNDATIONS": "0", "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "1",
+                "HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES": "1",
+                "HMP_MYSQL_HOST": "127.0.0.1", "HMP_MYSQL_PORT": "3306",
+                "HMP_MYSQL_DATABASE": "customdb", "HMP_MYSQL_USER": "customuser",
+                "HMP_MYSQL_PASSWORD": "custom-secret",
+            }
+            with patch.dict(os.environ, values, clear=False), \
+                 patch("amp_arcanemp.os.geteuid", return_value=1000, create=True), \
+                 patch("amp_arcanemp.os.chdir"), patch("amp_arcanemp.subprocess.Popen") as execute, \
+                 patch("amp_arcanemp.check_database", return_value={"host": "127.0.0.1", "port": "3306", "database": "customdb", "user": "customuser", "password": "custom-secret"}) as check_database:
+                child = execute.return_value
+                child.stdout = StringIO("")
+                child.wait.return_value = 0
+                amp.run_server(root)
+            check_database.assert_called_once()
+            env = execute.call_args.kwargs["env"]
+            self.assertEqual("custom-secret", env["HMP_MYSQL_PASSWORD"])
+            self.assertEqual("customdb", env["HMP_MYSQL_DATABASE"])
+
+    def test_manual_database_backup_is_explicit_and_password_stays_out_of_argv(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            cfg = {"host": "127.0.0.1", "port": "3306", "database": "hogwartsmp", "user": "hmpuser", "password": "special-secret"}
+            captured = {}
+
+            def fake_dump(command, *, env, stdout, **_kwargs):
+                captured["command"] = command
+                captured["env"] = env
+                stdout.write(b"-- SQL backup fixture\n")
+                return subprocess.CompletedProcess(command, 0)
+
+            with patch.dict(os.environ, {"HMP_AMP_BACKUP_DATABASE": "0"}, clear=False), \
+                 patch("amp_arcanemp.shutil.which", return_value="/usr/bin/mysqldump"), \
+                 patch("amp_arcanemp.subprocess.run", side_effect=fake_dump):
+                amp.backup_before_update(root, cfg, force=True)
+            backups = list((root / "backups").glob("*.sql"))
+            self.assertEqual(1, len(backups))
+            self.assertEqual(0o600, stat.S_IMODE(backups[0].stat().st_mode))
+            self.assertEqual("special-secret", captured["env"]["MYSQL_PWD"])
+            self.assertNotIn("special-secret", " ".join(captured["command"]))
+
+    def test_database_update_actions_validate_and_back_up_only_on_explicit_selection(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            db = {"host": "127.0.0.1", "port": "3306", "database": "hogwartsmp", "user": "hmpuser", "password": "secret"}
+            with patch("amp_arcanemp.require_server_stopped"), \
+                 patch("amp_arcanemp.check_database", return_value=db) as check_database, \
+                 patch("amp_arcanemp.backup_before_update") as backup:
+                amp.update_action(root, "check-database")
+                check_database.assert_called_once()
+                backup.assert_not_called()
+                check_database.reset_mock()
+                amp.update_action(root, "backup-database")
+                check_database.assert_called_once()
+                backup.assert_called_once_with(root, db, force=True)
 
     def test_foundations_launch_fails_before_database_when_pack_missing(self):
         with tempfile.TemporaryDirectory() as temp:

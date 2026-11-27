@@ -85,17 +85,9 @@ Join with a Hogwarts Legacy client that has the matching ArcaneMP client/mod ver
 
 Do this only after vanilla startup and connectivity work. Foundations supports MySQL 8.x or MariaDB 10.6+ according to its installation/database docs. Use a separate database and account for each ArcaneMP instance.
 
-1. Install a native database service on Ubuntu, or use an existing private database reachable only over loopback/private networking. Do not publish a Docker database port to `0.0.0.0`.
-2. For a local MariaDB setup, first inspect the existing Docker/Coolify and database configuration. If no existing DB service owns the need, a native service can be installed with:
-
-   ```sh
-   sudo apt update
-   sudo apt install mariadb-server mariadb-client
-   sudo ss -lntp | grep ':3306'
-   ```
-
-   Confirm the listener is `127.0.0.1:3306` (and optionally `[::1]:3306`), not a public address. Review `/etc/mysql/mariadb.conf.d/50-server.cnf` before making any bind change. Do not expose 3306 through UFW or OVH.
-3. Create a dedicated empty schema and least-privilege login. In the local MariaDB shell (`sudo mariadb`), substitute a strong unique password in your terminal; never paste it into Git, this guide, or a public issue:
+1. Prefer an existing private database or a separately administered MariaDB/MySQL container, using the existing Docker/Coolify management setup where appropriate. The ArcaneMP Generic Module does not provision schemas/users or administer the database; AMP can run a separate MariaDB service instance via its service template. Do not start a database service from an unprivileged ArcaneMP instance.
+2. If a Docker-managed database is used on the same host, have its administrator bind only to host loopback (for example, an explicit `127.0.0.1:3306:3306` mapping), not `0.0.0.0`. Check the result with `sudo ss -lntp | grep ':3306'`; it must show only a loopback/private listener. Do not add 3306 to UFW, OVH firewall, Tailscale Serve or a public reverse proxy. For remote database hosts, restrict ingress to the AMP host's private address and require encrypted/private transport as supported by the database service.
+3. Have the database administrator create a dedicated empty schema and least-privilege login for this ArcaneMP instance. For a local administrator-managed MariaDB service, the statements resemble:
 
    ```sql
    CREATE DATABASE hogwartsmp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -104,14 +96,14 @@ Do this only after vanilla startup and connectivity work. Foundations supports M
    FLUSH PRIVILEGES;
    ```
 
-   If the database client connects using `localhost`/socket, create a matching localhost account too, or use the template's `127.0.0.1` TCP settings consistently. Do not use the database root account for the game.
-4. Install `mysql-client` if it is not already present so the adapter can perform an authenticated `SELECT 1` and optional `mysqldump` backup:
+   Replace the example secret interactively/securely; never place a real password in this guide, shell history, AMP logs, or source control. Create the account host scope to match the configured TCP endpoint. Do not use the database root account for ArcaneMP.
+4. The AMP host needs the distribution `mysql` and `mysqldump` client tools for connectivity validation and backups. Have the host administrator install `default-mysql-client` if absent:
 
    ```sh
    sudo apt install default-mysql-client
    ```
 
-5. In AMP **Foundations → Database Settings**, enter hostname `127.0.0.1`, port `3306`, database `hogwartsmp`, username `hogwartsmp`, and the generated secret in **Database password**. The vanilla ArcaneMP child does not receive DB credentials; when Foundations is enabled, they are provided through the process environment to its DB checks and resources. Protect access to AMP settings and the AMP instance account.
+5. In AMP **Database Setup**, enter the endpoint, schema, username and password. Select **Validate database connection** in **Server and Framework Updates → Update operation**, save, and use **Status → Update**. This authenticates and runs `SELECT 1`; it does not create the service, schema, user or grants. Foundations remains disabled until explicitly enabled. With it disabled, credentials are not passed to vanilla/custom resources unless **Enable database for standalone custom resources** is deliberately enabled.
 
 ## 7. Enable Foundations in a controlled update
 
@@ -119,7 +111,7 @@ Do this only after vanilla startup and connectivity work. Foundations supports M
 2. Review the official Foundations [v0.12.0 compatibility matrix](https://github.com/arcane-mp/foundations/blob/v0.12.0/COMPATIBILITY.md), [installation guide](https://github.com/arcane-mp/foundations/blob/v0.12.0/INSTALL.md), and [database guide](https://github.com/arcane-mp/foundations/blob/v0.12.0/DATABASE.md). The adapter only selects a release with a pinned resource catalog; currently that is v0.12.0.
 3. Leave **Foundations release** on **Automatic** (it currently resolves to the verified v0.12.0 catalog), or explicitly select v0.12.0. The automatic selector does not guess future releases.
 4. Select **Full** for all 30 official core resources or **Custom** to select core modules individually. In Custom mode the `hmp-mysql`, `hmp-lib`, and `hmp-core` base resources are mandatory; AMP Update reports missing dependencies and cycles before startup. **Foundations → Gamemodes** exposes `hmp-gauntlet` and `hmp-quidditch` toggles, both off by default. They may be enabled in Full or Custom mode, are fetched as the official matching-version archive, and are checked against the complete dependency graph. See [the resource catalog and replacement guide](FOUNDATIONS-COMPATIBILITY.md).
-5. Keep **Back up database before updates** enabled. Ensure enough disk space and `mysqldump` is installed. The helper takes the SQL/config backup at the next server start after code replacement and before launching code that could migrate data; a backup failure prevents server startup. Schema migrations are forward-only; retain a matching SQL backup.
+5. Keep **Back up database before updates** enabled in **Database Setup**. Ensure enough disk space and `mysqldump` is installed. The helper takes the SQL/config backup at the next server start after code replacement and before launching code that could migrate data; a backup failure prevents server startup. Use **Back up database now** under **Server and Framework Updates → Update operation** for a manual pre-migration backup. Schema migrations are performed by framework resources, are forward-only, and are not initiated or reversed by this AMP integration; retain a matching SQL backup.
 6. Enable **Enable Foundations** and, when the pack is absent, **Automatically install Foundations**. For first install or a normal reconciliation, leave **Update operation** at **Validate / reconcile settings**; save and click **Status → Update**. Verify the output reports the pinned archive digest, resource validation and DB status. Start with the instance stopped during code replacement.
 7. On start, inspect each selected `hmp-*` resource's startup output and test gameplay/UI from a private Windows client. Do not treat the upstream compatibility matrix or helper tests as proof of live API/client compatibility.
 8. For a deliberate upgrade, set **Update operation** to **Update Foundations**, save, then click **Status → Update**. The code checks the installed ArcaneMP runtime and only accepts the release with a checked-in manifest catalog and digest; at present that is v0.12.0. A newer upstream tag is refused until this repository has a reviewed catalog and digest. Keep the full pack pinned together; do not mix official versions or update individual upstream resources separately.
@@ -128,7 +120,7 @@ Do this only after vanilla startup and connectivity work. Foundations supports M
 
 1. Stop the instance and take an external backup of the AMP instance directory and database.
 2. Turn **Enable Foundations** off, set **Update operation** to **Validate / reconcile settings**, save, then click **Status → Update**. The helper moves every active `hmp-*` resource into `foundations-disabled/`, including a manually installed partial pack. It does not remove the resources, database, player data, custom resources, or configuration.
-3. Start in vanilla mode and confirm no database preflight is attempted. Database credentials are stripped from the ArcaneMP child environment while Foundations is off. To re-enable, restore the prior Full/Custom selection and turn **Enable Foundations** on; the selected parked resources are restored. No DB, player data, resource config or custom source is deleted.
+3. Start in vanilla mode and confirm no database preflight is attempted when **Enable database for standalone custom resources** is also off. In that default state, database credentials are stripped from the ArcaneMP child environment. To re-enable Foundations, restore the prior Full/Custom selection and turn **Enable Foundations** on; the selected parked resources are restored. No DB, player data, resource config or custom source is deleted.
 
 ## 9. Restart schedule and multiple instances
 

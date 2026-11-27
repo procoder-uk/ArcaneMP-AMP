@@ -114,12 +114,16 @@ The Generic Module template and helper use these instance-scoped paths consisten
 
 ## Database connection or backup fails
 
-- Confirm the database is running and reachable from the AMP host at the configured loopback/private host and port. Public IPs are rejected intentionally.
+- Verify the values in **Database Setup**. Confirm the database is running and reachable from the AMP host at the configured loopback/private host and port. Public IPs are rejected intentionally.
+- To test credentials, choose **Validate database connection** in **Server and Framework Updates → Update operation**, save, and click **Status → Update**. The helper runs an authenticated `SELECT 1`; this does not create a database/schema or user. Check AMP's update output for the actionable failure reason.
+- To create a manual safety copy, select **Back up database now** in the same update selector and run **Status → Update**. This explicit action still runs if the automatic pre-update backup checkbox is off. It requires `mysqldump`, free disk space and sufficient database read privileges; output is mode restricted under the instance's `backups/` folder.
 - Check schema/user/password manually without placing the password in shell history or command arguments. A dedicated user needs privileges only on its instance database.
-- Install `default-mysql-client` on Ubuntu for the `mysql` preflight and `mysqldump` backup commands.
+- Have the host administrator install `default-mysql-client` on Ubuntu for the `mysql` preflight and `mysqldump` backup commands. The game instance does not install/manage system services or provision schema/user grants.
 
-- If backup fails, the code update stops before replacing resources. Check free space and database privileges. Keep the backup folder private; SQL dumps contain player data.
-- Each AMP instance should use a separate DB/schema and account. Never open 3306 publicly or publish it from Docker to all interfaces.
+- If an automatic backup fails, the framework code update/startup stops before resource replacement or new migrated code starts. Check free space and database privileges. Keep the backup folder private; SQL dumps contain player data.
+- Each AMP instance should use a separate DB/schema and account. Never open 3306 publicly or publish it from Docker to all interfaces. AMP's official MariaDB service template is a separate service instance; it does not automatically create ArcaneMP's schema/user.
+- With Foundations disabled, vanilla starts without DB checks or DB credentials by default. If a standalone custom resource needs the database, enable **Enable database for standalone custom resources** in **Database Setup**; the integration validates the private endpoint and passes `HMP_MYSQL_*` only while that explicit setting is on.
+- If restoring after a forward-only framework migration, stop ArcaneMP and ask a database administrator to restore the matching SQL dump using an interactive database password prompt. Code rollback by itself does not reverse schema changes; do not import a dump into a running game server.
 
 ## Disable/re-enable or rollback issue
 

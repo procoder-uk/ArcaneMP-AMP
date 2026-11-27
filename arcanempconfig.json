@@ -11,7 +11,9 @@
       "Install / Update ArcaneMP from uploaded ZIP": "install-update-server",
       "Rollback ArcaneMP runtime": "rollback-server",
       "Update Foundations": "update-foundations",
-      "Rollback Foundations code": "rollback-foundations"
+      "Rollback Foundations code": "rollback-foundations",
+      "Validate database connection": "check-database",
+      "Back up database now": "backup-database"
     },
     "DefaultValue": "reconcile"
   },
@@ -76,63 +78,63 @@
     "Description": "MySQL 8.x or MariaDB 10.6+. Use localhost or a private network hostname; never expose the database port to the public internet.",
     "FieldName": "DatabaseHost",
     "InputType": "text",
-    "Category": "Foundations",
-    "DefaultValue": "127.0.0.1",
-    "Subcategory": "Database Settings:dns:2",
-    "Order": 1
+    "Category": "Database Setup",
+    "DefaultValue": "127.0.0.1"
   },
   {
     "DisplayName": "Database port",
     "FieldName": "DatabasePort",
     "InputType": "number",
-    "Category": "Foundations",
+    "Category": "Database Setup",
     "minValue": "1",
     "maxValue": "65535",
-    "DefaultValue": "3306",
-    "Subcategory": "Database Settings:dns:2",
-    "Order": 2
+    "DefaultValue": "3306"
   },
   {
     "DisplayName": "Database name",
     "FieldName": "DatabaseName",
     "InputType": "text",
-    "Category": "Foundations",
-    "DefaultValue": "hogwartsmp",
-    "Subcategory": "Database Settings:dns:2",
-    "Order": 3
+    "Category": "Database Setup",
+    "DefaultValue": "hogwartsmp"
   },
   {
     "DisplayName": "Database username",
     "FieldName": "DatabaseUsername",
     "InputType": "text",
-    "Category": "Foundations",
-    "DefaultValue": "hogwartsmp",
-    "Subcategory": "Database Settings:dns:2",
-    "Order": 4
+    "Category": "Database Setup",
+    "DefaultValue": "hogwartsmp"
   },
   {
     "DisplayName": "Database password",
     "Description": "Use a dedicated least-privilege account scoped to this database.",
     "FieldName": "DatabasePassword",
     "InputType": "password",
-    "Category": "Foundations",
-    "DefaultValue": "",
-    "Subcategory": "Database Settings:dns:2",
-    "Order": 5
+    "Category": "Database Setup",
+    "DefaultValue": ""
   },
   {
     "DisplayName": "Back up database before updates",
     "Description": "Create a local mysqldump backup before an automatic Foundations pack update. Requires mysqldump on the AMP host and sufficient free disk space.",
     "FieldName": "BackupDatabaseBeforeUpdates",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "Database Setup",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
-    "DefaultValue": "1",
-    "Subcategory": "Database Settings:dns:2",
-    "Order": 6
+    "DefaultValue": "1"
+  },
+  {
+    "DisplayName": "Enable database for standalone custom resources",
+    "Description": "Off by default. When enabled with Foundations off, validate the private database and pass HMP_MYSQL_* settings to ArcaneMP for standalone custom resources. Does not create a database, schema, or user.",
+    "FieldName": "EnableDatabaseForCustomResources",
+    "InputType": "checkbox",
+    "Category": "Database Setup",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
   },
   {
     "DisplayName": "Uploaded ArcaneMP Linux ZIP path",

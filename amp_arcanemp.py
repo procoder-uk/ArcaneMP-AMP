@@ -105,6 +105,7 @@ def update_setting_allowlist() -> set[str]:
     safe = {
         "HMP_AMP_ENABLE_FOUNDATIONS", "HMP_AMP_AUTO_INSTALL_FOUNDATIONS", "HMP_AMP_AUTO_UPDATE_FOUNDATIONS",
         "HMP_AMP_FOUNDATIONS_MODE", "HMP_AMP_FOUNDATIONS_VERSION", "HMP_AMP_ENABLE_CUSTOM_RESOURCES",
+        "HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES",
         "HMP_AMP_IMPORT_ARCHIVE", "HMP_AMP_IMPORT_ARCHIVE_SHA256", "HMP_AMP_BACKUP_DATABASE", "HMP_AMP_SERVER_PORT",
     }
     for name in foundation_resource_map():
@@ -405,6 +406,7 @@ def amp_setting_field_map() -> dict[str, str]:
         "HMP_AMP_FOUNDATIONS_MODE": "FoundationsMode",
         "HMP_AMP_FOUNDATIONS_VERSION": "FoundationsVersion",
         "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "EnableCustomResources",
+        "HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES": "EnableDatabaseForCustomResources",
         "HMP_AMP_IMPORT_ARCHIVE": "ImportArchivePath",
         "HMP_AMP_IMPORT_ARCHIVE_SHA256": "ImportArchiveSHA256",
         "HMP_AMP_BACKUP_DATABASE": "BackupDatabaseBeforeUpdates",
@@ -441,7 +443,7 @@ def validate_amp_substitutions(action: str | None = None, setting_pairs: list[st
             raise IntegrationError(f"AMP did not substitute custom setting {expected}. Use {{{{{expected}}}}} without $ in the Generic Module template.")
     boolean_keys = {
         "HMP_AMP_ENABLE_FOUNDATIONS", "HMP_AMP_AUTO_INSTALL_FOUNDATIONS", "HMP_AMP_AUTO_UPDATE_FOUNDATIONS",
-        "HMP_AMP_ENABLE_CUSTOM_RESOURCES", "HMP_AMP_BACKUP_DATABASE",
+        "HMP_AMP_ENABLE_CUSTOM_RESOURCES", "HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES", "HMP_AMP_BACKUP_DATABASE",
     }
     boolean_keys.update(selection_env_name(name) for name in foundation_resource_map())
     boolean_keys.update(gamemode_env_name(name) for name in gamemode_resource_map())
@@ -934,18 +936,18 @@ def rollback_server_runtime(root: Path) -> None:
 
 def resolve_db_host(host: str) -> None:
     if not host or len(host) > 253 or any(ch.isspace() for ch in host) or any(ch in host for ch in ";/\\"):
-        raise IntegrationError("Foundations database hostname is empty or malformed")
+        raise IntegrationError("Database hostname is empty or malformed")
     try:
         addresses = {ipaddress.ip_address(host.strip("[]"))}
     except ValueError:
         try:
             addresses = {ipaddress.ip_address(item[4][0]) for item in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)}
         except (OSError, ValueError) as exc:
-            raise IntegrationError(f"Could not resolve Foundations database host {host!r}: {exc}") from exc
+            raise IntegrationError(f"Could not resolve database host {host!r}: {exc}") from exc
     if not addresses:
-        raise IntegrationError("Foundations database host did not resolve to an address")
+        raise IntegrationError("Database host did not resolve to an address")
     if any(not (address.is_private or address.is_loopback or address.is_link_local) for address in addresses):
-        raise IntegrationError("Foundations database host resolves to a public address; use a loopback or private network database endpoint")
+        raise IntegrationError("Database host resolves to a public address; use a loopback or private network database endpoint")
 
 
 def validate_db_settings() -> dict[str, str]:
@@ -959,15 +961,15 @@ def validate_db_settings() -> dict[str, str]:
     try:
         port = int(values["port"])
     except ValueError as exc:
-        raise IntegrationError("Foundations database port must be an integer from 1 to 65535") from exc
+        raise IntegrationError("Database port must be an integer from 1 to 65535") from exc
     if not 1 <= port <= 65535:
-        raise IntegrationError("Foundations database port must be an integer from 1 to 65535")
+        raise IntegrationError("Database port must be an integer from 1 to 65535")
     values["port"] = str(port)
     for key in ("database", "user"):
         if not re.fullmatch(r"[A-Za-z0-9_$-]{1,64}", values[key]):
-            raise IntegrationError(f"Foundations database {key} contains unsupported characters")
+            raise IntegrationError(f"Database {key} contains unsupported characters")
     if not values["password"]:
-        raise IntegrationError("Foundations is enabled but the database password is empty")
+        raise IntegrationError("Database use is enabled but the database password is empty")
     resolve_db_host(values["host"])
     return values
 
@@ -976,7 +978,7 @@ def check_database() -> dict[str, str]:
     cfg = validate_db_settings()
     mysql = shutil.which("mysql")
     if not mysql:
-        raise IntegrationError("Foundations is enabled, but the 'mysql' client is not installed; install mysql-client on the AMP host for authenticated startup validation")
+        raise IntegrationError("Database use is enabled, but the 'mysql' client is not installed; install mysql-client on the AMP host for authenticated connection validation")
     env = os.environ.copy()
     env["MYSQL_PWD"] = cfg["password"]
     command = [mysql, "--protocol=TCP", f"--host={cfg['host']}", f"--port={cfg['port']}", f"--user={cfg['user']}", f"--database={cfg['database']}", "--connect-timeout=5", "--batch", "--skip-column-names", "--execute=SELECT 1"]
@@ -984,8 +986,8 @@ def check_database() -> dict[str, str]:
     if result.returncode or result.stdout.strip() != "1":
         message = (result.stderr or result.stdout).strip().splitlines()
         reason = message[-1] if message else f"mysql exited with code {result.returncode}"
-        raise IntegrationError(f"Foundations database authentication/connectivity check failed for {cfg['user']}@{cfg['host']}:{cfg['port']}/{cfg['database']}: {reason}")
-    print(f"Foundations database connection verified at {cfg['host']}:{cfg['port']}/{cfg['database']}.")
+        raise IntegrationError(f"Database authentication/connectivity check failed for {cfg['user']}@{cfg['host']}:{cfg['port']}/{cfg['database']}: {reason}")
+    print(f"Database connection verified at {cfg['host']}:{cfg['port']}/{cfg['database']}.")
     return cfg
 
 
@@ -1669,7 +1671,7 @@ def install_gamemodes(root: Path, tag: str, selected: set[str], update: bool) ->
 
 def backup_before_update(root: Path, cfg: dict[str, str]) -> None:
     if not flag("HMP_AMP_BACKUP_DATABASE", True):
-        print("Database backup is disabled by Framework Settings.")
+        print("Automatic database backup before framework updates is disabled in Database Setup.")
         return
     executable = shutil.which("mysqldump")
     if not executable:
@@ -1963,7 +1965,7 @@ def update_server_config(root: Path) -> None:
     os.replace(temp, config_path)
 
 
-UPDATE_ACTIONS = {"reconcile", "check-updates", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations"}
+UPDATE_ACTIONS = {"reconcile", "check-updates", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations", "check-database", "backup-database"}
 
 
 def uploaded_server_archive(root: Path) -> Path:
@@ -2028,6 +2030,12 @@ def update_action(root: Path, action: str) -> None:
             reconcile(root)
         elif action == "check-updates":
             report_update_status(root)
+        elif action == "check-database":
+            cfg = check_database()
+            print(f"Database validation completed for {cfg['database']} at {cfg['host']}:{cfg['port']}.")
+        elif action == "backup-database":
+            cfg = check_database()
+            backup_before_update(root, cfg, force=True)
         elif action == "install-update-server":
             if flag("HMP_AMP_ENABLE_FOUNDATIONS"):
                 raise IntegrationError("Disable Foundations before replacing ArcaneMP. After import, start vanilla once to refresh the runtime/API version, then re-enable Foundations so compatibility is checked against the new binary.")
@@ -2145,13 +2153,17 @@ def _run_server_process(root: Path) -> None:
     custom_enabled = flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True)
     sync_foundations_state(root, enabled)
     validate_resources(root, enabled, custom_enabled)
-    if enabled:
-        runtime = compatible_runtime_info(root)
+    database_enabled = enabled or flag("HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES")
+    if database_enabled:
         state = read_state(root)
-        tag = cached_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), runtime, state)
-        print(f"Compatibility status: validated ArcaneMP {runtime['arcane_version']}, Foundations {tag}, MafiaHub Framework {runtime['mafiahub_framework_version']}, embedded Node.js {runtime['node_version']}.", flush=True)
+        if enabled:
+            runtime = compatible_runtime_info(root)
+            tag = cached_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), runtime, state)
+            print(f"Compatibility status: validated ArcaneMP {runtime['arcane_version']}, Foundations {tag}, MafiaHub Framework {runtime['mafiahub_framework_version']}, embedded Node.js {runtime['node_version']}.", flush=True)
+        else:
+            print("Database access for standalone custom resources is enabled; validating the private database endpoint.", flush=True)
         cfg = check_database()
-        pending_backup = state.get("database_backup_pending")
+        pending_backup = state.get("database_backup_pending") if enabled else None
         if pending_backup:
             backup_before_update(root, cfg)
             state["database_backup_pending"] = None
@@ -2160,10 +2172,10 @@ def _run_server_process(root: Path) -> None:
     update_server_config(root)
     os.chdir(root)
     env = os.environ.copy()
-    if not enabled:
+    if not database_enabled:
         for key in ("HMP_MYSQL_HOST", "HMP_MYSQL_PORT", "HMP_MYSQL_DATABASE", "HMP_MYSQL_USER", "HMP_MYSQL_PASSWORD", "HMP_ADMIN_BOOTSTRAP_SECRET"):
             env.pop(key, None)
-    else:
+    elif enabled:
         _mode, selected = requested_all_foundation_resources()
         validate_admin_bootstrap(selected)
         if "hmp-admin" not in selected:
@@ -2172,6 +2184,8 @@ def _run_server_process(root: Path) -> None:
         # still tighten policy in their dedicated resource configuration.
         env.setdefault("HMP_ADMIN_REQUIRE_VERIFIED", "true")
         env.setdefault("HMP_ADMIN_UNSAFE_ASSERTED_BANS", "false")
+    else:
+        env.pop("HMP_ADMIN_BOOTSTRAP_SECRET", None)
     env["LD_LIBRARY_PATH"] = str(root) + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
     # Keep the helper as AMP's managed foreground process so stdout remains a live
     # Generic Module console. Pass stdin through for server console commands.

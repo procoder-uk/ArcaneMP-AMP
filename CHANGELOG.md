@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add a separate **Database Setup** AMP category while retaining all original database field identifiers and defaults. Keep the `hmp-mysql` framework resource toggle in the Foundations page and preserve its internal Database Settings tab.
+- Add explicit database connection validation (`SELECT 1`) and manual private database/config backups through AMP's existing Update operation selector; retain automatic pre-update backups before framework code migrations.
+- Add a default-off database access opt-in for standalone custom resources in vanilla mode. The helper validates private endpoints, only passes MySQL environment settings when Foundations or the explicit opt-in is enabled, and does not require a DB in default vanilla mode.
+- Document that AMP does not natively provision databases/schemas/users, explain the separate official AMP MariaDB service template boundary, and provide private-service/container deployment, backup, restore and migration guidance without opening database ports publicly.
+- Add regression coverage for the single Database Setup category, stable field IDs/defaults, `hmp-mysql` category placement, validation/backup actions, least-exposure password handling, database opt-in propagation and unchanged vanilla DB-free launch.
 - Consolidate all Foundations database, framework, resource, gamemode, and custom replacement controls under one **Foundations** AMP category. Use AMP Generic Module `Subcategory` tabs with explicit ordering, place `Enable Foundations` first, and preserve all setting identifiers/defaults. Document that conditional visibility/collapsible groups are not supported by the documented manifest interface and add category, section order, and full field-retention regression checks.
 - Document the AMP 2.8 Generic Module `DeploymentTemplates/--main` refresh failure, preserve the repository and application identifiers, and add a metadata-consistency test. No template-side fix or `Meta.ConfigVersion` increment was made because public AMP documentation and the matching support report do not establish a safe cause or repair.
 - Rename the AMP settings category to **Server and Framework Updates** and add selector-safety tests for every category and field identifier.

@@ -111,7 +111,7 @@ Do this only after vanilla startup and connectivity work. Foundations supports M
    sudo apt install default-mysql-client
    ```
 
-5. In AMP **Framework Settings**, enter hostname `127.0.0.1`, port `3306`, database `hogwartsmp`, username `hogwartsmp`, and the generated secret in **Database password**. The vanilla ArcaneMP child does not receive DB credentials; when Foundations is enabled, they are provided through the process environment to its DB checks and resources. Protect access to AMP settings and the AMP instance account.
+5. In AMP **Foundations Database Settings**, enter hostname `127.0.0.1`, port `3306`, database `hogwartsmp`, username `hogwartsmp`, and the generated secret in **Database password**. The vanilla ArcaneMP child does not receive DB credentials; when Foundations is enabled, they are provided through the process environment to its DB checks and resources. Protect access to AMP settings and the AMP instance account.
 
 ## 7. Enable Foundations in a controlled update
 

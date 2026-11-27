@@ -76,7 +76,7 @@ HMP Foundations is a separate resource pack, not the underlying MafiaHub C++ fra
 
 The supplied Linux runtime embeds Node.js 26.12.1 in `libnode.so.147`. The Foundations matrix names Node.js 22; its README says Node 22-targeted generated resources run on newer embedded host runtimes. This is documented forward compatibility, not a live runtime result. The integration detects ArcaneMP `mod_version` and MafiaHub `framework_version` from the local information API after a successful vanilla start, cross-checks the API version against binary markers, and binds the result to the imported binary SHA-256.
 
-Choose a mode under **Framework Settings**:
+Choose a mode under **Foundations General Settings**:
 
 - **Disabled**: vanilla ArcaneMP. No DB setup is required. Active `hmp-*` resources are parked outside loader discovery and preserved.
 - **Full**: all 30 official v0.12.0 core resources, updated as one pinned set. Optional gamemodes remain off unless selected in **Foundations Gamemodes**.
@@ -92,9 +92,11 @@ To disable Foundations, turn off **Enable Foundations** and run AMP **Update**. 
 
 See [Foundations compatibility and resource reference](docs/FOUNDATIONS-COMPATIBILITY.md) for the complete manifest table, dependencies, replacement rules, legacy conflicts, runtime evidence, and live-test boundary.
 
+See [installation](docs/INSTALLATION.md), [custom resource development](docs/CUSTOM-RESOURCE-DEVELOPMENT.md), and [server update and rollback](docs/SERVER-UPDATES-ROLLBACK.md) for the complete operator and developer procedures.
+
 ## Resource policy
 
-The 30 upstream resources appear in AMP's **Framework Resources** categories: Core Framework, Database, Administration, Characters and Players, Economy, Inventory, Gameplay, User Interface, and Communication. Full mode enables the whole versioned pack; Custom mode applies individual toggles and blocks missing transitive dependencies or cycles. Disabled resources are parked outside active discovery.
+The 30 upstream resources appear in AMP's **Foundations … Resources** categories, grouped by their official manifest category. Database connection controls are under **Foundations Database Settings**; per-resource custom paths are under **Custom Resource Replacements**. Full mode enables the whole versioned pack; Custom mode applies individual toggles and blocks missing transitive dependencies or cycles. Disabled resources are parked outside active discovery.
 
 Vanilla standalone custom resources use direct child directories under `resources/` with names outside the reserved `hmp-*` namespace. Their manifests, script paths, client asset patterns, dependencies, and version pins are validated. Known legacy/demo overlaps are blocked while Foundations is on; no files are automatically deleted.
 

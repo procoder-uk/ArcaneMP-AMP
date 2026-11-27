@@ -1958,6 +1958,11 @@ def update_action(root: Path, action: str) -> None:
                 raise IntegrationError("Enable Foundations before choosing Update Foundations; the default vanilla mode has no framework update or database requirement.")
             runtime = compatible_runtime_info(root)
             tag = resolve_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), runtime)
+            # An update is a privileged framework operation even when no code
+            # is currently installed (or SQL backup is disabled). Validate the
+            # database first so AMP reports connectivity failures before any
+            # pack files are changed.
+            check_database()
             old_version = read_state(root).get("foundations_version")
             install_foundations(root, tag, update=True)
             gamemodes = requested_gamemode_resources()
@@ -2142,6 +2147,12 @@ def run_server(root: Path) -> None:
         _run_server_process(root)
 
 
+def require_unprivileged() -> None:
+    """Reject all instance mutations and runtime launches when running as root."""
+    if os.name != "nt" and hasattr(os, "geteuid") and os.geteuid() == 0:
+        raise IntegrationError("ArcaneMP AMP helper must run as the owning unprivileged AMP instance account, never as root")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="ArcaneMP AMP Generic Module helper")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -2157,6 +2168,7 @@ def main() -> int:
                         help="AMP update-time non-secret setting; only an explicit allowlist is accepted")
     args = parser.parse_args()
     try:
+        require_unprivileged()
         allowed = update_setting_allowlist()
         for pair in args.setting:
             name, separator, value = pair.partition("=")

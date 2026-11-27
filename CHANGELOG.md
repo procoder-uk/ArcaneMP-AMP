@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add operator installation, custom resource development, and server update/rollback guides and clarify the actual AMP configuration categories.
+- Reject helper operations when invoked as root and require a successful database connectivity preflight before any Foundations update, even if database backups are disabled.
+- Expand local ignore rules for uploaded archives, credentials, SQL dumps, backups, runtime data and logs.
+- Add regression tests for root refusal and Foundation update database preflight.
 - Add a **Server & Framework Updates** AMP category with a version/compatibility check and selectable ArcaneMP install/rollback plus Foundations update/rollback workflows, all executed through AMP's documented built-in **Status → Update** task.
 - Import manually uploaded official ArcaneMP ZIP files with x86-64 ELF validation, archive safety checks, runtime staging, retained executable/library backups, rollback, interrupted-update recovery, and per-instance operation serialization.
 - Accept an optional official ArcaneMP ZIP SHA-256 and reject mismatches; report when no official digest/signature is available to verify publisher authenticity.

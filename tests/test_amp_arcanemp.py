@@ -3,6 +3,7 @@ import hashlib
 import os
 import re
 import stat
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -643,6 +644,26 @@ class ResourceAndConfigTests(unittest.TestCase):
                     amp.update_action(root, "update-foundations")
                 install.assert_not_called()
 
+    def test_update_foundations_checks_database_before_mutating_resources(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            runtime = {"arcane_version": "1.15.1", "runtime_sha256": "cached"}
+            with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1"}, clear=False), \
+                 patch("amp_arcanemp.compatible_runtime_info", return_value=runtime), \
+                 patch("amp_arcanemp.resolve_foundations_version", return_value="v0.12.0"), \
+                 patch("amp_arcanemp.check_database", side_effect=amp.IntegrationError("database unavailable")) as check_db, \
+                 patch("amp_arcanemp.install_foundations") as install:
+                with self.assertRaisesRegex(amp.IntegrationError, "database unavailable"):
+                    amp.update_action(root, "update-foundations")
+                check_db.assert_called_once_with()
+                install.assert_not_called()
+
+    def test_root_execution_is_rejected_for_instance_operations(self):
+        with patch("amp_arcanemp.os.name", "posix"), \
+             patch("amp_arcanemp.os.geteuid", return_value=0, create=True):
+            with self.assertRaisesRegex(amp.IntegrationError, "never as root"):
+                amp.require_unprivileged()
+
     def test_foundations_interrupted_swap_recovers_previous_resource_tree(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -664,6 +685,16 @@ class ResourceAndConfigTests(unittest.TestCase):
 
 
 class TemplateTests(unittest.TestCase):
+    def test_repository_does_not_track_runtime_binaries_or_private_data(self):
+        tracked = subprocess.run(["git", "ls-files", "-z"], check=True, capture_output=True).stdout.split(b"\0")
+        paths = [item.decode("utf-8", "strict") for item in tracked if item]
+        prohibited_suffixes = {".zip", ".7z", ".tar", ".gz", ".exe", ".dll", ".so", ".sql", ".dump", ".bak"}
+        prohibited_names = {".env", "server-linux.zip"}
+        offenders = [path for path in paths if Path(path).name.lower() in prohibited_names
+                     or Path(path).name.lower().startswith(".env.")
+                     or Path(path).suffix.lower() in prohibited_suffixes]
+        self.assertEqual([], offenders, f"Runtime archives, binaries, or private data must not be tracked: {offenders}")
+
     def test_every_repository_json_file_parses(self):
         files = sorted(Path(".").rglob("*.json"))
         self.assertTrue(files)
@@ -676,9 +707,18 @@ class TemplateTests(unittest.TestCase):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
         server = json.loads(Path("server.json").read_text(encoding="utf-8"))
         meta = json.loads(Path("arcanempmetaconfig.json").read_text(encoding="utf-8"))
-        framework = [setting for setting in config if setting.get("Category") == "Framework Settings"]
+        framework = [setting for setting in config if setting.get("FieldName") == "EnableFoundations"]
         self.assertTrue(framework)
-        self.assertEqual("0", next(setting for setting in framework if setting["FieldName"] == "EnableFoundations")["DefaultValue"])
+        self.assertEqual("0", framework[0]["DefaultValue"])
+        self.assertEqual("Foundations General Settings", framework[0]["Category"])
+        categories = {setting.get("Category") for setting in config}
+        self.assertTrue({
+            "Server Settings", "Server & Framework Updates", "Foundations General Settings",
+            "Foundations Database Settings", "Foundations Core Resources",
+            "Foundations Gameplay Resources", "Foundations Economy Resources",
+            "Foundations User Interface Resources", "Foundations Administration Resources",
+            "Foundations Gamemodes", "Custom Resource Replacements",
+        } <= categories)
         self.assertEqual("server.json", meta[0]["ConfigFile"])
         self.assertEqual("", repository["prefix"])
         kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")

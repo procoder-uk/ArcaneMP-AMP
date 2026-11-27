@@ -1669,8 +1669,8 @@ def install_gamemodes(root: Path, tag: str, selected: set[str], update: bool) ->
         shutil.rmtree(old, ignore_errors=True)
 
 
-def backup_before_update(root: Path, cfg: dict[str, str]) -> None:
-    if not flag("HMP_AMP_BACKUP_DATABASE", True):
+def backup_before_update(root: Path, cfg: dict[str, str], force: bool = False) -> None:
+    if not force and not flag("HMP_AMP_BACKUP_DATABASE", True):
         print("Automatic database backup before framework updates is disabled in Database Setup.")
         return
     executable = shutil.which("mysqldump")
@@ -1681,7 +1681,7 @@ def backup_before_update(root: Path, cfg: dict[str, str]) -> None:
     if os.name != "nt":
         directory.chmod(0o700)
     timestamp = __import__('datetime').datetime.now().strftime('%Y%m%d-%H%M%S-%f')
-    target = directory / f"foundations-{cfg['database']}-{timestamp}.sql"
+    target = directory / f"database-{cfg['database']}-{timestamp}.sql"
     env = os.environ.copy()
     env["MYSQL_PWD"] = cfg["password"]
     command = [executable, f"--host={cfg['host']}", f"--port={cfg['port']}", f"--user={cfg['user']}", "--single-transaction", "--routines", "--triggers", "--databases", cfg["database"]]
@@ -1690,7 +1690,7 @@ def backup_before_update(root: Path, cfg: dict[str, str]) -> None:
         result = subprocess.run(command, env=env, stdout=output, stderr=subprocess.PIPE, timeout=300, check=False)
     if result.returncode or target.stat().st_size == 0:
         target.unlink(missing_ok=True)
-        raise IntegrationError(f"mysqldump failed before Foundations update: {result.stderr.decode('utf-8', 'replace').strip() or result.returncode}")
+        raise IntegrationError(f"mysqldump failed before database backup completed: {result.stderr.decode('utf-8', 'replace').strip() or result.returncode}")
     os.chmod(target, 0o600)
     data_backup = directory / f"foundations-config-{timestamp}"
     data_backup.mkdir(mode=0o700)

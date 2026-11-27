@@ -44,7 +44,7 @@ The Ryzen 7 9700X and 64 GB RAM do not require template-specific tuning. Capacit
 5. Ensure the instance account can write its own root, then start. The helper sets the library search path, changes to the server working directory, validates configured resources, and replaces itself with `ArcaneMPServer` so AMP sees the server process and console directly.
 6. Open the selected game port through the host firewall over **UDP and TCP**. The database port is not an AMP application port and must not be publicly exposed.
 
-AMP's Generic Module `UpdateSources` fetches the helper and AutoMap seed `server.json` from the reviewed immutable Git commit `cde9937633c20807dc48a08a96cbacd6b082d6f8`. When changing either file, update the pinned raw URLs in `arcanempupdates.json` to the new reviewed commit before distributing the template.
+AMP's Generic Module `UpdateSources` fetches the helper and AutoMap seed `server.json` from the reviewed immutable Git commit `7e542c69b3f4ff665b1d247a0e110b7635fca932`. When changing either file, update the pinned raw URLs in `arcanempupdates.json` to the new reviewed commit before distributing the template.
 
 ## Server settings
 

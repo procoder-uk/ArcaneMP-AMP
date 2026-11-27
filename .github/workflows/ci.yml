@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile helper
+        run: python -m py_compile amp_arcanemp.py tests/test_amp_arcanemp.py
+      - name: Validate AMP JSON manifests and helper behavior
+        run: python -m unittest discover -s tests -v
+      - name: Check template required files
+        run: |
+          test -s arcanemp.kvp
+          test -s arcanempconfig.json
+          test -s arcanempmetaconfig.json
+          test -s arcanempports.json
+          test -s arcanempupdates.json
+          test -s server.json

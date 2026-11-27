@@ -1,0 +1,9 @@
+/client/
+/server/
+/server-linux/
+/server-linux.zip
+__pycache__/
+.pytest_cache/
+*.py[cod]
+*.log
+.venv/

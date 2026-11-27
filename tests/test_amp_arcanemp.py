@@ -1,0 +1,308 @@
+import json
+import os
+import stat
+import tempfile
+import unittest
+import zipfile
+from io import BytesIO
+from pathlib import Path
+from unittest.mock import patch
+
+import amp_arcanemp as amp
+
+
+class ArchiveTests(unittest.TestCase):
+    def make_server_zip(self, path: Path, names=None):
+        names = names or ["server-linux/ArcaneMPServer", "server-linux/crashpad_handler", "server-linux/libnode.so.147"]
+        with zipfile.ZipFile(path, "w") as archive:
+            for name in names:
+                archive.writestr(name, b"runtime")
+
+    def test_imports_only_validated_linux_runtime_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "instance"
+            archive = Path(temp) / "server.zip"
+            root.mkdir()
+            self.make_server_zip(archive)
+            amp.install_server_archive(root, archive)
+            self.assertTrue((root / "ArcaneMPServer").is_file())
+            self.assertTrue((root / "libnode.so.147").is_file())
+            if os.name != "nt":
+                self.assertEqual(0o700, (root / "ArcaneMPServer").stat().st_mode & 0o777)
+                self.assertEqual(0o600, (root / "libnode.so.147").stat().st_mode & 0o777)
+            amp.install_server_archive(root, archive)
+            self.assertEqual("ArcaneMPServer", amp.read_state(root)["server_runtime_files"][0])
+
+    def test_rejects_traversal_and_symlink_members(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "unsafe.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                for name in ["../escape", "server-linux/ArcaneMPServer", "server-linux/crashpad_handler", "server-linux/libnode.so.147"]:
+                    archive.writestr(name, b"x")
+                link = zipfile.ZipInfo("server-linux/linked")
+                link.create_system = 3
+                link.external_attr = (stat.S_IFLNK | 0o777) << 16
+                archive.writestr(link, "../../outside")
+            with zipfile.ZipFile(path) as archive:
+                with self.assertRaises(amp.IntegrationError):
+                    amp.server_archive_members(archive)
+
+    def test_rejects_incomplete_archive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "partial.zip"
+            self.make_server_zip(path, ["server-linux/ArcaneMPServer"])
+            with zipfile.ZipFile(path) as archive:
+                with self.assertRaises(amp.IntegrationError):
+                    amp.server_archive_members(archive)
+
+    def test_failed_import_keeps_preexisting_runtime(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "instance"
+            archive = Path(temp) / "broken.zip"
+            root.mkdir()
+            (root / "ArcaneMPServer").write_bytes(b"known-good")
+            self.make_server_zip(archive)
+            with patch("amp_arcanemp.shutil.copyfileobj", side_effect=OSError("fixture read failure")):
+                with self.assertRaises(OSError):
+                    amp.install_server_archive(root, archive)
+            self.assertEqual(b"known-good", (root / "ArcaneMPServer").read_bytes())
+
+    def test_reconcile_rejects_archive_path_outside_instance(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "instance"
+            root.mkdir()
+            with patch.dict(os.environ, {"HMP_AMP_IMPORT_ARCHIVE": "../outside.zip"}, clear=False):
+                with self.assertRaisesRegex(amp.IntegrationError, "inside this AMP instance"):
+                    amp.reconcile(root)
+
+
+class ResourceAndConfigTests(unittest.TestCase):
+    def write_resource(self, root: Path, name: str, deps=None):
+        resource = root / "resources" / name
+        resource.mkdir(parents=True)
+        (resource / "package.json").write_text(json.dumps({
+            "name": name,
+            "version": "1.0.0",
+            "mafiahub": {"serverScripts": [], "resourceDependencies": deps or []},
+        }), encoding="utf-8")
+
+    def test_vanilla_standalone_resource_needs_no_database(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.write_resource(root, "my-resource")
+            amp.validate_resources(root, foundations_enabled=False, custom_enabled=True)
+
+    def test_custom_resource_dependency_is_checked(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.write_resource(root, "my-resource", [{"name": "missing"}])
+            with self.assertRaisesRegex(amp.IntegrationError, "missing resource"):
+                amp.validate_resources(root, foundations_enabled=False, custom_enabled=True)
+
+    def test_database_validation_rejects_public_addresses_and_bad_values(self):
+        values = {
+            "HMP_MYSQL_HOST": "8.8.8.8",
+            "HMP_MYSQL_PORT": "3306",
+            "HMP_MYSQL_DATABASE": "hogwartsmp",
+            "HMP_MYSQL_USER": "hogwartsmp",
+            "HMP_MYSQL_PASSWORD": "secret",
+        }
+        with patch.dict(os.environ, values, clear=False):
+            with self.assertRaisesRegex(amp.IntegrationError, "public address"):
+                amp.validate_db_settings()
+        values["HMP_MYSQL_HOST"] = "127.0.0.1"
+        values["HMP_MYSQL_PORT"] = "70000"
+        with patch.dict(os.environ, values, clear=False):
+            with self.assertRaisesRegex(amp.IntegrationError, "port"):
+                amp.validate_db_settings()
+
+    def test_disabling_framework_parks_code_without_deleting_data(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "resources").mkdir()
+            (root / "resources" / "hmp-mysql").mkdir()
+            (root / "resources" / "hmp-core").mkdir()
+            (root / "resources" / "hmp-mysql" / "sentinel").write_text("keep")
+            (root / "data").mkdir()
+            (root / "data" / "player.json").write_text("player")
+            amp.write_state(root, {"managed_resources": ["hmp-mysql", "hmp-core"], "foundations_version": "v0.12.0"})
+            amp.sync_foundations_state(root, enabled=False)
+            self.assertFalse((root / "resources" / "hmp-mysql").exists())
+            self.assertEqual("keep", (root / "foundations-disabled" / "hmp-mysql" / "sentinel").read_text())
+            self.assertEqual("player", (root / "data" / "player.json").read_text())
+            amp.sync_foundations_state(root, enabled=True)
+            self.assertEqual("keep", (root / "resources" / "hmp-mysql" / "sentinel").read_text())
+
+    def test_disabling_foundations_parks_partial_manual_pack_and_reenables_it(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "resources" / "hmp-core").mkdir(parents=True)
+            (root / "resources" / "hmp-core" / "sentinel").write_text("manual")
+            (root / "resources" / "custom-one").mkdir()
+            amp.sync_foundations_state(root, enabled=False)
+            self.assertFalse((root / "resources" / "hmp-core").exists())
+            self.assertEqual("manual", (root / "foundations-disabled" / "hmp-core" / "sentinel").read_text())
+            self.assertTrue((root / "resources" / "custom-one").is_dir())
+            amp.sync_foundations_state(root, enabled=True)
+            self.assertEqual("manual", (root / "resources" / "hmp-core" / "sentinel").read_text())
+
+    def test_foundations_toggle_collision_makes_no_partial_moves(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "resources" / "hmp-core").mkdir(parents=True)
+            (root / "resources" / "hmp-mysql").mkdir()
+            (root / "resources" / "hmp-core" / "sentinel").write_text("active")
+            (root / "foundations-disabled" / "hmp-mysql").mkdir(parents=True)
+            with self.assertRaisesRegex(amp.IntegrationError, "both active and parked copies"):
+                amp.sync_foundations_state(root, enabled=False)
+            self.assertTrue((root / "resources" / "hmp-core").is_dir())
+            self.assertTrue((root / "resources" / "hmp-mysql").is_dir())
+
+    def test_compatibility_check_reads_release_matrix_and_rejects_old_host(self):
+        matrix = b"| HogwartsMP scripting host | `1.11` or newer | Supported |\n"
+        response = BytesIO(matrix)
+        with patch("amp_arcanemp.urllib.request.urlopen", return_value=response):
+            self.assertEqual("v0.12.0", amp.validate_foundations_compatibility("v0.12.0", "1.15.1"))
+        response = BytesIO(matrix)
+        with patch("amp_arcanemp.urllib.request.urlopen", return_value=response):
+            with self.assertRaisesRegex(amp.IntegrationError, "not listed as compatible"):
+                amp.validate_foundations_compatibility("v0.12.0", "1.10.9")
+
+    def make_foundations_zip(self, version: str) -> bytes:
+        buffer = BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            for name in sorted(amp.FOUNDATION_RESOURCES):
+                archive.writestr(
+                    f"foundations/resources/{name}/package.json",
+                    json.dumps({"name": name, "version": version, "mafiahub": {"serverScripts": [], "clientScripts": [], "resourceDependencies": []}}),
+                )
+        return buffer.getvalue()
+
+    def populate_foundations(self, root: Path, version: str) -> None:
+        for name in amp.FOUNDATION_RESOURCES:
+            self.write_resource(root, name)
+            manifest_path = root / "resources" / name / "package.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["version"] = version
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    def test_foundations_update_preserves_custom_resource_and_code_rollback(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.populate_foundations(root, "0.11.0")
+            self.write_resource(root, "custom-one")
+            (root / "resources" / "custom-one" / "player-data.json").write_text("keep")
+            amp.write_state(root, {"managed_resources": sorted(amp.FOUNDATION_RESOURCES), "foundations_version": "v0.11.0"})
+            payload = self.make_foundations_zip("0.12.0")
+
+            def fake_download(_url, destination, _limit):
+                destination.write_bytes(payload)
+
+            with patch.dict(os.environ, {"HMP_AMP_SERVER_VERSION": "1.15.1", "HMP_AMP_BACKUP_DATABASE": "0"}, clear=False), \
+                 patch("amp_arcanemp.validate_foundations_compatibility", return_value="v0.12.0"), \
+                 patch("amp_arcanemp.foundations_release", return_value=({"html_url": "https://example.invalid/release"}, {"browser_download_url": "https://example.invalid/pack.zip"})), \
+                 patch("amp_arcanemp.check_database", return_value={"database": "hogwartsmp", "password": "secret", "host": "127.0.0.1", "port": "3306", "user": "hogwartsmp"}), \
+                 patch("amp_arcanemp.backup_before_update"), patch("amp_arcanemp.download", side_effect=fake_download):
+                amp.install_foundations(root, "v0.12.0", update=True)
+
+            self.assertEqual("0.12.0", json.loads((root / "resources" / "hmp-core" / "package.json").read_text())["version"])
+            self.assertEqual("keep", (root / "resources" / "custom-one" / "player-data.json").read_text())
+            amp.rollback_foundations_code(root)
+            self.assertEqual("0.11.0", json.loads((root / "resources" / "hmp-core" / "package.json").read_text())["version"])
+            self.assertEqual("v0.11.0", amp.read_state(root)["foundations_version"])
+            self.assertEqual("keep", (root / "resources" / "custom-one" / "player-data.json").read_text())
+            self.assertTrue(amp.read_state(root)["foundations_code_backups"])
+
+
+class TemplateTests(unittest.TestCase):
+    def test_every_repository_json_file_parses(self):
+        files = sorted(Path(".").rglob("*.json"))
+        self.assertTrue(files)
+        for path in files:
+            with self.subTest(path=str(path)):
+                json.loads(path.read_text(encoding="utf-8"))
+
+    def test_amp_manifests_are_valid_json_and_framework_is_off_by_default(self):
+        config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
+        server = json.loads(Path("server.json").read_text(encoding="utf-8"))
+        meta = json.loads(Path("arcanempmetaconfig.json").read_text(encoding="utf-8"))
+        framework = [setting for setting in config if setting.get("Category") == "Framework Settings"]
+        self.assertTrue(framework)
+        self.assertEqual("0", next(setting for setting in framework if setting["FieldName"] == "EnableFoundations")["DefaultValue"])
+        self.assertEqual("server.json", meta[0]["ConfigFile"])
+        for setting in config:
+            param = setting.get("ParamFieldName")
+            if param:
+                self.assertIn(param, server)
+
+    def test_embedded_amp_json_values_are_valid(self):
+        kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
+        pairs = [line.split("=", 1) for line in kvp.splitlines() if "=" in line and not line.startswith("#")]
+        keys = [key for key, _value in pairs]
+        self.assertEqual(len(keys), len(set(keys)), "KVP template must not repeat keys")
+        values = dict(pairs)
+        environment = json.loads(values["App.EnvironmentVariables"])
+        ports = json.loads(Path("arcanempports.json").read_text(encoding="utf-8"))
+        update_sources = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))
+        self.assertIn("HMP_MYSQL_PASSWORD", environment)
+        self.assertEqual(3, len(update_sources))
+        self.assertEqual("FetchURL", update_sources[0]["UpdateSource"])
+        self.assertEqual("Both", ports[0]["Protocol"])
+        self.assertEqual("ServerPort", ports[0]["Ref"])
+        self.assertIn("{{$ServerPort}}", values["App.EnvironmentVariables"])
+        self.assertEqual("arcanemp.kvp", values["Meta.ConfigRoot"])
+        self.assertEqual("2.8.0.10", values["Meta.MinAMPVersion"])
+
+    def test_server_config_port_update_preserves_other_schema(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / "server.json"
+            path.write_text(json.dumps({"host": "127.0.0.1", "port": 27015, "mod": {"enabled": True}}))
+            with patch.dict(os.environ, {"HMP_AMP_SERVER_PORT": "28015"}, clear=False):
+                amp.update_server_config(root)
+            self.assertEqual({"host": "127.0.0.1", "port": 28015, "mod": {"enabled": True}}, json.loads(path.read_text()))
+
+    def test_vanilla_launch_does_not_check_database(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "ArcaneMPServer").write_bytes(b"fixture")
+            with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "0", "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "1"}, clear=False), \
+                 patch("amp_arcanemp.os.geteuid", return_value=1000, create=True), \
+                 patch("amp_arcanemp.os.chdir"), patch("amp_arcanemp.os.execve") as execute, \
+                 patch("amp_arcanemp.check_database") as check_database:
+                amp.run_server(root)
+            check_database.assert_not_called()
+            execute.assert_called_once()
+
+    def test_foundations_launch_fails_before_database_when_pack_missing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "ArcaneMPServer").write_bytes(b"fixture")
+            with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "1"}, clear=False), \
+                 patch("amp_arcanemp.os.geteuid", return_value=1000, create=True), \
+                 patch("amp_arcanemp.check_database") as check_database:
+                with self.assertRaisesRegex(amp.IntegrationError, r"no official hmp-\* resources"):
+                    amp.run_server(root)
+            check_database.assert_not_called()
+
+    def test_foundations_launch_validates_pack_then_checks_database(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "ArcaneMPServer").write_bytes(b"fixture")
+            for name in amp.FOUNDATION_RESOURCES:
+                resource = root / "resources" / name
+                resource.mkdir(parents=True)
+                (resource / "package.json").write_text(json.dumps({"name": name, "version": "0.12.0", "mafiahub": {"serverScripts": [], "clientScripts": [], "resourceDependencies": []}}))
+            amp.write_state(root, {"managed_resources": sorted(amp.FOUNDATION_RESOURCES), "foundations_version": "v0.12.0", "compatible_server_version": "1.15.1", "compatibility_foundations_version": "v0.12.0"})
+            environment = {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "1", "HMP_AMP_SERVER_VERSION": "1.15.1"}
+            with patch.dict(os.environ, environment, clear=False), \
+                 patch("amp_arcanemp.os.geteuid", return_value=1000, create=True), \
+                 patch("amp_arcanemp.os.chdir"), patch("amp_arcanemp.os.execve") as execute, \
+                 patch("amp_arcanemp.check_database") as check_database:
+                amp.run_server(root)
+            check_database.assert_called_once()
+            execute.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,28 @@
+[
+  {
+    "UpdateStageName": "Fetch ArcaneMP AMP helper",
+    "UpdateSourcePlatform": "Linux",
+    "UpdateSource": "FetchURL",
+    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/2f1776855bfaf3335d2503d1f225338b6a3a1f3f/amp_arcanemp.py",
+    "UpdateSourceTarget": "amp_arcanemp.py",
+    "OverwriteExistingFiles": true,
+    "SkipOnFailure": false
+  },
+  {
+    "UpdateStageName": "Create ArcaneMP server.json when absent",
+    "UpdateSourcePlatform": "Linux",
+    "UpdateSource": "FetchURL",
+    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/2f1776855bfaf3335d2503d1f225338b6a3a1f3f/server.json",
+    "UpdateSourceTarget": "server.json",
+    "OverwriteExistingFiles": false,
+    "SkipOnFailure": false
+  },
+  {
+    "UpdateStageName": "Import runtime and reconcile Foundations",
+    "UpdateSourcePlatform": "Linux",
+    "UpdateSource": "Executable",
+    "UpdateSourceData": "/usr/bin/python3",
+    "UpdateSourceArgs": "\"{{$FullBaseDir}}amp_arcanemp.py\" reconcile --root \"{{$FullBaseDir}}\"",
+    "SkipOnFailure": false
+  }
+]

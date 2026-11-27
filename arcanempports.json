@@ -1,0 +1,9 @@
+[
+  {
+    "Protocol": "Both",
+    "Port": 27015,
+    "Ref": "ServerPort",
+    "Name": "ArcaneMP Game Port",
+    "Description": "ArcaneMP gameplay and server information/download listener"
+  }
+]

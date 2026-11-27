@@ -236,6 +236,23 @@ class TemplateTests(unittest.TestCase):
             if param:
                 self.assertIn(param, server)
 
+    def test_all_required_amp_metadata_is_present_and_valid(self):
+        kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
+        pairs = [line.split("=", 1) for line in kvp.splitlines() if "=" in line and not line.startswith("#")]
+        values = dict(pairs)
+        mandatory = {
+            "Meta.DisplayName", "Meta.Description", "Meta.OS", "Meta.Author", "Meta.URL",
+            "Meta.DisplayImageSource", "Meta.ConfigManifest", "Meta.MetaConfigManifest",
+            "Meta.ConfigRoot", "Meta.AppConfigId",
+        }
+        self.assertTrue(mandatory <= values.keys(), f"Missing AMP metadata: {sorted(mandatory - values.keys())}")
+        self.assertEqual("Linux", values["Meta.OS"])
+        self.assertEqual("x86_64", values["Meta.Arch"])
+        self.assertEqual("2.8.0.10", values["Meta.MinAMPVersion"])
+        self.assertRegex(values["Meta.DisplayImageSource"], r"^(?:steam:\d+|url:https://\S+|none:)$")
+        self.assertTrue(values["Meta.Description"].strip())
+        self.assertRegex(values["Meta.AppConfigId"], r"^[0-9a-fA-F-]{36}$")
+
     def test_embedded_amp_json_values_are_valid(self):
         kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
         pairs = [line.split("=", 1) for line in kvp.splitlines() if "=" in line and not line.startswith("#")]
@@ -264,7 +281,7 @@ class TemplateTests(unittest.TestCase):
             path.write_text(json.dumps({"host": "127.0.0.1", "port": 27015, "mod": {"enabled": True}}))
             with patch.dict(os.environ, {"HMP_AMP_SERVER_PORT": "28015"}, clear=False):
                 amp.update_server_config(root)
-            self.assertEqual({"host": "127.0.0.1", "port": 28015, "mod": {"enabled": True}}, json.loads(path.read_text()))
+            self.assertEqual({"host": "127.0.0.1", "port": 28015, "map": "", "maxplayers": 32, "server-token": "", "mod": {"enabled": True}}, json.loads(path.read_text()))
 
     def test_vanilla_launch_does_not_check_database(self):
         with tempfile.TemporaryDirectory() as temp:

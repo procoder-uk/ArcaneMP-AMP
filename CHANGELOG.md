@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add the mandatory AMP Generic Module description and display-image metadata, complete the current metadata defaults, and use the current `Linux` OS value.
+- Complete the ArcaneMP `server.json` seed with the required `map` field and repair older instance configs by adding missing required defaults without overwriting existing values.
 - Replace the legacy single-port declaration with AMP's current `Ports` manifest using a configurable `ServerPort` reserved for TCP and UDP.
 - Add AMP 2.8.0.10 minimum/Linux x86-64 metadata and explicit update/port manifests.
 - Make uploaded archive paths instance-relative by default and reject paths that resolve outside the instance.

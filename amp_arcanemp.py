@@ -701,6 +701,19 @@ def update_server_config(root: Path) -> None:
         config = json.loads(config_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise IntegrationError(f"Invalid server.json: {exc}") from exc
+    if not isinstance(config, dict):
+        raise IntegrationError("Invalid server.json: expected a JSON object")
+    # Current ArcaneMP builds require these framework keys to exist when a
+    # server.json is supplied. Older template seeds omitted `map`; preserve
+    # existing values and add only missing defaults.
+    defaults = {"host": "0.0.0.0", "map": "", "maxplayers": 32, "server-token": ""}
+    for key, value in defaults.items():
+        config.setdefault(key, value)
+    for key in ("host", "map", "server-token"):
+        if not isinstance(config.get(key), str):
+            raise IntegrationError(f"Invalid server.json: {key} must be a string")
+    if isinstance(config.get("maxplayers"), bool) or not isinstance(config.get("maxplayers"), int) or config["maxplayers"] < 1:
+        raise IntegrationError("Invalid server.json: maxplayers must be a positive integer")
     port_raw = os.environ.get("HMP_AMP_SERVER_PORT", "27015")
     try:
         port = int(port_raw)

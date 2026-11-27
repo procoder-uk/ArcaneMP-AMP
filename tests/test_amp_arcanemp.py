@@ -851,6 +851,7 @@ class TemplateTests(unittest.TestCase):
     def test_update_action_and_settings_are_propagated_with_spaces_and_empty_values(self):
         with tempfile.TemporaryDirectory(prefix="amp test ") as temp:
             root = Path(temp)
+            captured_environment = {}
             argv = ["amp_arcanemp.py", "update", "--root", str(root), "--action", "check-updates",
                     "--setting", "HMP_AMP_ENABLE_FOUNDATIONS=0",
                     "--setting", "HMP_AMP_IMPORT_ARCHIVE=uploads/server files.zip",
@@ -858,16 +859,16 @@ class TemplateTests(unittest.TestCase):
                     "--setting", "HMP_AMP_RESOURCE_HMP_CORE_ENABLED=1",
                     "--setting", "HMP_AMP_RESOURCE_HMP_CORE_REPLACEMENT=custom resources/core impl"]
             with patch("amp_arcanemp.os.geteuid", return_value=1000, create=True), \
-                 patch("amp_arcanemp.update_action") as update_action, \
+                 patch("amp_arcanemp.update_action", side_effect=lambda _root, _action: captured_environment.update(os.environ)) as update_action, \
                  patch("sys.argv", argv), patch.dict(os.environ, {}, clear=False):
                 result = amp.main()
             self.assertEqual(0, result)
             update_action.assert_called_once_with(root.resolve(), "check-updates")
-            self.assertEqual("0", os.environ["HMP_AMP_ENABLE_FOUNDATIONS"])
-            self.assertEqual("uploads/server files.zip", os.environ["HMP_AMP_IMPORT_ARCHIVE"])
-            self.assertEqual("", os.environ["HMP_AMP_IMPORT_ARCHIVE_SHA256"])
-            self.assertEqual("1", os.environ["HMP_AMP_RESOURCE_HMP_CORE_ENABLED"])
-            self.assertEqual("custom resources/core impl", os.environ["HMP_AMP_RESOURCE_HMP_CORE_REPLACEMENT"])
+            self.assertEqual("0", captured_environment["HMP_AMP_ENABLE_FOUNDATIONS"])
+            self.assertEqual("uploads/server files.zip", captured_environment["HMP_AMP_IMPORT_ARCHIVE"])
+            self.assertEqual("", captured_environment["HMP_AMP_IMPORT_ARCHIVE_SHA256"])
+            self.assertEqual("1", captured_environment["HMP_AMP_RESOURCE_HMP_CORE_ENABLED"])
+            self.assertEqual("custom resources/core impl", captured_environment["HMP_AMP_RESOURCE_HMP_CORE_REPLACEMENT"])
 
     def test_unresolved_custom_placeholders_fail_with_actionable_error(self):
         cases = [
@@ -1006,8 +1007,8 @@ class TemplateTests(unittest.TestCase):
             self.assertEqual({"host": "127.0.0.1", "port": 28015, "map": "", "maxplayers": 32, "server-token": "", "mod": {"enabled": True}}, json.loads(path.read_text()))
 
     def test_vanilla_launch_does_not_check_database(self):
-        with tempfile.TemporaryDirectory() as temp:
 
+        with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             (root / "ArcaneMPServer").write_bytes(b"fixture")
             (root / "ArcaneMPServer").chmod(0o755)

@@ -8,6 +8,13 @@ Use the AMP instance console and Update output first. Do not paste server tokens
 - Check the main instance log for manifest fetch errors. The repository needs root-level `manifest.json` and matching lower-case KVP/config/port/update files.
 - Confirm AMP is version 2.8.0.10 or newer and that the Create Instance host is Linux x86-64.
 
+## AMP cannot save `amp_arcanemp.py` during Update
+
+- AMP's Generic Module `FetchURL` source saves a URL download to the application `RootDir` by default. `UpdateSourceTarget` is a **directory** override, not a full output filename; AMP derives and appends the filename from the URL. A target such as `{{$FullBaseDir}}/amp_arcanemp.py` therefore produces a nested path ending in `amp_arcanemp.py/amp_arcanemp.py`, and an unsupported/incorrectly composed path may leave the template token literal.
+- The fixed template omits `UpdateSourceTarget` for `amp_arcanemp.py`, `server.json`, and `foundations-resources.json`. `App.RootDir` is the AMP instance application directory (`{{$FullBaseDir}}`), so AMP downloads each file there using its URL basename. The `server.json` source keeps overwrite disabled so an existing server configuration is preserved.
+- In the AMP main instance, use **Configuration → Instance Deployment → Configuration Repositories → Fetch Latest** for `procoder-uk/ArcaneMP-AMP:main`. Then refresh the failed instance's configuration if AMP offers **Refresh Configuration** and inspect its update source configuration: the three FetchURL entries should have no `UpdateSourceTarget` or `UpdateSourceArgs`. Existing instances can retain the old copied template; do not assume a repository fetch rewrites their stored configuration.
+- Once the failed instance is using the refreshed update sources, set the uploaded official Linux ZIP path, select **Install / Update ArcaneMP from uploaded ZIP**, save, and click **Status → Update**. If `server.json` already exists, its settings are retained.
+
 ## Update cannot find/import `server-linux.zip`
 
 - In **Configuration → Server & Framework Updates**, set **Uploaded ArcaneMP Linux ZIP path** to an instance-relative path such as `uploads/server-linux.zip`, select **Install / Update ArcaneMP from uploaded ZIP**, save, then click **Status → Update**. AMP Generic Module does not document custom per-template action buttons; use its built-in Update action.

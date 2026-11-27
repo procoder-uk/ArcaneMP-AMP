@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix AMP FetchURL update destinations by relying on the Generic Module root directory instead of combining FullBaseDir with a filename; add regression coverage for URL-derived filenames, existing server.json preservation, and the Python updater's absolute instance path.
+
 ## 0.1.0-beta.1 - 2026-11-27
 
 - Add operator installation, custom resource development, and server update/rollback guides and clarify the actual AMP configuration categories.

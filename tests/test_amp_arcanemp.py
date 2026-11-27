@@ -815,10 +815,31 @@ class TemplateTests(unittest.TestCase):
         update_sources = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))
         executable = update_sources[-1]
         self.assertEqual("Executable", executable["UpdateSource"])
-        self.assertIn(" update --root ", executable["UpdateSourceArgs"])
+        self.assertEqual("/usr/bin/python3", executable["UpdateSourceData"])
+        self.assertIn('"{{$FullBaseDir}}/amp_arcanemp.py" update --root "{{$FullBaseDir}}"', executable["UpdateSourceArgs"])
         self.assertIn('--action "{{$UpdateAction}}"', executable["UpdateSourceArgs"])
         self.assertIn("HMP_AMP_IMPORT_ARCHIVE={{$ImportArchivePath}}", executable["UpdateSourceArgs"])
         self.assertNotIn("HMP_MYSQL_PASSWORD", executable["UpdateSourceArgs"])
+        self.assertNotIn("UpdateSourceWorkingDirectory", executable)
+
+    def test_fetch_url_downloads_use_root_directory_and_url_filenames(self):
+        kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
+        values = dict(line.split("=", 1) for line in kvp.splitlines() if "=" in line and not line.startswith("#"))
+        self.assertEqual("{{$FullBaseDir}}", values["App.RootDir"])
+        self.assertEqual("{{$FullBaseDir}}", values["App.WorkingDir"])
+
+        sources = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))[:3]
+        expected_files = ["amp_arcanemp.py", "server.json", "foundations-resources.json"]
+        for source, filename in zip(sources, expected_files, strict=True):
+            with self.subTest(filename=filename):
+                self.assertEqual("FetchURL", source["UpdateSource"])
+                self.assertTrue(source["UpdateSourceData"].endswith("/" + filename))
+                # Official AMP semantics: the target is a directory and
+                # defaults to RootDir. Omitting it prevents a filename from
+                # becoming a directory and then being appended a second time.
+                self.assertNotIn("UpdateSourceTarget", source)
+                self.assertNotIn("UpdateSourceArgs", source)
+        self.assertFalse(sources[1]["OverwriteExistingFiles"], "server.json downloads must preserve an operator's existing configuration")
 
     def test_server_config_port_update_preserves_other_schema(self):
         with tempfile.TemporaryDirectory() as temp:

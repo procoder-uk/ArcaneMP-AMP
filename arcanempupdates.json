@@ -3,7 +3,7 @@
     "UpdateStageName": "Fetch ArcaneMP AMP helper",
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
-    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/2f1776855bfaf3335d2503d1f225338b6a3a1f3f/amp_arcanemp.py",
+    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/cde9937633c20807dc48a08a96cbacd6b082d6f8/amp_arcanemp.py",
     "UpdateSourceTarget": "amp_arcanemp.py",
     "OverwriteExistingFiles": true,
     "SkipOnFailure": false
@@ -12,7 +12,7 @@
     "UpdateStageName": "Create ArcaneMP server.json when absent",
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
-    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/2f1776855bfaf3335d2503d1f225338b6a3a1f3f/server.json",
+    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/cde9937633c20807dc48a08a96cbacd6b082d6f8/server.json",
     "UpdateSourceTarget": "server.json",
     "OverwriteExistingFiles": false,
     "SkipOnFailure": false

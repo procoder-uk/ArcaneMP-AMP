@@ -100,6 +100,7 @@ def selection_env_name(resource: str, suffix: str = "ENABLED") -> str:
     return f"HMP_AMP_RESOURCE_{resource.upper().replace('-', '_')}_{suffix}"
 
 
+
 def update_setting_allowlist() -> set[str]:
     safe = {
         "HMP_AMP_ENABLE_FOUNDATIONS", "HMP_AMP_AUTO_INSTALL_FOUNDATIONS", "HMP_AMP_AUTO_UPDATE_FOUNDATIONS",
@@ -198,6 +199,7 @@ def replacement_sources(root: Path) -> dict[str, Path]:
             if declared_dependencies.get(dependency["name"]) != str(dependency["version"]):
                 raise IntegrationError(f"{name}: custom replacement must pin {dependency['name']} {dependency['version']}")
         validate_manifest_runtime_files(name, resolved, manifest)
+
         sources[name] = resolved
     return sources
 
@@ -298,6 +300,7 @@ def reconcile_resource_selection(root: Path, mode: str, selected: dict[str, str]
                     try:
                         os.replace(replacement, active)
                     except Exception:
+
                         os.replace(temporary_old, active)
                         raise
                     # Keep custom replacement source and the swapped-out copy for owners.
@@ -384,7 +387,72 @@ def flag(name: str, default: bool = False) -> bool:
     value = os.environ.get(name)
     if value is None:
         return default
-    return value.strip().lower() in {"1", "true", "yes", "on"}
+    normalized = value.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    raise IntegrationError(f"{name} must be a boolean value (0/1, true/false, yes/no, or on/off); AMP supplied {value!r}")
+
+
+def amp_setting_field_map() -> dict[str, str]:
+    """Map helper environment keys back to their AMP custom setting names."""
+    fields = {
+        "HMP_AMP_ENABLE_FOUNDATIONS": "EnableFoundations",
+        "HMP_AMP_AUTO_INSTALL_FOUNDATIONS": "AutoInstallFoundations",
+        "HMP_AMP_AUTO_UPDATE_FOUNDATIONS": "AutoUpdateFoundations",
+
+        "HMP_AMP_FOUNDATIONS_MODE": "FoundationsMode",
+        "HMP_AMP_FOUNDATIONS_VERSION": "FoundationsVersion",
+        "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "EnableCustomResources",
+        "HMP_AMP_IMPORT_ARCHIVE": "ImportArchivePath",
+        "HMP_AMP_IMPORT_ARCHIVE_SHA256": "ImportArchiveSHA256",
+        "HMP_AMP_BACKUP_DATABASE": "BackupDatabaseBeforeUpdates",
+        "HMP_AMP_SERVER_PORT": "ServerPort",
+        "HMP_MYSQL_HOST": "DatabaseHost",
+        "HMP_MYSQL_PORT": "DatabasePort",
+        "HMP_MYSQL_DATABASE": "DatabaseName",
+        "HMP_MYSQL_USER": "DatabaseUsername",
+        "HMP_MYSQL_PASSWORD": "DatabasePassword",
+        "HMP_ADMIN_BOOTSTRAP_SECRET": "AdminBootstrapSecret",
+    }
+    for name in foundation_resource_map():
+        field_slug = name.replace("-", "_")
+        fields[selection_env_name(name)] = f"Resource_{field_slug}_Enabled"
+        fields[selection_env_name(name, "REPLACEMENT")] = f"Resource_{field_slug}_Replacement"
+    for name in gamemode_resource_map():
+        fields[gamemode_env_name(name)] = f"Gamemode_{name.replace('-', '_')}_Enabled"
+    return fields
+
+
+AMP_PLACEHOLDER = re.compile(r"\{\{\s*\$?[A-Za-z][A-Za-z0-9_]*\s*\}\}")
+
+
+def validate_amp_substitutions(action: str | None = None, setting_pairs: list[str] | None = None) -> None:
+    """Fail closed when AMP passes a custom setting template literally."""
+    fields = amp_setting_field_map()
+    if action is not None:
+        if AMP_PLACEHOLDER.search(action) or action == "$UpdateAction":
+            raise IntegrationError("AMP did not substitute UpdateAction. Custom AppSettings use {{UpdateAction}} (without $); {{$Name}} is only for AMP built-in settings.")
+    for pair in setting_pairs or []:
+        name, separator, value = pair.partition("=")
+        expected = fields.get(name)
+        if separator and expected and (value.strip() in {"{{" + expected + "}}", "{{$" + expected + "}}"} or value == f"${expected}"):
+            raise IntegrationError(f"AMP did not substitute custom setting {expected}. Use {{{{{expected}}}}} without $ in the Generic Module template.")
+    boolean_keys = {
+        "HMP_AMP_ENABLE_FOUNDATIONS", "HMP_AMP_AUTO_INSTALL_FOUNDATIONS", "HMP_AMP_AUTO_UPDATE_FOUNDATIONS",
+        "HMP_AMP_ENABLE_CUSTOM_RESOURCES", "HMP_AMP_BACKUP_DATABASE",
+    }
+    boolean_keys.update(selection_env_name(name) for name in foundation_resource_map())
+    boolean_keys.update(gamemode_env_name(name) for name in gamemode_resource_map())
+    for name, value in os.environ.items():
+        expected = fields.get(name)
+        if not expected or not name.startswith(("HMP_AMP_", "HMP_MYSQL_", "HMP_ADMIN_")):
+            continue
+        if value.strip() in {"{{" + expected + "}}", "{{$" + expected + "}}"} or value == f"${expected}":
+            raise IntegrationError(f"AMP did not substitute custom setting {expected}. Use {{{{{expected}}}}} without $ in App.EnvironmentVariables and UpdateSourceArgs.")
+        if name in boolean_keys and value.strip().lower() not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
+            raise IntegrationError(f"AMP supplied invalid boolean for {expected}: {value!r}; choose a supported true/false value")
 
 
 def state_path(root: Path) -> Path:
@@ -434,6 +502,7 @@ def operation_lock(root: Path):
             os.fsync(stream.fileno())
         os.chmod(temporary_name, 0o600)
         try:
+
             # Publish a complete lock atomically; O_EXCL alone exposes an empty
             # file briefly and could be mistaken for a stale lock by a racer.
             os.link(temporary_name, path)
@@ -534,6 +603,7 @@ def recover_interrupted_update(root: Path) -> None:
             if destination.exists():
                 if entry.get("had_old") and not saved.exists():
                     # The transaction journal is written before renames. An
+
                     # entry not reached before interruption still has its old
                     # code in place and must be left untouched.
                     continue
@@ -632,6 +702,7 @@ def prepare_directories(root: Path) -> None:
         directory.mkdir(exist_ok=True)
         if not directory.is_dir():
             raise IntegrationError(f"Instance path is not a directory: {directory}")
+
 
 
 def safe_zip_members(archive: zipfile.ZipFile, max_total: int) -> list[zipfile.ZipInfo]:
@@ -734,6 +805,7 @@ def install_server_archive(root: Path, archive_path: Path) -> None:
     try:
         with zipfile.ZipFile(archive_path) as archive:
             members = server_archive_members(archive)
+
             for name, info in members.items():
                 destination = stage / name
                 with archive.open(info) as source, destination.open("wb") as target:
@@ -834,6 +906,7 @@ def rollback_server_runtime(root: Path) -> None:
         atomic_json(journal, transaction)
         for name in current_names:
             (root / name).unlink()
+
         for name in old_names:
             os.replace(stage / name, root / name)
         restored_state = metadata.get("state")
@@ -934,6 +1007,7 @@ def resource_dirs(root: Path) -> dict[str, Path]:
     for path in base.iterdir():
         if path.is_symlink():
             raise IntegrationError(f"Resource symlinks are not accepted: {path.name}")
+
         if path.is_dir():
             result[path.name] = path
     return result
@@ -1033,6 +1107,7 @@ def validate_dependency_order(manifests: dict[str, dict]) -> None:
                 raise IntegrationError(f"Resource load order conflict: {name} depends on {dependency}, but its priority {resource_priority} precedes dependency priority {dependency_priority}")
         visiting.remove(name)
         visited.add(name)
+
 
     for resource_name in manifests:
         visit(resource_name)
@@ -1134,6 +1209,7 @@ def api_json(url: str) -> dict:
 
 
 def download(url: str, destination: Path, limit: int) -> None:
+
     request = urllib.request.Request(url, headers={"User-Agent": "ArcaneMP-AMP/1.0"})
     try:
         with urllib.request.urlopen(request, timeout=60) as response, destination.open("wb") as output:
@@ -1234,6 +1310,7 @@ def cached_foundations_version(preference: str, runtime: dict[str, str], state: 
 def local_server_info(root: Path, timeout: float = 20.0) -> dict[str, str]:
     port = 27015
     host = "127.0.0.1"
+
     config_path = root / "server.json"
     if config_path.is_file() and not config_path.is_symlink():
         try:
@@ -1334,6 +1411,7 @@ def validate_foundations_compatibility(tag: str, runtime: dict[str, str]) -> str
     if "newer" in row.lower():
         compatible = host >= baseline
     else:
+
         compatible = any(host[:len(tuple(v.split(".")))] == tuple(int(part) for part in v.split(".")) for v in versions)
     if not compatible:
         raise IntegrationError(f"ArcaneMP host {server_version} is not listed as compatible with Foundations {normalized}; matrix row: {row.strip()}")
@@ -1434,6 +1512,7 @@ def extract_foundation_pack(archive: zipfile.ZipFile, stage: Path, expected_vers
             wanted = str(dep.get("version", "")) if isinstance(dep, dict) else ""
             if wanted and str(manifests[dependency].get("version", "")) != wanted:
                 raise IntegrationError(f"Official pack resource {name} needs {dependency} {wanted}")
+
     validate_dependency_order(manifests)
     return set(resource_roots)
 
@@ -1534,6 +1613,7 @@ def install_gamemodes(root: Path, tag: str, selected: set[str], update: bool) ->
     retained: Path | None = None
     try:
         archive_path = temp / "gamemodes.zip"
+
         download(asset["browser_download_url"], archive_path, MAX_FOUNDATIONS_ZIP)
         digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
         expected_digest = catalog["compatibility"].get("gamemodeReleaseSha256", "")
@@ -1634,6 +1714,7 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
         raise IntegrationError("Both active and parked copies exist for " + ", ".join(sorted(collisions)) + "; compare them before updating")
     if (installed | parked_existing) == FOUNDATION_RESOURCES and not update:
         print("Foundations is already present; automatic installation did not replace it.")
+
         return
     if (installed | parked_existing) == FOUNDATION_RESOURCES and update and state.get("foundations_version") == target_tag:
         print(f"Foundations {target_tag} is already installed.")
@@ -1734,6 +1815,7 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
             state["foundations_code_backups"] = history[-5:]
         else:
             shutil.rmtree(old, ignore_errors=True)
+
         write_state(root, state)
         transaction["phase"] = "committed"
         atomic_json(journal, transaction)
@@ -1834,6 +1916,7 @@ def rollback_foundations_code(root: Path) -> None:
         transaction["phase"] = "committed"
         atomic_json(journal, transaction)
         journal.unlink(missing_ok=True)
+
     except Exception:
         if journal.exists():
             recover_interrupted_update(root)
@@ -1934,6 +2017,7 @@ def report_update_status(root: Path) -> None:
 
 
 def update_action(root: Path, action: str) -> None:
+
     if action not in UPDATE_ACTIONS:
         raise IntegrationError(f"Unknown update operation {action!r}")
     prepare_directories(root)
@@ -2034,6 +2118,7 @@ def reconcile(root: Path) -> None:
         state["compatibility_foundations_version"] = selected_tag
         state["compatibility_runtime_sha256"] = runtime["runtime_sha256"]
         state["compatibility_arcane_version"] = runtime["arcane_version"]
+
         state["compatibility_framework_version"] = runtime["mafiahub_framework_version"]
         state["compatibility_node_version"] = runtime["node_version"]
         write_state(root, state)
@@ -2134,6 +2219,7 @@ def _run_server_process(root: Path) -> None:
             try:
                 child.wait(timeout=15)
             except subprocess.TimeoutExpired:
+
                 child.kill()
                 child.wait()
     if return_code:
@@ -2163,12 +2249,13 @@ def main() -> int:
                          help="AMP update-time non-secret setting; only an explicit allowlist is accepted")
     update = subparsers.add_parser("update")
     update.add_argument("--root", required=True, type=Path)
-    update.add_argument("--action", required=True, choices=sorted(UPDATE_ACTIONS))
+    update.add_argument("--action", required=True, help="AMP UpdateAction value; validated after unresolved-token checks")
     update.add_argument("--setting", action="append", default=[], metavar="NAME=VALUE",
                         help="AMP update-time non-secret setting; only an explicit allowlist is accepted")
     args = parser.parse_args()
     try:
         require_unprivileged()
+        validate_amp_substitutions(getattr(args, "action", None), args.setting)
         allowed = update_setting_allowlist()
         for pair in args.setting:
             name, separator, value = pair.partition("=")
@@ -2177,6 +2264,7 @@ def main() -> int:
             if len(value) > 4096 or "\x00" in value:
                 raise IntegrationError(f"Update setting {name} is too long or contains a NUL byte")
             os.environ[name] = value
+        validate_amp_substitutions(getattr(args, "action", None), args.setting)
         root = args.root.expanduser().resolve(strict=False)
         if args.command == "reconcile":
             update_action(root, "reconcile")
@@ -2200,3 +2288,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

@@ -32,6 +32,14 @@ The Generic Module template and helper use these instance-scoped paths consisten
 | Runtime/framework backups | `<application root>/backups/` |
 | Uploaded Linux ZIP | Instance-relative path from **Uploaded ArcaneMP Linux ZIP path**, such as `uploads/server-linux.zip` |
 
+## Update task reports an invalid `$UpdateAction` or literal setting value
+
+- AMP uses different syntax for custom settings and built-in values. Custom Generic Module `AppSettings` use double braces without a dollar sign, such as `{{UpdateAction}}`, `{{EnableFoundations}}`, and `{{DatabasePassword}}`. This applies to both `App.CommandLineArgs` and `App.EnvironmentVariables` (which use the same syntax), and to executable update-stage arguments.
+- Built-in AMP substitutions keep the dollar sign, such as `{{$FullBaseDir}}`, `{{$ServerPort}}`, and `{{$ApplicationPort1}}`. Do not write `{{$UpdateAction}}` or `{{$EnableFoundations}}`: AMP can pass the setting name literally instead of substituting your selected custom setting.
+- The current template maps every custom framework/resource value using `{{SettingName}}`; database credentials are passed through the process environment and are not placed on the update command line. `server.json` mapped settings are handled by AMP's MetaConfig mapping and remain subject to its overwrite protection.
+- After refreshing the template repository, inspect the instance configuration. If the error names an unresolved placeholder, verify that the instance has the corrected template and that the action setting is a supported value. The helper now rejects unresolved values and malformed boolean settings with an actionable console error rather than treating them as defaults.
+- If a value still reaches Python literally with the corrected template, capture the sanitized AMP update log and the exact AMP version. Do not share the environment dump, server token, database password, or bootstrap secret.
+
 `App.ExecutableLinux` is `/usr/bin/python3`; the AMP launch command and update `Executable` stage both pass the helper path as `{{$FullBaseDir}}amp_arcanemp.py` and set `--root` to `{{$FullBaseDir}}`. AMP expands that variable in the executable arguments, and the helper uses the resulting same application directory for the runtime, server config, resources, backups, and uploaded archive validation. Do not put `FullBaseDir` in `App.RootDir` or `UpdateSourceTarget`, add `GenericApplication` a second time, or put a filename in a FetchURL destination.
 
 ## Update cannot find/import `server-linux.zip`
@@ -90,6 +98,7 @@ The Generic Module template and helper use these instance-scoped paths consisten
 - Confirm the database is running and reachable from the AMP host at the configured loopback/private host and port. Public IPs are rejected intentionally.
 - Check schema/user/password manually without placing the password in shell history or command arguments. A dedicated user needs privileges only on its instance database.
 - Install `default-mysql-client` on Ubuntu for the `mysql` preflight and `mysqldump` backup commands.
+
 - If backup fails, the code update stops before replacing resources. Check free space and database privileges. Keep the backup folder private; SQL dumps contain player data.
 - Each AMP instance should use a separate DB/schema and account. Never open 3306 publicly or publish it from Docker to all interfaces.
 
@@ -105,5 +114,6 @@ The Generic Module template and helper use these instance-scoped paths consisten
 - The template uses readable/writable STDIO and sends `stop` as the AMP exit string. Confirm the upstream server still supports this command and that console output is not redirected by another wrapper.
 - Use AMP's normal stop action, not `kill -9`; inspect the final output for the ArcaneMP shutdown confirmation.
 - If the server process exits but AMP shows stale state, capture AMP's instance and ADS logs with secrets removed. This requires live AMP diagnosis; repository tests cannot exercise AMP's process supervisor.
+
 
 

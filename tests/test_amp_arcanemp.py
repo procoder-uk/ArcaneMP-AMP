@@ -98,6 +98,7 @@ class ArchiveTests(unittest.TestCase):
     def test_runtime_detection_crosschecks_api_candidate_and_embedded_node_version(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
+
             (root / "ArcaneMPServer").write_bytes(self.fake_x64_elf(b"prefix\x001.15.1\x00b8ce055\x00middle\x0044.1.1\x006cca59a3\x00"))
             (root / "libnode.so.147").write_bytes(self.fake_x64_elf(b"v20.19.0\x00v26.12.1\x00"))
             detected = amp.detect_arcane_runtime(root)
@@ -198,6 +199,7 @@ class ArchiveTests(unittest.TestCase):
     def test_uploaded_archive_action_rejects_path_outside_instance(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "instance"
+
             root.mkdir()
             outside_archive = Path(temp) / "server.zip"
             outside_archive.write_bytes(b"outside")
@@ -298,6 +300,7 @@ class ResourceAndConfigTests(unittest.TestCase):
             (root / "data" / "hmp-gauntlet.json").write_text("preserve-config", encoding="utf-8")
             amp.reconcile_gamemode_selection(root, {})
             self.assertEqual("preserve-code", (root / "foundations-disabled" / "hmp-gauntlet" / "sentinel").read_text())
+
             selected = {"hmp-gauntlet": "gamemode"}
             amp.write_state(root, {"managed_gamemodes": ["hmp-gauntlet"]})
             amp.reconcile_gamemode_selection(root, selected)
@@ -398,6 +401,7 @@ class ResourceAndConfigTests(unittest.TestCase):
         response = BytesIO(matrix)
         with patch("amp_arcanemp.urllib.request.urlopen", return_value=response):
             self.assertEqual("v0.12.0", amp.validate_foundations_compatibility("v0.12.0", runtime))
+
         response = BytesIO(matrix)
         runtime["arcane_version"] = "1.10.9"
         with patch("amp_arcanemp.urllib.request.urlopen", return_value=response):
@@ -498,6 +502,7 @@ class ResourceAndConfigTests(unittest.TestCase):
             self.write_resource(root, "custom-one")
             (root / "resources" / "custom-one" / "player-data.json").write_text("keep")
             amp.write_state(root, {"managed_resources": sorted(amp.FOUNDATION_RESOURCES), "foundations_version": "v0.11.0"})
+
             payload = self.make_foundations_zip("0.12.0")
             catalog = amp.foundations_catalog()
             import hashlib
@@ -597,6 +602,7 @@ class ResourceAndConfigTests(unittest.TestCase):
                     amp.install_foundations(root, "v0.12.0", update=True)
             self.assertEqual(old_manifest, (root / "resources" / "hmp-core" / "package.json").read_bytes())
             self.assertFalse(amp.update_journal_path(root).exists())
+
 
     def test_foundations_resource_swap_failure_recovers_previous_pack(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -698,6 +704,7 @@ class TemplateTests(unittest.TestCase):
     def test_every_repository_json_file_parses(self):
         files = sorted(Path(".").rglob("*.json"))
         self.assertTrue(files)
+
         for path in files:
             with self.subTest(path=str(path)):
                 json.loads(path.read_text(encoding="utf-8"))
@@ -798,7 +805,8 @@ class TemplateTests(unittest.TestCase):
         update_args = update_sources[3]["UpdateSourceArgs"]
         self.assertIn("HMP_AMP_FOUNDATIONS_MODE", update_args)
         self.assertIn("HMP_AMP_RESOURCE_HMP_CORE_ENABLED", update_args)
-        self.assertIn("HMP_AMP_IMPORT_ARCHIVE_SHA256={{$ImportArchiveSHA256}}", update_args)
+
+        self.assertIn("HMP_AMP_IMPORT_ARCHIVE_SHA256={{ImportArchiveSHA256}}", update_args)
         self.assertNotIn("HMP_MYSQL_PASSWORD", update_args)
         self.assertNotIn("HMP_ADMIN_BOOTSTRAP_SECRET", update_args)
 
@@ -817,10 +825,94 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual("Executable", executable["UpdateSource"])
         self.assertEqual("/usr/bin/python3", executable["UpdateSourceData"])
         self.assertIn('"{{$FullBaseDir}}amp_arcanemp.py" update --root "{{$FullBaseDir}}"', executable["UpdateSourceArgs"])
-        self.assertIn('--action "{{$UpdateAction}}"', executable["UpdateSourceArgs"])
-        self.assertIn("HMP_AMP_IMPORT_ARCHIVE={{$ImportArchivePath}}", executable["UpdateSourceArgs"])
+        self.assertIn('--action "{{UpdateAction}}"', executable["UpdateSourceArgs"])
+        self.assertIn("HMP_AMP_IMPORT_ARCHIVE={{ImportArchivePath}}", executable["UpdateSourceArgs"])
         self.assertNotIn("HMP_MYSQL_PASSWORD", executable["UpdateSourceArgs"])
         self.assertNotIn("UpdateSourceWorkingDirectory", executable)
+
+    def test_amp_custom_settings_use_double_braces_without_dollar(self):
+        kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
+        values = dict(line.split("=", 1) for line in kvp.splitlines() if "=" in line and not line.startswith("#"))
+        environment = json.loads(values["App.EnvironmentVariables"])
+        update = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))[-1]["UpdateSourceArgs"]
+        config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
+        custom_names = {setting["FieldName"] for setting in config}
+        custom_names -= {"ServerPort", *(setting["FieldName"] for setting in config if setting.get("ParamFieldName"))}
+        for name in custom_names:
+            token = "{{" + name + "}}"
+            self.assertTrue(any(value == token for value in environment.values()) or token in update,
+                            f"AMP custom setting {name} is not propagated to startup/update")
+        self.assertIn("{{$FullBaseDir}}", values["App.CommandLineArgs"])
+        self.assertIn("{{$ServerPort}}", environment["HMP_AMP_SERVER_PORT"])
+        self.assertIn('--action "{{UpdateAction}}"', update)
+        for value in list(environment.values()) + [update]:
+            self.assertNotRegex(value, r"\{\{\$(?!FullBaseDir|ServerPort)")
+
+    def test_update_action_and_settings_are_propagated_with_spaces_and_empty_values(self):
+        with tempfile.TemporaryDirectory(prefix="amp test ") as temp:
+            root = Path(temp)
+            argv = ["amp_arcanemp.py", "update", "--root", str(root), "--action", "check-updates",
+                    "--setting", "HMP_AMP_ENABLE_FOUNDATIONS=0",
+                    "--setting", "HMP_AMP_IMPORT_ARCHIVE=uploads/server files.zip",
+                    "--setting", "HMP_AMP_IMPORT_ARCHIVE_SHA256=",
+                    "--setting", "HMP_AMP_RESOURCE_HMP_CORE_ENABLED=1",
+                    "--setting", "HMP_AMP_RESOURCE_HMP_CORE_REPLACEMENT=custom resources/core impl"]
+            with patch("amp_arcanemp.os.geteuid", return_value=1000, create=True), \
+                 patch("amp_arcanemp.update_action") as update_action, \
+                 patch("sys.argv", argv), patch.dict(os.environ, {}, clear=False):
+                result = amp.main()
+            self.assertEqual(0, result)
+            update_action.assert_called_once_with(root.resolve(), "check-updates")
+            self.assertEqual("0", os.environ["HMP_AMP_ENABLE_FOUNDATIONS"])
+            self.assertEqual("uploads/server files.zip", os.environ["HMP_AMP_IMPORT_ARCHIVE"])
+            self.assertEqual("", os.environ["HMP_AMP_IMPORT_ARCHIVE_SHA256"])
+            self.assertEqual("1", os.environ["HMP_AMP_RESOURCE_HMP_CORE_ENABLED"])
+            self.assertEqual("custom resources/core impl", os.environ["HMP_AMP_RESOURCE_HMP_CORE_REPLACEMENT"])
+
+    def test_unresolved_custom_placeholders_fail_with_actionable_error(self):
+        cases = [
+            (["amp_arcanemp.py", "update", "--root", ".", "--action", "$UpdateAction"], "UpdateAction"),
+            (["amp_arcanemp.py", "update", "--root", ".", "--action", "reconcile",
+              "--setting", "HMP_AMP_ENABLE_FOUNDATIONS={{$EnableFoundations}}"], "EnableFoundations"),
+        ]
+        for argv, field in cases:
+            with self.subTest(field=field), patch("amp_arcanemp.os.geteuid", return_value=1000, create=True), \
+                 patch("sys.argv", argv), patch("sys.stderr", new_callable=StringIO) as stderr:
+                self.assertEqual(2, amp.main())
+                self.assertIn("did not substitute", stderr.getvalue())
+                self.assertIn(field, stderr.getvalue())
+
+    def test_environment_substitution_validates_booleans_but_keeps_password_literals(self):
+        password = 'P@ss$word! \'quoted\' "x" \\ {{literal}} tail'
+        with patch.dict(os.environ, {"HMP_AMP_FOUNDATIONS_MODE": "{{$FoundationsMode}}"}, clear=False):
+            with self.assertRaisesRegex(amp.IntegrationError, "did not substitute"):
+                amp.validate_amp_substitutions()
+        with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "maybe", "HMP_MYSQL_PASSWORD": password}, clear=False):
+            with self.assertRaisesRegex(amp.IntegrationError, "invalid boolean"):
+                amp.validate_amp_substitutions()
+        with patch.dict(os.environ, {
+            "HMP_AMP_ENABLE_FOUNDATIONS": "0", "HMP_AMP_IMPORT_ARCHIVE": "", "HMP_MYSQL_PASSWORD": password,
+        }, clear=False):
+            amp.validate_amp_substitutions()
+
+    def test_every_resource_and_gamemode_setting_has_helper_mapping(self):
+        field_map = amp.amp_setting_field_map()
+        catalog = amp.foundations_catalog()
+        self.assertEqual(30, sum(key.startswith("HMP_AMP_RESOURCE_") and key.endswith("_ENABLED") for key in field_map))
+        for resource in catalog["resources"]:
+            name = resource["name"]
+            self.assertIn(amp.selection_env_name(name), field_map)
+            self.assertIn(amp.selection_env_name(name, "REPLACEMENT"), field_map)
+        for gamemode in catalog["gamemodes"]:
+            self.assertIn(amp.gamemode_env_name(gamemode["name"]), field_map)
+
+
+    def test_invalid_update_action_is_reported_by_helper_not_argparse(self):
+        with patch("amp_arcanemp.os.geteuid", return_value=1000, create=True), \
+             patch("sys.argv", ["amp_arcanemp.py", "update", "--root", ".", "--action", "not-an-action"]), \
+             patch("sys.stderr", new_callable=StringIO) as stderr:
+            self.assertEqual(2, amp.main())
+            self.assertIn("Unknown update operation", stderr.getvalue())
 
     def test_amp_root_target_and_executable_paths_resolve_to_one_application_directory(self):
         kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
@@ -915,6 +1007,7 @@ class TemplateTests(unittest.TestCase):
 
     def test_vanilla_launch_does_not_check_database(self):
         with tempfile.TemporaryDirectory() as temp:
+
             root = Path(temp)
             (root / "ArcaneMPServer").write_bytes(b"fixture")
             (root / "ArcaneMPServer").chmod(0o755)
@@ -967,6 +1060,7 @@ class TemplateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
 
 
 

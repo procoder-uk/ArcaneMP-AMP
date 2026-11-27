@@ -49,6 +49,8 @@ The Ryzen 7 9700X and 64 GB RAM do not require template-specific tuning. Capacit
 
 AMP Generic Module `UpdateSources` fetch the helper, seed `server.json`, and pinned Foundations resource catalog from one immutable repository commit. The final source commit is recorded in `arcanempupdates.json`; update all three references together whenever these files change.
 
+Generic Module custom setting interpolation uses `{{SettingName}}` (for example `{{UpdateAction}}`) in command arguments and environment variable values. Built-in AMP values retain the `$` prefix, such as `{{$FullBaseDir}}` and `{{$ServerPort}}`. The helper rejects unresolved placeholders and malformed boolean settings rather than silently using defaults. This matches the official Generic Module guide and current CubeCoders template examples; the exact behavior still needs confirmation on the deployed AMP build.
+
 ## Update management in AMP
 
 AMP's documented Generic Module interface supplies update stages but does not document per-template custom action buttons or live read-only version fields. The supported interface is therefore the **Update operation** selector in **Configuration → Server & Framework Updates**, followed by the normal instance **Status → Update** action. Results and detected versions appear in AMP's update/console output.
@@ -95,6 +97,7 @@ See [Foundations compatibility and resource reference](docs/FOUNDATIONS-COMPATIB
 See [installation](docs/INSTALLATION.md), [custom resource development](docs/CUSTOM-RESOURCE-DEVELOPMENT.md), and [server update and rollback](docs/SERVER-UPDATES-ROLLBACK.md) for the complete operator and developer procedures.
 
 ## Resource policy
+
 
 The 30 upstream resources appear in AMP's **Foundations … Resources** categories, grouped by their official manifest category. Database connection controls are under **Foundations Database Settings**; per-resource custom paths are under **Custom Resource Replacements**. Full mode enables the whole versioned pack; Custom mode applies individual toggles and blocks missing transitive dependencies or cycles. Disabled resources are parked outside active discovery.
 
@@ -147,4 +150,5 @@ GitHub Actions runs these checks on Ubuntu 24.04. Tests validate KVP embedded JS
 - [Foundations database](https://github.com/arcane-mp/foundations/blob/main/DATABASE.md)
 - [Foundations compatibility and resource reference](docs/FOUNDATIONS-COMPATIBILITY.md)
 - [Official Foundations v0.12.0 compatibility matrix](https://github.com/arcane-mp/foundations/blob/v0.12.0/COMPATIBILITY.md)
+
 

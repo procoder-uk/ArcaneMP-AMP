@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix AMP custom-setting interpolation: use `{{SettingName}}` for Generic Module `AppSettings` in environment variables and update executable arguments, retain `$` only for built-in AMP values, and fail clearly when AMP passes unresolved placeholders or invalid booleans.
+- Add regression coverage for update-action selection, all Foundations toggles/replacements, empty optional fields, paths containing spaces, special-character database passwords, unresolved tokens, and launch/update setting propagation.
 - Fix the underlying AMP directory composition by using literal instance-relative `./GenericApplication/` for `App.RootDir` and `App.BaseDirectory`, and omitting `UpdateSourceTarget` so FetchURL writes directly to RootDir. Remove redundant slashes from `FullBaseDir` script arguments and model AMP's root + target + URL basename behavior in regression tests.
 
 ## 0.1.0-beta.1 - 2026-11-27
@@ -46,6 +48,7 @@
 - Add safe manual archive import, AMP-managed port configuration, and live stdio integration.
 - Add optional Foundations installation, pinned releases, dependency checks, database validation, backups, and reversible disable behavior.
 - Add CI and integration helper tests.
+
 
 
 

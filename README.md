@@ -15,7 +15,9 @@ The uploaded `server-linux.zip` contains the official runtime layout with `Arcan
 - Manual import of an operator-uploaded official Linux ZIP. The helper rejects traversal paths, symlinks, special files, duplicate/missing runtimes, oversized archives, and unexpected runtime layouts; it stages extraction before replacing only server runtime files.
 - AMP `server.json` management for bind host, game port, player limit, masterlist token, and join password.
 - Foundations off by default. Vanilla mode does not validate or connect to a database.
-- Optional pinned Foundations install/update from the official `arcane-mp/foundations` GitHub release after compatibility and archive checks.
+- Foundations Disabled, Full (30 resources), and Custom modes, with every upstream resource toggle, dependency graph validation, replacement contracts, and version-pinned installation.
+- Runtime version detection from the imported binary plus ArcaneMP's local `GET /` information API; no manually typed server version.
+- SHA-256 verification of the official Foundations v0.12.0 pack and preservation of existing data/configuration.
 - Database preflight using the installed `mysql` CLI, private/loopback address validation, and optional `mysqldump` backups.
 - Dependency and built-script validation for Foundations and standalone resources. ArcaneMP's own manifest loader remains responsible for runtime dependency ordering.
 - Reversible Foundations disable: all active `hmp-*` resources, including a manually installed partial pack, are parked outside the loader's `resources/` tree and restored when re-enabled. Player data, databases, resource config, and custom resources are not deleted.
@@ -41,10 +43,10 @@ The Ryzen 7 9700X and 64 GB RAM do not require template-specific tuning. Capacit
 2. Create a Linux ArcaneMP instance from **ArcaneMP - Hogwarts Legacy Multiplayer**. Give it a unique port; AMP reserves both TCP and UDP for the allocation.
 3. Upload the official server Linux ZIP using the AMP file manager/SFTP to a path owned by that instance account.
 4. In **Installation**, set **Manual ArcaneMP Linux archive path** to that uploaded file and run **Update**. The helper imports it once, keyed by SHA-256. Clear the field after import.
-5. Ensure the instance account can write its own root, then start. The helper sets the library search path, changes to the server working directory, validates configured resources, and replaces itself with `ArcaneMPServer` so AMP sees the server process and console directly.
+5. Ensure the instance account can write its own root, then start. The helper launches ArcaneMP as a monitored child in the instance working directory and forwards live stdin/stdout/stderr to AMP. After the readiness message it detects the runtime/framework versions from ArcaneMP's local information API. Confirm child CPU/RAM reporting on the target AMP release.
 6. Open the selected game port through the host firewall over **UDP and TCP**. The database port is not an AMP application port and must not be publicly exposed.
 
-AMP's Generic Module `UpdateSources` fetches the helper and AutoMap seed `server.json` from the reviewed immutable Git commit `7e542c69b3f4ff665b1d247a0e110b7635fca932`. When changing either file, update the pinned raw URLs in `arcanempupdates.json` to the new reviewed commit before distributing the template.
+AMP Generic Module `UpdateSources` fetch the helper, seed `server.json`, and pinned Foundations resource catalog from one immutable repository commit. The final source commit is recorded in `arcanempupdates.json`; update all three references together whenever these files change.
 
 ## Server settings
 
@@ -56,30 +58,35 @@ AMP instances give you native monitoring/restart scheduling. Configure restart s
 
 ## Foundations
 
-Foundations is the scripting/resource pack, not the underlying MafiaHub C++ framework. It remains off by default.
+HMP Foundations is a separate resource pack, not the underlying MafiaHub C++ framework, and remains disabled by default. The current supported catalog is **v0.12.0**. Its matrix still says “HogwartsMP scripting host 1.11 or newer”; ArcaneMP is the renamed continuation of HogwartsMP, so the supplied 1.15.1 server release is inside that documented host range. MafiaHub Framework 16.2.0+ is also required for the resource UI asset scheme.
 
-1. Create an empty UTF-8 `hogwartsmp` database and a dedicated non-root user scoped to that database, following upstream [DATABASE.md](https://github.com/arcane-mp/foundations/blob/main/DATABASE.md). Do not import a schema.
-2. Set the ArcaneMP host version under **Installation** to the exact runtime release, then set the database fields under **Framework Settings**. AMP Update verifies that pair against the selected release's official compatibility matrix. The helper accepts loopback/private network database hosts only, validates identifiers and port, and runs a real `SELECT 1` through `mysql` before startup. It never opens or publishes the database port.
-3. Set **Enable Foundations**. Either manually install the complete pack through the official process, or set **Automatically install Foundations** and run AMP **Update**. The version must be an exact tag such as `v0.12.0`.
-4. To upgrade, set the target version, enable automatic updates, and run AMP **Update**. If enabled, the helper requires a successful `mysqldump` backup first. It then installs the whole pack, checks release/resource versions and manifest dependencies, and retains the prior code under `backups/`.
-5. Start and wait for every database-backed resource to report ready. Do not admit players if any resource reports startup failure.
+The supplied Linux runtime embeds Node.js 26.12.1 in `libnode.so.147`. The Foundations matrix names Node.js 22; its README says Node 22-targeted generated resources run on newer embedded host runtimes. This is documented forward compatibility, not a live runtime result. The integration detects ArcaneMP `mod_version` and MafiaHub `framework_version` from the local information API after a successful vanilla start, cross-checks the API version against binary markers, and binds the result to the imported binary SHA-256.
 
-Turning Foundations off parks only the adapter-managed `hmp-*` code outside `resources/` so ArcaneMP does not load its database-dependent scripts. Turning it back on restores that code. No DB, player data, resource config, or custom resource is removed. Custom resources remain enabled independently and can run in vanilla mode.
+Choose a mode under **Framework Settings**:
 
-Foundations automatically discovers resources and uses manifest `resourceDependencies` and priorities for load order. This integration verifies resource manifests, dependency presence/version, required scripts, the expected complete pack size, and the database before launch. The actual execution order is determined by the ArcaneMP loader.
+- **Disabled**: vanilla ArcaneMP. No DB setup is required. Active `hmp-*` resources are parked outside loader discovery and preserved.
+- **Full**: all 30 official v0.12.0 resources, updated as one pinned set.
+- **Custom**: select resources individually. The core trio (`hmp-mysql`, `hmp-lib`, `hmp-core`) is required. Optional dependency closure and load priorities are validated. Each resource can use its official version or an instance-relative custom replacement path.
+
+To enable Foundations, first start vanilla once so the server API version can be detected. Then configure an empty MySQL 8.x/MariaDB 10.6+ database and a database-scoped user, select Full or Custom, and run AMP **Update**. Compatibility is checked against the official matrix and the pack SHA-256 is pinned. Example JSON files are copied to `data/` only when absent. The helper checks DB connectivity before framework startup and does not open a database port.
+
+Set a unique bootstrap secret of at least 16 bytes if using the official `hmp-admin` bootstrap flow. The helper sets the upstream recommended `HMP_ADMIN_REQUIRE_VERIFIED=true` and `HMP_ADMIN_UNSAFE_ASSERTED_BANS=false` defaults.
+
+To disable Foundations, turn off **Enable Foundations** and run AMP **Update**. Active `hmp-*` code is parked without deleting resources, configuration, player data, or database tables. Re-enable to restore the selected set. Automatic updates preserve prior code and replacement sources; code rollback does not reverse database migrations.
+
+See [Foundations compatibility and resource reference](docs/FOUNDATIONS-COMPATIBILITY.md) for the complete manifest table, dependencies, replacement rules, legacy conflicts, runtime evidence, and live-test boundary.
 
 ## Resource policy
 
-- First-party Foundations resources use the upstream `hmp-*` namespace and are updated together as a versioned set.
-- Custom/standalone resources are direct child directories of `resources/` whose names do not begin `hmp-`; the ArcaneMP loader discovers these automatically.
-- The helper never overwrites a resource not recorded as adapter-managed and does not remove custom directories during updates.
-- Their manifests must name the directory correctly; declared dependencies must exist and satisfy the requested version.
-- Disabling **Enable custom resources** blocks startup while custom directories remain installed; it does not delete them.
-- Resources are not sandboxed against one another by AMP. Only install code you trust.
+The 30 upstream resources appear in AMP's **Framework Resources** categories: Core Framework, Database, Administration, Characters and Players, Economy, Inventory, Gameplay, User Interface, and Communication. Full mode enables the whole versioned pack; Custom mode applies individual toggles and blocks missing transitive dependencies or cycles. Disabled resources are parked outside active discovery.
+
+Vanilla standalone custom resources use direct child directories under `resources/` with names outside the reserved `hmp-*` namespace. Their manifests, script paths, client asset patterns, dependencies, and version pins are validated. Known legacy/demo overlaps are blocked while Foundations is on; no files are automatically deleted.
+
+A replacement path must stay inside the AMP instance, outside active/parked resource paths, and declare the official resource's exports and pinned dependencies. The helper snapshots previous active variants and never updates the replacement source. Static manifest checks cannot prove runtime behavior; validate replacements on a disposable client/server first.
 
 ## Backups and rollback
 
-- Before configured Foundations updates, `mysqldump` writes a mode-0600 SQL backup under `backups/` and copies `data/hmp-*.json` configuration files.
+- Before the first start on updated Foundations code (and therefore before any new code can run migrations), `mysqldump` writes a mode-0600 SQL backup under `backups/` and copies `data/hmp-*.json` configuration files. A backup failure prevents the game server process from starting.
 - Prior managed Foundations resource directories are retained in `backups/foundations-code-*` (up to five paths tracked in the helper state). Restore the matching complete set while the server is stopped to roll back code.
 - To use the retained code through the helper, stop the AMP instance, disable automatic Foundations updates, and run `python3 amp_arcanemp.py rollback --root <instance-root>` as its owner. Select the restored version in AMP and run **Update** to revalidate compatibility before starting. Rollback is reversible and retains the replaced code as the next rollback entry.
 - Foundations migrations are forward-only. A code rollback does not reverse a schema migration. Restore the SQL backup from the same pre-update point when needed.
@@ -109,7 +116,7 @@ GitHub Actions runs these checks on Ubuntu 24.04. Tests validate KVP embedded JS
 - Foundations API/release ZIP handling uses GitHub's public release API. The selected ZIP is discovered by its `foundations` filename and validated by contents; if upstream changes asset naming/shape, update will fail before replacing resources.
 - The database check requires the MySQL command-line client. TLS setup for remote databases is managed by the system MySQL client configuration; only private/loopback endpoints are accepted.
 - AMP template settings are not a secret vault. Restrict AMP instance/settings access and file permissions; credentials are passed only to the instance process environment and MySQL client environment.
-- Compatibility is checked during AMP Update using the exact ArcaneMP version field and the selected Foundations release's `COMPATIBILITY.md`; the field must match the imported server binary.
+- Compatibility uses detected ArcaneMP `mod_version` and MafiaHub `framework_version` from the local information API, cross-checked against binary build metadata and the pinned Foundations matrix. AMP reports status in the live console because a supported dynamic read-only Generic Module setting is unavailable.
 - Resource dependency validation checks declared graph edges; only ArcaneMP's loader can verify actual runtime ordering and script initialization.
 
 ## Official references
@@ -120,5 +127,6 @@ GitHub Actions runs these checks on Ubuntu 24.04. Tests validate KVP embedded JS
 - [ArcaneMP server configuration](https://docs.arcane.mp/guides/hosting-a-server/configuration/)
 - [Foundations installation](https://github.com/arcane-mp/foundations/blob/main/INSTALL.md)
 - [Foundations database](https://github.com/arcane-mp/foundations/blob/main/DATABASE.md)
-- [Foundations compatibility](https://github.com/arcane-mp/foundations/blob/main/COMPATIBILITY.md)
+- [Foundations compatibility and resource reference](docs/FOUNDATIONS-COMPATIBILITY.md)
+- [Official Foundations v0.12.0 compatibility matrix](https://github.com/arcane-mp/foundations/blob/v0.12.0/COMPATIBILITY.md)
 

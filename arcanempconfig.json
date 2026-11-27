@@ -1,19 +1,777 @@
 [
-  {"DisplayName":"Enable Foundations","Description":"Off by default. When off, no database settings are required and vanilla ArcaneMP or standalone custom resources can run.","FieldName":"EnableFoundations","InputType":"checkbox","Category":"Framework Settings","EnumValues":{"False":"0","True":"1"},"DefaultValue":"0"},
-  {"DisplayName":"Automatically install Foundations","Description":"Install the selected official Foundations ZIP during AMP Update when the pack is missing. Requires a compatible manually installed server and database configuration.","FieldName":"AutoInstallFoundations","InputType":"checkbox","Category":"Framework Settings","EnumValues":{"False":"0","True":"1"},"DefaultValue":"0"},
-  {"DisplayName":"Automatically update Foundations","Description":"On AMP Update, update the installed pack to the selected pinned release. Database migrations are forward-only; take and retain backups.","FieldName":"AutoUpdateFoundations","InputType":"checkbox","Category":"Framework Settings","EnumValues":{"False":"0","True":"1"},"DefaultValue":"0"},
-  {"DisplayName":"Foundations version","Description":"Exact official release tag, for example v0.12.0. Keep this pinned to a version compatible with the installed ArcaneMP build.","FieldName":"FoundationsVersion","InputType":"text","Category":"Framework Settings","DefaultValue":"v0.12.0","Placeholder":"v0.12.0"},
-  {"DisplayName":"Enable custom resources","Description":"Allow standalone resource directories directly inside resources/ in vanilla mode. Custom resources are preserved during Foundations updates.","FieldName":"EnableCustomResources","InputType":"checkbox","Category":"Framework Settings","EnumValues":{"False":"0","True":"1"},"DefaultValue":"1"},
-  {"DisplayName":"Database hostname","Description":"MySQL 8.x or MariaDB 10.6+. Use localhost or a private network hostname; never expose the database port to the public internet.","FieldName":"DatabaseHost","InputType":"text","Category":"Framework Settings","DefaultValue":"127.0.0.1"},
-  {"DisplayName":"Database port","FieldName":"DatabasePort","InputType":"number","Category":"Framework Settings","minValue":"1","maxValue":"65535","DefaultValue":"3306"},
-  {"DisplayName":"Database name","FieldName":"DatabaseName","InputType":"text","Category":"Framework Settings","DefaultValue":"hogwartsmp"},
-  {"DisplayName":"Database username","FieldName":"DatabaseUsername","InputType":"text","Category":"Framework Settings","DefaultValue":"hogwartsmp"},
-  {"DisplayName":"Database password","Description":"Use a dedicated least-privilege account scoped to this database.","FieldName":"DatabasePassword","InputType":"password","Category":"Framework Settings","DefaultValue":""},
-  {"DisplayName":"Back up database before updates","Description":"Create a local mysqldump backup before an automatic Foundations pack update. Requires mysqldump on the AMP host and sufficient free disk space.","FieldName":"BackupDatabaseBeforeUpdates","InputType":"checkbox","Category":"Framework Settings","EnumValues":{"False":"0","True":"1"},"DefaultValue":"1"},
-  {"DisplayName":"Manual ArcaneMP Linux archive path","Description":"Optional path to an operator-uploaded official Linux server ZIP. The helper validates contents and imports atomically on AMP Update. Clear this after import. The archive is never downloaded by this template.","FieldName":"ImportArchivePath","InputType":"text","Category":"Installation","DefaultValue":""},
-  {"DisplayName":"ArcaneMP host scripting version","Description":"Set this to the exact ArcaneMP server release version. AMP Update checks it against the selected official Foundations compatibility matrix.","FieldName":"ArcaneMPServerVersion","InputType":"text","Category":"Installation","DefaultValue":"1.15.1"},
-  {"DisplayName":"Maximum players","FieldName":"MaxPlayers","ParamFieldName":"maxplayers","InputType":"number","Category":"Server","minValue":"1","maxValue":"128","DefaultValue":"32"},
-  {"DisplayName":"Server token","Description":"MafiaHub masterlist key. Leave empty to keep this server unlisted.","FieldName":"ServerToken","ParamFieldName":"server-token","InputType":"password","Category":"Server","DefaultValue":""},
-  {"DisplayName":"Join password","FieldName":"JoinPassword","ParamFieldName":"password","InputType":"password","Category":"Server","DefaultValue":""},
-  {"DisplayName":"Server bind host","Description":"Usually 0.0.0.0 to accept connections on all interfaces.","FieldName":"ServerHost","ParamFieldName":"host","InputType":"text","Category":"Server","DefaultValue":"0.0.0.0"}
+  {
+    "DisplayName": "Enable Foundations",
+    "Description": "Off by default. When off, no database settings are required and vanilla ArcaneMP or standalone custom resources can run.",
+    "FieldName": "EnableFoundations",
+    "InputType": "checkbox",
+    "Category": "Framework Settings",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "Automatically install Foundations",
+    "Description": "Install the selected official Foundations ZIP during AMP Update when the pack is missing. Requires a compatible manually installed server and database configuration.",
+    "FieldName": "AutoInstallFoundations",
+    "InputType": "checkbox",
+    "Category": "Framework Settings",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "Automatically update Foundations",
+    "Description": "On AMP Update, update the installed pack to the selected pinned release. Database migrations are forward-only; take and retain backups.",
+    "FieldName": "AutoUpdateFoundations",
+    "InputType": "checkbox",
+    "Category": "Framework Settings",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "Enable custom resources",
+    "Description": "Allow standalone resource directories directly inside resources/ in vanilla mode. Custom resources are preserved during Foundations updates.",
+    "FieldName": "EnableCustomResources",
+    "InputType": "checkbox",
+    "Category": "Framework Settings",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "1"
+  },
+  {
+    "DisplayName": "Database hostname",
+    "Description": "MySQL 8.x or MariaDB 10.6+. Use localhost or a private network hostname; never expose the database port to the public internet.",
+    "FieldName": "DatabaseHost",
+    "InputType": "text",
+    "Category": "Framework Settings",
+    "DefaultValue": "127.0.0.1"
+  },
+  {
+    "DisplayName": "Database port",
+    "FieldName": "DatabasePort",
+    "InputType": "number",
+    "Category": "Framework Settings",
+    "minValue": "1",
+    "maxValue": "65535",
+    "DefaultValue": "3306"
+  },
+  {
+    "DisplayName": "Database name",
+    "FieldName": "DatabaseName",
+    "InputType": "text",
+    "Category": "Framework Settings",
+    "DefaultValue": "hogwartsmp"
+  },
+  {
+    "DisplayName": "Database username",
+    "FieldName": "DatabaseUsername",
+    "InputType": "text",
+    "Category": "Framework Settings",
+    "DefaultValue": "hogwartsmp"
+  },
+  {
+    "DisplayName": "Database password",
+    "Description": "Use a dedicated least-privilege account scoped to this database.",
+    "FieldName": "DatabasePassword",
+    "InputType": "password",
+    "Category": "Framework Settings",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "Back up database before updates",
+    "Description": "Create a local mysqldump backup before an automatic Foundations pack update. Requires mysqldump on the AMP host and sufficient free disk space.",
+    "FieldName": "BackupDatabaseBeforeUpdates",
+    "InputType": "checkbox",
+    "Category": "Framework Settings",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "1"
+  },
+  {
+    "DisplayName": "Manual ArcaneMP Linux archive path",
+    "Description": "Optional path to an operator-uploaded official Linux server ZIP. The helper validates contents and imports atomically on AMP Update. Clear this after import. The archive is never downloaded by this template.",
+    "FieldName": "ImportArchivePath",
+    "InputType": "text",
+    "Category": "Installation",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "Maximum players",
+    "FieldName": "MaxPlayers",
+    "ParamFieldName": "maxplayers",
+    "InputType": "number",
+    "Category": "Server",
+    "minValue": "1",
+    "maxValue": "128",
+    "DefaultValue": "32"
+  },
+  {
+    "DisplayName": "Server token",
+    "Description": "MafiaHub masterlist key. Leave empty to keep this server unlisted.",
+    "FieldName": "ServerToken",
+    "ParamFieldName": "server-token",
+    "InputType": "password",
+    "Category": "Server",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "Join password",
+    "FieldName": "JoinPassword",
+    "ParamFieldName": "password",
+    "InputType": "password",
+    "Category": "Server",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "Server bind host",
+    "Description": "Usually 0.0.0.0 to accept connections on all interfaces.",
+    "FieldName": "ServerHost",
+    "ParamFieldName": "host",
+    "InputType": "text",
+    "Category": "Server",
+    "DefaultValue": "0.0.0.0"
+  },
+  {
+    "DisplayName": "Foundations mode",
+    "Description": "Full enables all 30 official resources. Custom enables individually selected resources after dependency validation. Use Enable Foundations off for Disabled mode.",
+    "FieldName": "FoundationsMode",
+    "InputType": "enum",
+    "Category": "Framework Settings",
+    "EnumValues": {
+      "Full": "full",
+      "Custom": "custom"
+    },
+    "DefaultValue": "full"
+  },
+  {
+    "DisplayName": "Foundations release",
+    "Description": "Automatic chooses only a release with a pinned manifest catalog and verified compatibility metadata. Currently v0.12.0 is the only supported catalog entry.",
+    "FieldName": "FoundationsVersion",
+    "InputType": "enum",
+    "Category": "Framework Settings",
+    "EnumValues": {
+      "Automatic": "auto",
+      "v0.12.0": "v0.12.0"
+    },
+    "DefaultValue": "auto"
+  },
+  {
+    "DisplayName": "Admin bootstrap secret",
+    "Description": "Optional secure first-run secret for the official hmp-admin resource. Use a unique secret and never reuse a public token.",
+    "FieldName": "AdminBootstrapSecret",
+    "InputType": "password",
+    "Category": "Framework Settings",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-activities — Gameplay",
+    "Description": "Reusable activity definitions, public group discovery, role composition, readiness, and session lifecycle for HogwartsMP.",
+    "FieldName": "Resource_hmp_activities_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Gameplay",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-activities custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-activities. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_activities_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Gameplay",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-admin — Administration",
+    "Description": "Capability-gated moderation, administration, recovery and audit tools for HogwartsMP.",
+    "FieldName": "Resource_hmp_admin_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Administration",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-admin custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-admin. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_admin_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Administration",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-audio — Communication",
+    "Description": "Owner-scoped server and client Wwise playback, aliases, and soundbank leases for HogwartsMP.",
+    "FieldName": "Resource_hmp_audio_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Communication",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-audio custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-audio. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_audio_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Communication",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-banking — Economy",
+    "Description": "Server-authoritative bank accounts, transfers, cash bridges and an auditable ledger for HogwartsMP.",
+    "FieldName": "Resource_hmp_banking_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Economy",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-banking custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-banking. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_banking_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Economy",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-beasts — Gameplay",
+    "Description": "Character-scoped beast bags kept across reconnects and character switches, with released beasts returning to the world.",
+    "FieldName": "Resource_hmp_beasts_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Gameplay",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-beasts custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-beasts. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_beasts_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Gameplay",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-blips — User Interface",
+    "Description": "Owner-scoped map, minimap, compass, search-area, and player tracking markers for HogwartsMP.",
+    "FieldName": "Resource_hmp_blips_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / User Interface",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-blips custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-blips. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_blips_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / User Interface",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-business — Economy",
+    "Description": "Player-run businesses for HogwartsMP: job-owned counters with owner-managed prices, stock, staffing and books on top of hmp-shops, hmp-jobs and hmp-banking.",
+    "FieldName": "Resource_hmp_business_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Economy",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-business custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-business. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_business_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Economy",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-characters — Characters and Players",
+    "Description": "Character creation, selection and appearance flow for hmp-core.",
+    "FieldName": "Resource_hmp_characters_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Characters and Players",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-characters custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-characters. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_characters_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Characters and Players",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-core — Core Framework",
+    "Description": "Persistent account, identity, character, group and metadata foundations for HogwartsMP servers.",
+    "FieldName": "Resource_hmp_core_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Core Framework",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "1"
+  },
+  {
+    "DisplayName": "hmp-core custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-core. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_core_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Core Framework",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-doors — Gameplay",
+    "Description": "Server-authored physical door and logical lock access policies for HogwartsMP.",
+    "FieldName": "Resource_hmp_doors_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Gameplay",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-doors custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-doors. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_doors_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Gameplay",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-duels — Gameplay",
+    "Description": "Consensual, non-lethal wizard duels built on Foundations activities and composable PvP policy.",
+    "FieldName": "Resource_hmp_duels_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Gameplay",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-duels custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-duels. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_duels_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Gameplay",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-emotes — User Interface",
+    "Description": "Server-curated, synchronized emotes with previews, favorites, and replaceable UI.",
+    "FieldName": "Resource_hmp_emotes_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / User Interface",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-emotes custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-emotes. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_emotes_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / User Interface",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-express — Gameplay",
+    "Description": "The Hogwarts Express run from the server on a timetable, with configured stops, dwell times and speeds.",
+    "FieldName": "Resource_hmp_express_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Gameplay",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-express custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-express. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_express_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Gameplay",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-houses — Characters and Players",
+    "Description": "Character-scoped Hogwarts houses, native synchronization, group projection, and an audited House Cup ledger.",
+    "FieldName": "Resource_hmp_houses_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Characters and Players",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-houses custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-houses. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_houses_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Characters and Players",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-interact — Gameplay",
+    "Description": "Server-authoritative world interaction zones and optional props for HogwartsMP resources.",
+    "FieldName": "Resource_hmp_interact_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Gameplay",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-interact custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-interact. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_interact_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Gameplay",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-inventory — Inventory",
+    "Description": "Character-scoped custom items and a unified Hogwarts Legacy inventory for HogwartsMP.",
+    "FieldName": "Resource_hmp_inventory_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Inventory",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-inventory custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-inventory. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_inventory_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Inventory",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-jobs — Economy",
+    "Description": "Persistent employment, grades, duty, permissions, management and payroll for HogwartsMP.",
+    "FieldName": "Resource_hmp_jobs_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Economy",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-jobs custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-jobs. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_jobs_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Economy",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-lib — Core Framework",
+    "Description": "Shared, dependency-free server and client utilities for HogwartsMP resources.",
+    "FieldName": "Resource_hmp_lib_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Core Framework",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "1"
+  },
+  {
+    "DisplayName": "hmp-lib custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-lib. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_lib_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Core Framework",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-loot — Gameplay",
+    "Description": "Server-placed chests, moonstones and foragables with per-character or shared takes, respawn timers and persistence, replacing the game's own world loot.",
+    "FieldName": "Resource_hmp_loot_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Gameplay",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-loot custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-loot. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_loot_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Gameplay",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-mysql — Database",
+    "Description": "Shared promise-based MySQL and MariaDB access for HogwartsMP server resources.",
+    "FieldName": "Resource_hmp_mysql_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Database",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "1"
+  },
+  {
+    "DisplayName": "hmp-mysql custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-mysql. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_mysql_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Database",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-npcs — Gameplay",
+    "Description": "Verified Hogwarts Legacy NPC catalog and resource-scoped spawn lifecycle for HogwartsMP.",
+    "FieldName": "Resource_hmp_npcs_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Gameplay",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-npcs custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-npcs. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_npcs_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Gameplay",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-progression — Characters and Players",
+    "Description": "Character-scoped experience, levels, talent points, durable talent entitlements, and replay-safe rewards.",
+    "FieldName": "Resource_hmp_progression_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Characters and Players",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-progression custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-progression. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_progression_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Characters and Players",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-pvp — Gameplay",
+    "Description": "Composable owner-scoped PvP arbitration for HogwartsMP gameplay resources.",
+    "FieldName": "Resource_hmp_pvp_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Gameplay",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-pvp custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-pvp. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_pvp_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Gameplay",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-shops — Economy",
+    "Description": "Server-authoritative shops, stock, currencies and purchase flows for HogwartsMP.",
+    "FieldName": "Resource_hmp_shops_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Economy",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-shops custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-shops. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_shops_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Economy",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-spawn — Characters and Players",
+    "Description": "Character-scoped spawn selection and last-location persistence for HogwartsMP.",
+    "FieldName": "Resource_hmp_spawn_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Characters and Players",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-spawn custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-spawn. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_spawn_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Characters and Players",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-spells — Gameplay",
+    "Description": "Character-scoped spell entitlements, loadouts, policy rules, and advisory cast events for HogwartsMP.",
+    "FieldName": "Resource_hmp_spells_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Gameplay",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-spells custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-spells. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_spells_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Gameplay",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-ui — User Interface",
+    "Description": "Shared notifications, dialogs, context menus and progress UI for HogwartsMP resources.",
+    "FieldName": "Resource_hmp_ui_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / User Interface",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-ui custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-ui. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_ui_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / User Interface",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-webhooks — Communication",
+    "Description": "Server-only queued outbound webhooks and optional event relays for HogwartsMP Foundations.",
+    "FieldName": "Resource_hmp_webhooks_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Communication",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-webhooks custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-webhooks. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_webhooks_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Communication",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-world — Gameplay",
+    "Description": "Server-wide environment defaults and native world policy for HogwartsMP.",
+    "FieldName": "Resource_hmp_world_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Gameplay",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-world custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-world. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_world_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Gameplay",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-worldstate — Gameplay",
+    "Description": "Persisted, server-authoritative world state changed by players: repairable objects (Reparo) first, with a generic keyed store for further systems.",
+    "FieldName": "Resource_hmp_worldstate_Enabled",
+    "InputType": "checkbox",
+    "Category": "Framework Resources / Gameplay",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-worldstate custom replacement path",
+    "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-worldstate. Name matching does not prove behavioral compatibility.",
+    "FieldName": "Resource_hmp_worldstate_Replacement",
+    "InputType": "text",
+    "Category": "Framework Replacements / Gameplay",
+    "DefaultValue": ""
+  }
 ]

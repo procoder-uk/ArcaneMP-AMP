@@ -53,7 +53,7 @@ This guide prepares one ArcaneMP instance on the stated Ubuntu 24.04.5 host. It 
 1. Under **Server**, set **Maximum players**, **Server bind host**, and optionally **Join password**. Keep the masterlist **Server token** empty for an unlisted/private test server; AMP stores these values as instance settings, so restrict AMP access.
 2. `server.json` is created from the default file only if absent. ArcaneMP is authoritative for its complete schema. The helper changes only the AMP allocated `port` field and preserves other keys.
 3. Review `server.json` in the AMP file manager before startup. Keep `host` at `0.0.0.0` only if the machine should accept connections on all interfaces. If you choose a private bind address, it must be an address configured on the host.
-4. Start the instance. Wait for the AMP ready state and the ArcaneMP `Server successfully started` output. The adapter launches the binary in its instance root so the server reads that instance's `server.json` and sibling library.
+4. Start the instance. Wait for the AMP ready state and the ArcaneMP `Server successfully started` output. The adapter launches the native server in its instance root, keeps its console attached, and queries the local game-port information API to record ArcaneMP and MafiaHub Framework versions for this exact binary.
 5. Open the AMP console and send `help`, then `status`. Use `stop` to test a graceful stop, then start again. AMP provides restart scheduling, monitoring, and recovery settings at the instance level.
 
 ## 5. Test player connectivity
@@ -100,23 +100,24 @@ Do this only after vanilla startup and connectivity work. Foundations supports M
    sudo apt install default-mysql-client
    ```
 
-5. In AMP **Framework Settings**, enter hostname `127.0.0.1`, port `3306`, database `hogwartsmp`, username `hogwartsmp`, and the generated secret in **Database password**. Credentials are passed to the instance process environment; protect access to AMP settings and the AMP instance account.
+5. In AMP **Framework Settings**, enter hostname `127.0.0.1`, port `3306`, database `hogwartsmp`, username `hogwartsmp`, and the generated secret in **Database password**. The vanilla ArcaneMP child does not receive DB credentials; when Foundations is enabled, they are provided through the process environment to its DB checks and resources. Protect access to AMP settings and the AMP instance account.
 
 ## 7. Enable Foundations in a controlled update
 
-1. Confirm the exact ArcaneMP host scripting version from the runtime release and set **ArcaneMP host scripting version** accordingly. The initial default is only a convenience; verify it against the uploaded build.
-2. Review the official Foundations [compatibility matrix](https://github.com/arcane-mp/foundations/blob/main/COMPATIBILITY.md), [installation guide](https://github.com/arcane-mp/foundations/blob/main/INSTALL.md), and [database guide](https://github.com/arcane-mp/foundations/blob/main/DATABASE.md). The helper checks the selected release tag against its official compatibility matrix.
-3. Set **Foundations version** to an exact stable release tag such as `v0.12.0`. Avoid `latest`.
-4. Keep **Back up database before updates** enabled. Ensure enough disk space and `mysqldump` is installed. This backs up before a code update; it does not make forward database migrations automatically reversible.
-5. Enable **Enable Foundations** and **Automatically install Foundations**, then run **Update**. The helper validates the official release, pack contents, resource versions/dependencies, database connection, and creates a database/config backup before replacing an existing managed pack.
-6. After Update reports success, start the instance. Inspect each `hmp-*` resource's startup output and verify gameplay/framework functionality on a private test account before admitting players.
-7. For later upgrades, retain a database backup, choose the exact target release, enable **Automatically update Foundations**, and run AMP Update with the server stopped. Check migration notes and available disk space first.
+1. Confirm the vanilla start logged the detected ArcaneMP version and MafiaHub Framework version. The helper obtains both from ArcaneMP's local information API and checks the result against the imported executable; there is no manual server-version field.
+2. Review the official Foundations [v0.12.0 compatibility matrix](https://github.com/arcane-mp/foundations/blob/v0.12.0/COMPATIBILITY.md), [installation guide](https://github.com/arcane-mp/foundations/blob/v0.12.0/INSTALL.md), and [database guide](https://github.com/arcane-mp/foundations/blob/v0.12.0/DATABASE.md). The adapter only selects a release with a pinned resource catalog; currently that is v0.12.0.
+3. Leave **Foundations release** on **Automatic** (it currently resolves to the verified v0.12.0 catalog), or explicitly select v0.12.0. The automatic selector does not guess future releases.
+4. Select **Full** for all 30 official resources or **Custom** to select modules individually. In Custom mode the `hmp-mysql`, `hmp-lib`, and `hmp-core` base resources are mandatory; AMP Update reports missing dependencies and cycles before startup. See [the resource catalog and replacement guide](FOUNDATIONS-COMPATIBILITY.md).
+5. Keep **Back up database before updates** enabled. Ensure enough disk space and `mysqldump` is installed. The helper takes the SQL/config backup at the next server start after code replacement and before launching code that could migrate data; a backup failure prevents server startup. Schema migrations are forward-only; retain a matching SQL backup.
+6. Enable **Enable Foundations** and, when the pack is absent, **Automatically install Foundations**; run AMP **Update**. Verify the update output reports the pinned archive digest, resource validation and DB status. Start with the instance stopped during code replacement.
+7. On start, inspect each selected `hmp-*` resource's startup output and test gameplay/UI from a private Windows client. Do not treat the upstream compatibility matrix or helper tests as proof of live API/client compatibility.
+8. For upgrades, do not select a release until this repository contains a reviewed manifest catalog and digest for it. Keep the full pack pinned together; do not mix official versions or update individual upstream resources separately.
 
 ## 8. Disable Foundations without deleting data
 
 1. Stop the instance and take an external backup of the AMP instance directory and database.
 2. Turn **Enable Foundations** off. Run AMP **Update**. The helper moves every active `hmp-*` resource into `foundations-disabled/`, including a manually installed partial pack. It does not remove the resources, database, player data, custom resources, or configuration.
-3. Start in vanilla mode and confirm no database preflight is attempted. To re-enable, turn **Enable Foundations** on and run Update; parked resources are restored. If the pack was manually installed and not adapter-managed, automatic install/update settings determine whether a release is installed.
+3. Start in vanilla mode and confirm no database preflight is attempted. Database credentials are stripped from the ArcaneMP child environment while Foundations is off. To re-enable, restore the prior Full/Custom selection and turn **Enable Foundations** on; the selected parked resources are restored. No DB, player data, resource config or custom source is deleted.
 
 ## 9. Restart schedule and multiple instances
 

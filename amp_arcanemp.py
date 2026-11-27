@@ -9,11 +9,14 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import stat
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -24,15 +27,284 @@ STATE_FILE = ".arcanemp-amp-state.json"
 MAX_SERVER_ZIP = 500 * 1024 * 1024
 MAX_FOUNDATIONS_ZIP = 500 * 1024 * 1024
 SERVER_FILES = {"ArcaneMPServer", "crashpad_handler"}
-FOUNDATION_RESOURCES = {
-    "hmp-mysql", "hmp-lib", "hmp-audio", "hmp-ui", "hmp-core", "hmp-pvp", "hmp-houses",
-    "hmp-characters", "hmp-spawn", "hmp-inventory", "hmp-blips", "hmp-banking", "hmp-interact",
-    "hmp-activities", "hmp-doors", "hmp-world", "hmp-express", "hmp-worldstate", "hmp-loot",
-    "hmp-beasts", "hmp-npcs", "hmp-emotes", "hmp-shops", "hmp-progression", "hmp-spells",
-    "hmp-duels", "hmp-jobs", "hmp-business", "hmp-admin", "hmp-webhooks",
-}
 RESOURCE_NAME = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$")
 VERSION_TAG = re.compile(r"^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
+RUNTIME_BUILD_MARKER = re.compile(rb"(?<![0-9A-Za-z])(?P<version>\d+\.\d+\.\d+)\x00(?P<commit>[0-9a-f]{7,40})\x00")
+EMBEDDED_NODE_VERSION = re.compile(rb"(?<![0-9A-Za-z])v(?P<version>\d+\.\d+\.\d+)(?![0-9A-Za-z])")
+LEGACY_OVERLAP_NAMES = {
+    "hmp-discord", "charselect", "interactables", "breakables", "rp-core", "rp-inventory", "rp-ui",
+    "roles", "house", "housepoints", "items", "audio", "blips", "doors", "emotes", "spells",
+    "progression", "spellupgrades", "duels", "pvp", "blips-dev", "gamemode",
+}
+
+
+def foundations_catalog() -> dict:
+    path = Path(__file__).with_name("foundations-resources.json")
+    try:
+        catalog = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise IntegrationError(f"Could not read the pinned Foundations resource catalog: {exc}") from exc
+    if not isinstance(catalog, dict) or catalog.get("foundationsVersion") != "0.12.0":
+        raise IntegrationError("The Foundations resource catalog is missing or does not describe a supported release")
+    resources = catalog.get("resources")
+    if not isinstance(resources, list) or len(resources) != catalog.get("compatibility", {}).get("resourceCount"):
+        raise IntegrationError("The pinned Foundations catalog has an invalid resource list")
+    names = [item.get("name") for item in resources if isinstance(item, dict)]
+    if len(names) != len(resources) or len(names) != len(set(names)) or any(not isinstance(name, str) for name in names):
+        raise IntegrationError("The pinned Foundations catalog has duplicate or malformed resource names")
+    return catalog
+
+
+def foundation_resource_map() -> dict[str, dict]:
+    return {item["name"]: item for item in foundations_catalog()["resources"]}
+
+
+FOUNDATION_RESOURCES = set(foundation_resource_map())
+
+
+def foundations_enabled() -> bool:
+    return flag("HMP_AMP_ENABLE_FOUNDATIONS")
+
+
+def foundations_mode() -> str:
+    if not foundations_enabled():
+        return "disabled"
+    mode = os.environ.get("HMP_AMP_FOUNDATIONS_MODE", "full").strip().lower()
+    if mode not in {"full", "custom"}:
+        raise IntegrationError("Foundations mode must be Full or Custom; use the Enable Foundations toggle for Disabled mode")
+    return mode
+
+
+def selection_env_name(resource: str, suffix: str = "ENABLED") -> str:
+    return f"HMP_AMP_RESOURCE_{resource.upper().replace('-', '_')}_{suffix}"
+
+
+def update_setting_allowlist() -> set[str]:
+    safe = {
+        "HMP_AMP_ENABLE_FOUNDATIONS", "HMP_AMP_AUTO_INSTALL_FOUNDATIONS", "HMP_AMP_AUTO_UPDATE_FOUNDATIONS",
+        "HMP_AMP_FOUNDATIONS_MODE", "HMP_AMP_FOUNDATIONS_VERSION", "HMP_AMP_ENABLE_CUSTOM_RESOURCES",
+        "HMP_AMP_IMPORT_ARCHIVE", "HMP_AMP_BACKUP_DATABASE", "HMP_AMP_SERVER_PORT",
+    }
+    for name in foundation_resource_map():
+        safe.add(selection_env_name(name))
+        safe.add(selection_env_name(name, "REPLACEMENT"))
+    return safe
+
+
+def requested_foundation_resources() -> tuple[str, dict[str, str]]:
+    mode = foundations_mode()
+    catalog = foundation_resource_map()
+    if mode == "disabled":
+        return mode, {}
+    selected: dict[str, str] = {}
+    replacements = {}
+    for name in catalog:
+        enabled_default = name in {"hmp-mysql", "hmp-lib", "hmp-core"}
+        enabled = flag(selection_env_name(name), enabled_default)
+        raw_path = os.environ.get(selection_env_name(name, "REPLACEMENT"), "").strip()
+        if raw_path:
+            replacements[name] = raw_path
+        if mode == "full":
+            if raw_path:
+                raise IntegrationError(f"{name}: custom replacement paths are available in Custom mode only")
+            selected[name] = "official"
+        elif enabled:
+            selected[name] = "custom" if raw_path else "official"
+        elif raw_path:
+            raise IntegrationError(f"{name}: a replacement path is set but the resource is disabled; enable it or clear the path")
+    if mode == "custom" and not selected:
+        raise IntegrationError("Custom mode has no selected Foundations resources; enable at least one resource or turn Foundations off")
+    validate_catalog_selection(selected, catalog)
+    return mode, selected
+
+
+def replacement_sources(root: Path) -> dict[str, Path]:
+    """Resolve custom replacements strictly inside the instance and outside discovery paths."""
+    sources: dict[str, Path] = {}
+    for name in foundation_resource_map():
+        raw = os.environ.get(selection_env_name(name, "REPLACEMENT"), "").strip()
+        if not raw:
+            continue
+        relative = Path(raw)
+        if relative.is_absolute() or any(part in {".", ".."} for part in relative.parts):
+            raise IntegrationError(f"{name}: replacement path must be a safe instance-relative path")
+        candidate = root / relative
+        if any(part in {"resources", "foundations-disabled"} for part in relative.parts):
+            raise IntegrationError(f"{name}: replacement source must be outside active and parked resource discovery paths")
+        cursor = root
+        for part in relative.parts:
+            cursor = cursor / part
+            if cursor.is_symlink():
+                raise IntegrationError(f"{name}: replacement path contains a symlink")
+        resolved = candidate.resolve(strict=True)
+        if root.resolve() not in resolved.parents or not resolved.is_dir():
+            raise IntegrationError(f"{name}: replacement directory must be inside this AMP instance")
+        manifest = load_manifest(resolved)
+        official = foundation_resource_map()[name]
+        metadata = manifest.get("mafiahub", {})
+        missing_exports = set(official.get("exports", [])) - set(metadata.get("exports", []))
+        declared_dependencies = {item.get("name"): str(item.get("version", "")) for item in metadata.get("resourceDependencies", [])}
+        missing_dependencies = {item["name"] for item in official.get("dependencies", [])} - set(declared_dependencies)
+        if missing_exports or missing_dependencies:
+            detail = []
+            if missing_exports:
+                detail.append("missing declared exports: " + ", ".join(sorted(missing_exports)))
+            if missing_dependencies:
+                detail.append("missing dependencies: " + ", ".join(sorted(missing_dependencies)))
+            raise IntegrationError(f"{name}: custom replacement does not declare the upstream compatibility contract ({'; '.join(detail)}). Matching resource names do not establish runtime compatibility.")
+        for dependency in official.get("dependencies", []):
+            if declared_dependencies.get(dependency["name"]) != str(dependency["version"]):
+                raise IntegrationError(f"{name}: custom replacement must pin {dependency['name']} {dependency['version']}")
+        validate_manifest_runtime_files(name, resolved, manifest)
+        sources[name] = resolved
+    return sources
+
+
+def directory_digest(path: Path) -> str:
+    digest = hashlib.sha256()
+    for item in sorted(path.rglob("*")):
+        if item.is_symlink():
+            raise IntegrationError(f"Resource tree contains a symlink: {item}")
+        if item.is_file():
+            digest.update(item.relative_to(path).as_posix().encode("utf-8"))
+            with item.open("rb") as stream:
+                for block in iter(lambda: stream.read(1024 * 1024), b""):
+                    digest.update(block)
+    return digest.hexdigest()
+
+
+def reconcile_resource_selection(root: Path, mode: str, selected: dict[str, str]) -> None:
+    """Park unselected official resources and stage custom replacements without deleting data."""
+    live = root / "resources"
+    parked = root / "foundations-disabled"
+    live.mkdir(exist_ok=True)
+    parked.mkdir(exist_ok=True)
+    catalog = foundation_resource_map()
+    sources = replacement_sources(root) if mode == "custom" else {}
+    state = read_state(root)
+    managed = set(state.get("managed_resources", []))
+    managed.update(catalog)
+    # Resolve every ordinary validation/collision failure before moving a single
+    # resource directory, so a bad selection cannot half-apply a new graph.
+    for name in sorted(catalog):
+        active = live / name
+        parked_copy = parked / name
+        if name in selected and not active.is_dir() and not parked_copy.is_dir():
+            raise IntegrationError(f"Selected Foundations resource {name} is not installed. Import the official v{foundations_catalog()['foundationsVersion']} pack, or enable automatic installation.")
+        if name not in selected and active.exists() and parked_copy.exists():
+            raise IntegrationError(f"Cannot disable {name}: both active and parked copies exist. Resolve the collision without deleting either copy.")
+    # Move only resources with a first-party name; unrelated resources are left alone.
+    for name in sorted(catalog):
+        active = live / name
+        parked_copy = parked / name
+        if name not in selected and active.exists():
+            if parked_copy.exists():
+                raise IntegrationError(f"Cannot disable {name}: both active and parked copies exist. Resolve the collision without deleting either copy.")
+            os.replace(active, parked_copy)
+        elif name in selected and not active.exists() and parked_copy.exists():
+            os.replace(parked_copy, active)
+
+    variants = state.get("resource_modes", {})
+    for name, selected_mode in selected.items():
+        active = live / name
+        if not active.is_dir():
+            raise IntegrationError(f"Selected Foundations resource {name} is not installed. Import the official v{foundations_catalog()['foundationsVersion']} pack, or enable automatic installation.")
+        if selected_mode == "custom":
+            source = sources.get(name)
+            if not source:
+                raise IntegrationError(f"{name}: custom replacement path is missing")
+            if source.resolve() == active.resolve():
+                raise IntegrationError(f"{name}: replacement source cannot be inside the active resource directory")
+            previous = variants.get(name, {})
+            if previous.get("mode") == "custom" and previous.get("source") == str(source.relative_to(root)) and directory_digest(active) == directory_digest(source):
+                continue
+            replacement = Path(tempfile.mkdtemp(prefix=f".amp-{name}-replacement-", dir=root)) / name
+            try:
+                shutil.copytree(source, replacement)
+                load_manifest(replacement)
+                validate_manifest_runtime_files(name, replacement, load_manifest(replacement))
+                retained_root = root / "backups" / "resource-variants" / name
+                retained_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+                retained = retained_root / f"official-{foundations_catalog()['foundationsVersion']}-{int(time.time())}"
+                if not retained.exists():
+                    shutil.copytree(active, retained)
+                temporary_old = active.with_name(f".{name}.amp-old")
+                if temporary_old.exists():
+                    raise IntegrationError(f"Cannot stage {name}: a previous adapter swap directory exists")
+                os.replace(active, temporary_old)
+                try:
+                    os.replace(replacement, active)
+                except Exception:
+                    os.replace(temporary_old, active)
+                    raise
+                retained_custom = retained_root / f"custom-active-{time.time_ns()}"
+                os.replace(temporary_old, retained_custom)
+            finally:
+                shutil.rmtree(replacement.parent, ignore_errors=True)
+            variants[name] = {"mode": "custom", "source": str(source.relative_to(root)), "official_backup": str(retained.relative_to(root))}
+        else:
+            previous = variants.get(name, {})
+            current_version = str(load_manifest(active).get("version", ""))
+            if previous.get("mode") == "custom" and current_version != str(catalog[name]["version"]):
+                backup_relative = Path(previous.get("official_backup", ""))
+                backup = (root / backup_relative).resolve()
+                if root.resolve() not in backup.parents or not backup.is_dir():
+                    raise IntegrationError(f"Cannot restore official {name}: retained pinned resource backup is missing")
+                replacement = Path(tempfile.mkdtemp(prefix=f".amp-{name}-official-", dir=root)) / name
+                try:
+                    shutil.copytree(backup, replacement)
+                    temporary_old = active.with_name(f".{name}.amp-old")
+                    os.replace(active, temporary_old)
+                    try:
+                        os.replace(replacement, active)
+                    except Exception:
+                        os.replace(temporary_old, active)
+                        raise
+                    # Keep custom replacement source and the swapped-out copy for owners.
+                    retained_custom = root / "backups" / "resource-variants" / name / f"custom-{time.time_ns()}"
+                    os.replace(temporary_old, retained_custom)
+                finally:
+                    shutil.rmtree(replacement.parent, ignore_errors=True)
+            variants[name] = {"mode": "official", "version": catalog[name]["version"]}
+    state["managed_resources"] = sorted(managed)
+    state["resource_modes"] = variants
+    state["selected_resources"] = sorted(selected)
+    state["framework_mode"] = mode
+    write_state(root, state)
+
+
+def validate_catalog_selection(selected: dict[str, str], catalog: dict[str, dict] | None = None) -> None:
+    catalog = catalog or foundation_resource_map()
+    unknown = set(selected) - set(catalog)
+    if unknown:
+        raise IntegrationError(f"Selected resource(s) are not in the pinned official pack: {', '.join(sorted(unknown))}")
+    required_core = {"hmp-mysql", "hmp-lib", "hmp-core"}
+    missing_core = required_core - set(selected)
+    if missing_core:
+        raise IntegrationError("Foundations Custom mode requires the core resources " + ", ".join(sorted(missing_core)) + "; enable them before selecting optional resources")
+    for name in sorted(selected):
+        for dependency in catalog[name].get("dependencies", []):
+            dep_name = dependency.get("name")
+            if dep_name not in selected:
+                raise IntegrationError(f"{name} depends on disabled resource {dep_name}; enable it in Framework Resources or disable {name}")
+            if dependency.get("version") != catalog[dep_name].get("version"):
+                raise IntegrationError(f"{name} requires {dep_name} {dependency.get('version')}; the pinned catalog disagrees")
+    # Detect cycles in the pinned manifest graph before making any filesystem changes.
+    visiting: set[str] = set()
+    visited: set[str] = set()
+    def visit(name: str) -> None:
+        if name in visiting:
+            raise IntegrationError(f"Foundations dependency cycle includes {name}")
+        if name in visited:
+            return
+        visiting.add(name)
+        for dependency in catalog[name].get("dependencies", []):
+            if dependency["name"] in selected:
+                visit(dependency["name"])
+        visiting.remove(name)
+        visited.add(name)
+    for name in selected:
+        visit(name)
 
 
 class IntegrationError(RuntimeError):
@@ -253,6 +525,14 @@ def check_database() -> dict[str, str]:
     return cfg
 
 
+def validate_admin_bootstrap(selected: dict[str, str]) -> None:
+    if "hmp-admin" not in selected:
+        return
+    secret = os.environ.get("HMP_ADMIN_BOOTSTRAP_SECRET", "")
+    if secret and len(secret.encode("utf-8")) < 16:
+        raise IntegrationError("hmp-admin bootstrap secret must be at least 16 bytes when supplied; use a unique random secret")
+
+
 def resource_dirs(root: Path) -> dict[str, Path]:
     base = root / "resources"
     if not base.exists():
@@ -275,7 +555,9 @@ def sync_foundations_state(root: Path, enabled: bool) -> None:
     live = root / "resources"
     parked = root / "foundations-disabled"
     if enabled:
-        moves = [(parked / name, live / name, name) for name in sorted(managed) if (parked / name).exists()]
+        _mode, selected = requested_foundation_resources()
+        desired = set(selected)
+        moves = [(parked / name, live / name, name) for name in sorted(desired & managed) if (parked / name).exists()]
         collision = next((name for source, destination, name in moves if destination.exists()), None)
         if collision:
             raise IntegrationError(f"Cannot re-enable Foundations: both active and parked copies of {collision} exist")
@@ -322,7 +604,7 @@ def load_manifest(path: Path) -> dict:
     metadata = data.get("mafiahub", {})
     if not isinstance(metadata, dict):
         raise IntegrationError(f"Resource {path.name!r} has malformed mafiahub metadata")
-    for field in ("resourceDependencies", "serverScripts", "clientScripts"):
+    for field in ("resourceDependencies", "serverScripts", "clientScripts", "sharedScripts", "files", "exports"):
         if field in metadata and not isinstance(metadata[field], list):
             raise IntegrationError(f"Resource {path.name!r} mafiahub.{field} must be an array")
     if any(not isinstance(dep, dict) or not isinstance(dep.get("name"), str) for dep in metadata.get("resourceDependencies", [])):
@@ -343,8 +625,13 @@ def validate_dependency_order(manifests: dict[str, dict]) -> None:
         metadata = manifests[name].get("mafiahub", {})
         for dep in metadata.get("resourceDependencies", []) if isinstance(metadata, dict) else []:
             if not isinstance(dep, dict) or dep.get("name") not in manifests:
-                continue
+                dependency_name = dep.get("name") if isinstance(dep, dict) else "(malformed)"
+                raise IntegrationError(f"Resource {name} depends on missing resource {dependency_name}; enable/install it or disable {name}")
             dependency = dep["name"]
+            wanted = str(dep.get("version", ""))
+            actual = str(manifests[dependency].get("version", ""))
+            if wanted and wanted != actual:
+                raise IntegrationError(f"Resource {name} requires {dependency} {wanted}, but {actual or 'no version'} is installed")
             visit(dependency)
             try:
                 dependency_priority = int(manifests[dependency].get("mafiahub", {}).get("priority", 0))
@@ -360,6 +647,27 @@ def validate_dependency_order(manifests: dict[str, dict]) -> None:
         visit(resource_name)
 
 
+def validate_manifest_runtime_files(name: str, path: Path, manifest: dict) -> None:
+    metadata = manifest.get("mafiahub", {})
+    for field in ("serverScripts", "clientScripts", "sharedScripts"):
+        for script in metadata.get(field, []):
+            safe = PurePosixPath(script)
+            if safe.is_absolute() or any(part in (".", "..") for part in safe.parts):
+                raise IntegrationError(f"Resource {name} has an unsafe {field} path {script!r}")
+            if not (path / Path(*safe.parts)).is_file():
+                raise IntegrationError(f"Resource {name} references missing {field} file {script}")
+    for pattern in metadata.get("files", []):
+        safe = PurePosixPath(pattern)
+        if safe.is_absolute() or any(part in (".", "..") for part in safe.parts):
+            raise IntegrationError(f"Resource {name} has an unsafe client file pattern {pattern!r}")
+        try:
+            matches = list(path.glob(pattern))
+        except (OSError, ValueError) as exc:
+            raise IntegrationError(f"Resource {name} has an invalid client file pattern {pattern!r}: {exc}") from exc
+        if not matches or any(item.is_symlink() for item in matches):
+            raise IntegrationError(f"Resource {name} client file pattern {pattern!r} is missing or resolves to a symlink")
+
+
 def validate_resources(root: Path, foundations_enabled: bool, custom_enabled: bool) -> None:
     dirs = resource_dirs(root)
     manifests: dict[str, dict] = {}
@@ -367,60 +675,62 @@ def validate_resources(root: Path, foundations_enabled: bool, custom_enabled: bo
         if not RESOURCE_NAME.fullmatch(name):
             raise IntegrationError(f"Invalid resource directory name {name!r}")
         manifests[name] = load_manifest(path)
+        validate_manifest_runtime_files(name, path, manifests[name])
     state = read_state(root)
-    managed = set(state.get("managed_resources", []))
     official = {name for name in dirs if name.startswith("hmp-")}
     custom = set(dirs) - official
     if custom and not custom_enabled:
         raise IntegrationError("Custom resources are installed but Enable custom resources is off; enable it or move them out of resources (they were not deleted)")
     if not foundations_enabled and official:
-        raise IntegrationError("Foundations is disabled but official hmp-* resources remain installed. Disable only stops framework validation; to run vanilla, move the official resources yourself. No data or resources were deleted.")
+        raise IntegrationError("Foundations is disabled but hmp-* resources remain active; use AMP Update to park them outside resources/. No resource, config, or player data was deleted.")
     if foundations_enabled:
-        if not official:
-            raise IntegrationError("Foundations is enabled but no official hmp-* resources are installed; use AMP Update with automatic installation or install the official pack")
-        versions = {str(manifests[name].get("version", "")) for name in official}
-        if len(versions) != 1 or "" in versions:
-            raise IntegrationError("Foundations resources have mixed or missing versions; install a complete official release as one unit")
+        mode, selected_modes = requested_foundation_resources()
+        selected = set(selected_modes)
+        if official != selected:
+            missing = selected - official
+            extra = official - selected
+            detail = []
+            if missing:
+                detail.append("selected but missing: " + ", ".join(sorted(missing)))
+            if extra:
+                detail.append("active while disabled: " + ", ".join(sorted(extra)))
+            raise IntegrationError(f"Foundations {mode} resource selection does not match active files ({'; '.join(detail) or 'selection mismatch'}); run AMP Update to reconcile")
+        resource_modes = state.get("resource_modes", {})
+        catalog = foundation_resource_map()
+        official_versions = {str(manifests[name].get("version", "")) for name in official if selected_modes[name] == "official"}
+        if len(official_versions) > 1 or "" in official_versions:
+            raise IntegrationError("Official Foundations resources have mixed or missing versions; install one complete pinned release")
         recorded = state.get("foundations_version")
-        if recorded and versions != {recorded.lstrip("v")}:
-            raise IntegrationError(f"Installed Foundations version {', '.join(sorted(versions))} does not match recorded version {recorded}")
-        missing = FOUNDATION_RESOURCES - official
-        if missing:
-            raise IntegrationError(f"Foundations pack is incomplete; missing official resources: {', '.join(sorted(missing))}")
-        for name in official:
-            mafiahub = manifests[name].get("mafiahub", {})
-            if not isinstance(mafiahub, dict):
-                raise IntegrationError(f"Resource {name} has malformed mafiahub metadata")
-            for dep in mafiahub.get("resourceDependencies", []):
-                dependency = dep.get("name") if isinstance(dep, dict) else None
-                wanted_version = str(dep.get("version", "")) if isinstance(dep, dict) else ""
-                if dependency not in manifests:
-                    raise IntegrationError(f"Resource {name} requires missing resource {dependency!r}; install the complete compatible pack")
-                if wanted_version and str(manifests[dependency].get("version", "")) != wanted_version:
-                    raise IntegrationError(f"Resource {name} requires {dependency} {wanted_version}, but {manifests[dependency].get('version')} is installed")
-            for script in mafiahub.get("serverScripts", []):
-                if not (dirs[name] / script).is_file():
-                    raise IntegrationError(f"Resource {name} references missing server script {script}")
-            for script in mafiahub.get("clientScripts", []):
-                if not (dirs[name] / script).is_file():
-                    raise IntegrationError(f"Resource {name} references missing client script {script}")
-        if "hmp-mysql" not in official or "hmp-core" not in official:
-            raise IntegrationError("Foundations is missing required hmp-mysql or hmp-core resources")
+        if recorded and official_versions and official_versions != {recorded.lstrip("v")}:
+            raise IntegrationError(f"Installed official Foundations version {', '.join(sorted(official_versions))} does not match recorded version {recorded}")
+        for name in sorted(official):
+            manifest = manifests[name]
+            metadata = manifest.get("mafiahub", {})
+            if selected_modes[name] == "official":
+                if str(manifest.get("version", "")) != str(catalog[name]["version"]):
+                    raise IntegrationError(f"Official {name} must stay pinned to Foundations {catalog[name]['version']}; installed version is {manifest.get('version')}")
+            else:
+                required = set(catalog[name].get("exports", []))
+                declared = set(metadata.get("exports", []))
+                missing_exports = sorted(required - declared)
+                if missing_exports:
+                    raise IntegrationError(f"Custom replacement {name} is missing declared compatibility exports: {', '.join(missing_exports)}; a matching name alone does not prove compatibility")
+                required_dependencies = {item["name"] for item in catalog[name].get("dependencies", [])}
+                declared_dependencies = {item["name"] for item in metadata.get("resourceDependencies", [])}
+                if not required_dependencies <= declared_dependencies:
+                    raise IntegrationError(f"Custom replacement {name} must declare official dependencies: {', '.join(sorted(required_dependencies - declared_dependencies))}")
+                if resource_modes.get(name, {}).get("mode") != "custom":
+                    raise IntegrationError(f"Custom replacement {name} is not recorded in adapter state; run AMP Update to reconcile it")
         validate_dependency_order(manifests)
-        print(f"Foundations resource manifests, scripts and dependency versions verified ({next(iter(versions))}).")
-    # The runtime loader resolves resourceDependencies and priority fields. Check declared dependencies for
-    # every standalone resource too, while leaving actual startup ordering to that supported loader.
-    for name in custom:
-        for dep in manifests[name].get("mafiahub", {}).get("resourceDependencies", []):
-            dependency = dep.get("name") if isinstance(dep, dict) else None
-            if dependency not in manifests:
-                raise IntegrationError(f"Custom resource {name} requires missing resource {dependency!r}")
-            wanted = str(dep.get("version", "")) if isinstance(dep, dict) else ""
-            if wanted and str(manifests[dependency].get("version", "")) != wanted:
-                raise IntegrationError(f"Custom resource {name} requires {dependency} {wanted}; found {manifests[dependency].get('version')}")
+        if "hmp-core" in selected and "hmp-mysql" not in selected:
+            raise IntegrationError("hmp-core depends on hmp-mysql; enable both in Custom mode")
+        print(f"Foundations {mode} resource status: {len(selected)} selected; dependencies, cycles, load priorities, declared exports, scripts, and client assets verified. Custom replacement behavior still needs owner runtime testing.")
+    overlaps = sorted(LEGACY_OVERLAP_NAMES & set(dirs)) if foundations_enabled else []
+    if overlaps:
+        raise IntegrationError("Foundations conflicts with upstream legacy/demo resources: " + ", ".join(overlaps) + ". Move or disable them before starting; the integration preserves their files.")
     validate_dependency_order(manifests)
     if custom:
-        print(f"Custom resource manifests and dependencies verified ({len(custom)} resource(s)); their directories are preserved by framework updates.")
+        print(f"Standalone/custom resources: {len(custom)} manifests and dependencies validated; files are preserved by Foundations updates.")
 
 
 def api_json(url: str) -> dict:
@@ -453,6 +763,8 @@ def foundations_release(tag: str) -> tuple[dict, dict]:
     if not VERSION_TAG.fullmatch(tag):
         raise IntegrationError("Foundations version must be an exact release tag such as v0.12.0; 'latest' is not accepted")
     normalized = tag if tag.startswith("v") else "v" + tag
+    if normalized != "v" + foundations_catalog()["foundationsVersion"]:
+        raise IntegrationError(f"Foundations {normalized} is not in the pinned resource/API catalog; supported version is v{foundations_catalog()['foundationsVersion']}")
     release = api_json(f"https://api.github.com/repos/{FOUNDATIONS_REPO}/releases/tags/{normalized}")
     if release.get("draft") or release.get("prerelease"):
         raise IntegrationError(f"Foundations release {normalized} is a draft or prerelease")
@@ -460,13 +772,152 @@ def foundations_release(tag: str) -> tuple[dict, dict]:
     candidates = [asset for asset in assets if str(asset.get("name", "")).lower().endswith(".zip") and "foundations" in str(asset.get("name", "")).lower() and "gamemode" not in str(asset.get("name", "")).lower()]
     if len(candidates) != 1:
         raise IntegrationError(f"Expected exactly one official Foundations pack ZIP in release {normalized}; found {len(candidates)}. No files changed.")
+    expected_name = foundations_catalog()["compatibility"].get("releaseAsset")
+    if candidates[0].get("name") != expected_name:
+        raise IntegrationError(f"Official Foundations asset name changed from pinned {expected_name!r}; update the verified catalog before installing this release")
+    remote_digest = str(candidates[0].get("digest", ""))
+    expected_digest = foundations_catalog()["compatibility"].get("releaseSha256", "")
+    if remote_digest.startswith("sha256:") and remote_digest.removeprefix("sha256:") != expected_digest:
+        raise IntegrationError("Official Foundations GitHub asset digest does not match the pinned catalog")
     return release, candidates[0]
 
 
-def validate_foundations_compatibility(tag: str, server_version: str) -> str:
-    if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", server_version):
-        raise IntegrationError("Set ArcaneMP host version to the server's exact major.minor[.patch] version before enabling Foundations")
+def compatible_runtime_info(root: Path) -> dict[str, str]:
+    binary_info = detect_arcane_runtime(root)
+    state = read_state(root)
+    runtime_info = state.get("runtime_info", {})
+    if runtime_info.get("runtime_sha256") != binary_info["runtime_sha256"]:
+        raise IntegrationError("Foundations compatibility requires detected runtime metadata for this exact ArcaneMP binary. Start once with Foundations disabled so the local information API can record its version.")
+    for key in ("node_version", "runtime_sha256"):
+        if runtime_info.get(key) != binary_info.get(key):
+            raise IntegrationError(f"Stored runtime detection for {key} does not match the imported ArcaneMP binary; start vanilla once to refresh it")
+    matching_builds = [item for item in binary_info.get("runtime_builds", []) if item.get("version") == runtime_info.get("arcane_version")]
+    if not matching_builds or runtime_info.get("runtime_commit") not in {item.get("commit") for item in matching_builds}:
+        raise IntegrationError("ArcaneMP API version does not match an embedded version marker in the imported binary; runtime detection is not trustworthy")
+    if not runtime_info.get("mafiahub_framework_version"):
+        raise IntegrationError("MafiaHub Framework version has not been detected; start vanilla once with Foundations disabled before installing the database-backed framework")
+    return runtime_info
+
+
+def resolve_foundations_version(preference: str, runtime: dict[str, str]) -> str:
+    catalog_version = foundations_catalog()["foundationsVersion"]
+    requested = preference.strip().lower()
+    if requested in {"", "auto", "automatic"}:
+        # Automatic selection is limited to releases for which this integration has a pinned,
+        # manifest-by-manifest compatibility catalog. Unknown future tags are never guessed.
+        releases = api_json(f"https://api.github.com/repos/{FOUNDATIONS_REPO}/releases?per_page=100")
+        tags = {item.get("tag_name") for item in releases if isinstance(item, dict) and not item.get("draft") and not item.get("prerelease")}
+        target = "v" + catalog_version
+        if target not in tags:
+            raise IntegrationError(f"Automatic Foundations selection found no published, catalog-verified compatible release (expected {target})")
+        validate_foundations_compatibility(target, runtime)
+        foundations_release(target)
+        print(f"Foundations release selection: auto resolved to catalog-verified {target} for ArcaneMP {runtime['arcane_version']} / MafiaHub Framework {runtime['mafiahub_framework_version']} / Node.js {runtime['node_version']}.")
+        return target
+    normalized = preference if preference.startswith("v") else "v" + preference
+    if normalized != "v" + catalog_version:
+        raise IntegrationError(f"Unsupported Foundations upgrade {normalized}; this integration currently supports only catalog-verified v{catalog_version}. Update the integration catalog before selecting newer releases.")
+    validate_foundations_compatibility(normalized, runtime)
+    return normalized
+
+
+def cached_foundations_version(preference: str, runtime: dict[str, str], state: dict) -> str:
+    """Check previously verified compatibility without requiring Internet at every start."""
+    requested = preference.strip().lower()
+    target = "v" + foundations_catalog()["foundationsVersion"] if requested in {"", "auto", "automatic"} else (preference if preference.startswith("v") else "v" + preference)
+    if target != "v" + foundations_catalog()["foundationsVersion"]:
+        raise IntegrationError(f"Unsupported Foundations version {target}; this instance only has a pinned catalog for v{foundations_catalog()['foundationsVersion']}")
+    expected = {
+        "compatibility_foundations_version": target,
+        "compatibility_runtime_sha256": runtime["runtime_sha256"],
+        "compatibility_arcane_version": runtime["arcane_version"],
+        "compatibility_framework_version": runtime["mafiahub_framework_version"],
+        "compatibility_node_version": runtime["node_version"],
+    }
+    for key, value in expected.items():
+        if state.get(key) != value:
+            raise IntegrationError(f"Cached compatibility check {key} is stale; run AMP Update while GitHub is reachable")
+    return target
+
+
+def local_server_info(root: Path, timeout: float = 20.0) -> dict[str, str]:
+    port = 27015
+    host = "127.0.0.1"
+    config_path = root / "server.json"
+    if config_path.is_file() and not config_path.is_symlink():
+        try:
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            port = int(config.get("port", port))
+            configured_host = str(config.get("host", "0.0.0.0"))
+            host = "127.0.0.1" if configured_host in {"", "0.0.0.0", "::"} else configured_host
+        except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
+            raise IntegrationError(f"Cannot query the ArcaneMP local information API because server.json is invalid: {exc}") from exc
+    if not 1 <= port <= 65535:
+        raise IntegrationError("Cannot query ArcaneMP information API: game port is outside 1-65535")
+    url = f"http://{host if ':' not in host else '[' + host + ']'}:{port}/"
+    deadline = time.monotonic() + timeout
+    last_error = "no response"
+    while time.monotonic() < deadline:
+        try:
+            request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "ArcaneMP-AMP/1.0"})
+            with urllib.request.urlopen(request, timeout=2) as response:
+                body = json.loads(response.read(1024 * 1024).decode("utf-8"))
+            if not isinstance(body, dict):
+                raise ValueError("response was not a JSON object")
+            mod_version = str(body.get("mod_version", ""))
+            framework_version = str(body.get("framework_version", ""))
+            if not re.fullmatch(r"\d+\.\d+\.\d+", mod_version) or not re.fullmatch(r"\d+\.\d+\.\d+", framework_version):
+                raise ValueError("mod_version or framework_version is absent/invalid")
+            return {"mod_version": mod_version, "mafiahub_framework_version": framework_version}
+        except (OSError, urllib.error.URLError, json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+            last_error = str(exc)
+            time.sleep(0.25)
+    raise IntegrationError(f"ArcaneMP local information API did not return version metadata at {url}: {last_error}")
+
+
+def detect_arcane_runtime(root: Path) -> dict[str, str]:
+    binary = root / "ArcaneMPServer"
+    library_matches = list(root.glob("libnode.so.*"))
+    if not binary.is_file() or binary.is_symlink():
+        raise IntegrationError("Cannot detect ArcaneMP runtime version: ArcaneMPServer is missing")
+    if len(library_matches) != 1 or library_matches[0].is_symlink():
+        raise IntegrationError("Cannot detect embedded Node.js version: expected exactly one regular libnode.so.* runtime library")
+    try:
+        binary_data = binary.read_bytes()
+        runtime_matches = list(RUNTIME_BUILD_MARKER.finditer(binary_data))
+        if not runtime_matches:
+            raise IntegrationError("ArcaneMPServer does not contain an embedded version/build marker; Foundations compatibility cannot be verified safely")
+        node_data = library_matches[0].read_bytes()
+        node_versions = sorted({match.group("version").decode("ascii") for match in EMBEDDED_NODE_VERSION.finditer(node_data)
+                                 if int(match.group("version").split(b".", 1)[0]) >= 22})
+    except OSError as exc:
+        raise IntegrationError(f"Could not inspect ArcaneMP runtime version metadata: {exc}") from exc
+    if len(node_versions) != 1:
+        raise IntegrationError(f"Could not identify one embedded Node.js 22+ version in {library_matches[0].name}; found {', '.join(node_versions) or 'none'}")
+    builds = sorted({(match.group("version").decode("ascii"), match.group("commit").decode("ascii")) for match in runtime_matches})
+    releases = sorted({version for version, _commit in builds})
+    # The supplied runtime embeds other product/library semver markers too. Its
+    # local information API identifies mod_version; it must match an embedded
+    # candidate before Foundations compatibility can be accepted.
+    release = releases[0] if len(releases) == 1 else ""
+    commit = builds[0][1] if len(builds) == 1 else ""
+    sha = hashlib.sha256(binary_data).hexdigest()
+    return {"arcane_version": release, "runtime_version_candidates": releases, "runtime_builds": [{"version": version, "commit": commit_id} for version, commit_id in builds], "runtime_commit": commit, "runtime_sha256": sha, "node_version": node_versions[0], "node_library": library_matches[0].name}
+
+
+def validate_foundations_compatibility(tag: str, runtime: dict[str, str]) -> str:
+    server_version = runtime.get("arcane_version", "").strip()
+    framework_version = runtime.get("mafiahub_framework_version", "").strip()
+    node_version = runtime.get("node_version", "").strip()
+    if not re.fullmatch(r"\d+\.\d+\.\d+", server_version):
+        raise IntegrationError("The ArcaneMP runtime version was not detected from its imported server binary")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", framework_version):
+        raise IntegrationError("The MafiaHub Framework version has not been detected from ArcaneMP's local information API; start vanilla once, then enable Foundations")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", node_version) or int(node_version.split(".")[0]) < 22:
+        raise IntegrationError(f"Foundations requires an embedded Node.js 22-compatible runtime; detected {node_version or 'unknown'}")
     normalized = tag if tag.startswith("v") else "v" + tag
+    if normalized != "v0.12.0":
+        raise IntegrationError(f"Foundations {normalized} is not in this integration's verified resource catalog; supported release is v0.12.0")
     url = f"https://raw.githubusercontent.com/{FOUNDATIONS_REPO}/{normalized}/COMPATIBILITY.md"
     request = urllib.request.Request(url, headers={"User-Agent": "ArcaneMP-AMP/1.0"})
     try:
@@ -490,11 +941,29 @@ def validate_foundations_compatibility(tag: str, server_version: str) -> str:
         compatible = any(host[:len(tuple(v.split(".")))] == tuple(int(part) for part in v.split(".")) for v in versions)
     if not compatible:
         raise IntegrationError(f"ArcaneMP host {server_version} is not listed as compatible with Foundations {normalized}; matrix row: {row.strip()}")
+    framework_row = next((line for line in matrix.splitlines() if "MafiaHub Framework" in line), None)
+    framework_min = re.findall(r"`(\d+\.\d+(?:\.\d+)?)`", framework_row or "")
+    if not framework_row or not framework_min:
+        raise IntegrationError(f"Official Foundations {normalized} compatibility matrix does not identify its MafiaHub Framework baseline")
+    def version_tuple(value: str) -> tuple[int, ...]:
+        return tuple(int(part) for part in value.split("."))
+    if "newer" in framework_row.lower():
+        framework_ok = version_tuple(framework_version) >= version_tuple(framework_min[0])
+    else:
+        framework_ok = version_tuple(framework_version) == version_tuple(framework_min[0])
+    if not framework_ok:
+        raise IntegrationError(f"ArcaneMP uses MafiaHub Framework {framework_version}, but Foundations {normalized} requires {framework_min[0]} or newer")
+    expected = foundations_catalog()["compatibility"]
+    if int(node_version.split(".")[0]) < int(expected["embeddedNodeMajor"]):
+        raise IntegrationError(f"Foundations {normalized} requires Node.js {expected['embeddedNodeMajor']} or newer; runtime provides {node_version}")
     return normalized
 
 
 def extract_foundation_pack(archive: zipfile.ZipFile, stage: Path, expected_version: str) -> set[str]:
     infos = safe_zip_members(archive, MAX_FOUNDATIONS_ZIP)
+    catalog = foundation_resource_map()
+    if expected_version.lstrip("v") != foundations_catalog()["foundationsVersion"]:
+        raise IntegrationError(f"Foundations {expected_version} is not in this integration's pinned compatibility catalog")
     resource_roots: dict[str, str] = {}
     for info in infos:
         if info.is_dir():
@@ -504,9 +973,16 @@ def extract_foundation_pack(archive: zipfile.ZipFile, stage: Path, expected_vers
             if part == "resources" and parts[index + 1].startswith("hmp-"):
                 resource_roots[parts[index + 1]] = "/".join(parts[: index + 2])
                 break
-    missing = FOUNDATION_RESOURCES - set(resource_roots)
-    if missing:
-        raise IntegrationError(f"Official Foundations ZIP is incomplete; missing resources: {', '.join(sorted(missing))}")
+    actual_names = set(resource_roots)
+    missing = set(catalog) - actual_names
+    unexpected = actual_names - set(catalog)
+    if missing or unexpected:
+        details = []
+        if missing:
+            details.append("missing " + ", ".join(sorted(missing)))
+        if unexpected:
+            details.append("unexpected " + ", ".join(sorted(unexpected)))
+        raise IntegrationError("Official Foundations ZIP does not match the pinned 30-resource catalog: " + "; ".join(details))
     for name, prefix in resource_roots.items():
         if not RESOURCE_NAME.fullmatch(name):
             raise IntegrationError(f"Unsafe official resource name {name!r}")
@@ -519,11 +995,42 @@ def extract_foundation_pack(archive: zipfile.ZipFile, stage: Path, expected_vers
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 with archive.open(info) as source, dest.open("wb") as target:
                     shutil.copyfileobj(source, target)
+    # The upstream ZIP ships resource configuration examples separately from
+    # resources. Preserve those examples as defaults, while never replacing the
+    # operator's existing data/hmp-*.json configuration.
+    seed_data = stage / ".amp-config-seed"
+    seed_data.mkdir(exist_ok=True)
+    config_names: set[str] = set()
+    for info in infos:
+        if info.is_dir():
+            continue
+        parts = PurePosixPath(info.filename).parts
+        if len(parts) < 2 or parts[-2] != "data" or not parts[-1].startswith("hmp-") or not parts[-1].endswith(".json"):
+            continue
+        if "examples" not in parts:
+            continue
+        filename = parts[-1]
+        if filename in config_names:
+            raise IntegrationError(f"Found duplicate Foundations example configuration {filename}")
+        config_names.add(filename)
+        with archive.open(info) as source, (seed_data / filename).open("wb") as target:
+            shutil.copyfileobj(source, target)
     manifests = {name: load_manifest(stage / name) for name in resource_roots}
     versions = {str(manifest.get("version", "")) for manifest in manifests.values()}
     if versions != {expected_version.lstrip("v")}:
         raise IntegrationError(f"Release tag {expected_version} does not match resource versions: {', '.join(sorted(versions))}")
     for name, manifest in manifests.items():
+        expected = catalog[name]
+        metadata = manifest.get("mafiahub", {})
+        if manifest.get("name") != name or manifest.get("version") != expected["version"]:
+            raise IntegrationError(f"Foundations resource {name} does not match the pinned catalog name/version")
+        if sorted(metadata.get("exports", [])) != sorted(expected.get("exports", [])):
+            raise IntegrationError(f"Foundations resource {name} exports differ from the official v{expected_version.lstrip('v')} catalog")
+        if sorted(metadata.get("resourceDependencies", []), key=lambda item: item.get("name", "")) != sorted(expected.get("dependencies", []), key=lambda item: item.get("name", "")):
+            raise IntegrationError(f"Foundations resource {name} dependency manifest differs from the pinned catalog")
+        if metadata.get("priority", 0) != expected.get("priority", 0):
+            raise IntegrationError(f"Foundations resource {name} priority differs from the pinned catalog")
+        validate_manifest_runtime_files(name, stage / name, manifest)
         for dep in manifest.get("mafiahub", {}).get("resourceDependencies", []):
             dependency = dep.get("name") if isinstance(dep, dict) else None
             if dependency not in manifests:
@@ -571,25 +1078,41 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
     previous_version = state.get("foundations_version")
     target_tag = tag if tag.startswith("v") else "v" + tag
     installed = {name for name in resource_dirs(root) if name.startswith("hmp-")}
-    if installed and not update:
+    parked = root / "foundations-disabled"
+    parked_existing = {path.name for path in parked.iterdir() if path.is_dir() and path.name in FOUNDATION_RESOURCES} if parked.exists() else set()
+    managed = set(state.get("managed_resources", []))
+    unowned = (installed | parked_existing) - managed
+    if unowned:
+        raise IntegrationError("Refusing to replace unowned Foundations-looking resources: " + ", ".join(sorted(unowned)))
+    collisions = installed & parked_existing
+    if collisions:
+        raise IntegrationError("Both active and parked copies exist for " + ", ".join(sorted(collisions)) + "; compare them before updating")
+    if (installed | parked_existing) == set(FOUNDATION_RESOURCES) and not update:
         print("Foundations is already present; automatic installation did not replace it.")
         return
     if installed and update and state.get("foundations_version") == target_tag:
         print(f"Foundations {target_tag} is already installed.")
         return
-    server_version = os.environ.get("HMP_AMP_SERVER_VERSION", "").strip()
-    normalized_tag = validate_foundations_compatibility(tag, server_version)
-    release, asset = foundations_release(tag)
-    cfg = check_database()
-    if installed:
-        backup_before_update(root, cfg)
+    runtime = compatible_runtime_info(root)
+    normalized_tag = resolve_foundations_version(tag, runtime)
+    target_tag = normalized_tag
+    release, asset = foundations_release(normalized_tag)
+    if (installed or parked_existing) and flag("HMP_AMP_BACKUP_DATABASE", True) and not shutil.which("mysqldump"):
+        raise IntegrationError("Database backup is enabled but mysqldump is unavailable; install mysql-client or disable the backup option before replacing the resource pack")
     temp = Path(tempfile.mkdtemp(prefix=".arcanemp-foundations-download-", dir=root))
     stage = Path(tempfile.mkdtemp(prefix=".arcanemp-foundations-stage-", dir=root))
     old = Path(tempfile.mkdtemp(prefix=".arcanemp-foundations-old-", dir=root))
     committed: list[str] = []
+    seeded_configs: list[Path] = []
+    parked_before: set[str] = set()
     try:
         archive_path = temp / "foundations.zip"
         download(asset["browser_download_url"], archive_path, MAX_FOUNDATIONS_ZIP)
+        with archive_path.open("rb") as archive_stream:
+            digest = hashlib.file_digest(archive_stream, "sha256").hexdigest()
+        expected_digest = foundations_catalog()["compatibility"].get("releaseSha256", "")
+        if not re.fullmatch(r"[0-9a-f]{64}", expected_digest) or digest != expected_digest:
+            raise IntegrationError(f"Downloaded official Foundations archive SHA-256 mismatch (expected {expected_digest or 'a pinned digest'}, received {digest}); no resources were installed")
         with zipfile.ZipFile(archive_path) as archive:
             names = extract_foundation_pack(archive, stage, target_tag)
         # Do not overwrite a manually installed hmp-* resource unless the adapter recorded it as managed.
@@ -600,6 +1123,10 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
                 raise IntegrationError(f"Refusing to replace unowned resource {name}; move or back it up, then retry")
         for name in names:
             existing = root / "resources" / name
+            parked_resource = parked / name
+            if parked_resource.exists():
+                os.replace(parked_resource, old / name)
+                parked_before.add(name)
             if existing.exists():
                 os.replace(existing, old / name)
             os.replace(stage / name, existing)
@@ -613,13 +1140,28 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
         if any(old.iterdir()):
             backup_root = root / "backups"
             backup_root.mkdir(exist_ok=True)
-            retained = backup_root / f"foundations-code-{__import__('datetime').datetime.now().strftime('%Y%m%d-%H%M%S')}-{os.getpid()}"
+            retained = backup_root / f"foundations-code-{time.time_ns()}-{os.getpid()}"
             os.replace(old, retained)
         state["managed_resources"] = sorted(names)
         state["foundations_version"] = target_tag
         state["foundations_release_url"] = release.get("html_url")
-        state["compatible_server_version"] = server_version
         state["compatibility_foundations_version"] = normalized_tag
+        state["compatibility_runtime_sha256"] = runtime["runtime_sha256"]
+        state["compatibility_arcane_version"] = runtime["arcane_version"]
+        state["compatibility_framework_version"] = runtime["mafiahub_framework_version"]
+        state["compatibility_node_version"] = runtime["node_version"]
+        if (installed or parked_existing) and flag("HMP_AMP_BACKUP_DATABASE", True):
+            state["database_backup_pending"] = {"from": previous_version, "to": target_tag}
+        seed_data = stage / ".amp-config-seed"
+        target_data = root / "data"
+        target_data.mkdir(exist_ok=True)
+        for example in seed_data.glob("hmp-*.json") if seed_data.exists() else []:
+            destination = target_data / example.name
+            if not destination.exists():
+                with example.open("rb") as source, destination.open("xb") as target:
+                    shutil.copyfileobj(source, target)
+                os.chmod(destination, 0o600)
+                seeded_configs.append(destination)
         if retained:
             history = state.get("foundations_code_backups", [])
             history.append({"version": previous_version, "path": str(retained.relative_to(root))})
@@ -627,6 +1169,8 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
         write_state(root, state)
         print(f"Installed official Foundations {target_tag} ({len(names)} resources). Previous code retained at {retained or 'not applicable'}; custom resources were preserved.")
     except Exception:
+        for path in seeded_configs:
+            path.unlink(missing_ok=True)
         for name in committed:
             active = root / "resources" / name
             if active.exists():
@@ -634,7 +1178,9 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
         for backup_dir in (old, retained if "retained" in locals() and retained else None):
             if backup_dir and backup_dir.exists():
                 for backup in list(backup_dir.iterdir()):
-                    os.replace(backup, root / "resources" / backup.name)
+                    destination_root = parked if backup.name in parked_before else root / "resources"
+                    destination_root.mkdir(exist_ok=True)
+                    os.replace(backup, destination_root / backup.name)
         raise
     finally:
         shutil.rmtree(temp, ignore_errors=True)
@@ -746,25 +1292,43 @@ def reconcile(root: Path) -> None:
     elif not (root / "ArcaneMPServer").is_file():
         raise IntegrationError("ArcaneMP Linux server is not installed. Upload the official server-linux ZIP, set Manual ArcaneMP Linux archive path, then run AMP Update.")
     foundations_enabled = flag("HMP_AMP_ENABLE_FOUNDATIONS")
-    sync_foundations_state(root, foundations_enabled)
+    mode, selection = requested_foundation_resources()
     if foundations_enabled:
-        has_pack = any(name.startswith("hmp-") for name in resource_dirs(root))
-        version = os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "v0.12.0").strip()
-        if not has_pack and flag("HMP_AMP_AUTO_INSTALL_FOUNDATIONS"):
-            install_foundations(root, version, update=False)
-        elif has_pack and flag("HMP_AMP_AUTO_UPDATE_FOUNDATIONS"):
-            install_foundations(root, version, update=True)
-        if has_pack:
-            installed_versions = {str(load_manifest(path).get("version", "")) for name, path in resource_dirs(root).items() if name.startswith("hmp-")}
-            if len(installed_versions) != 1 or "" in installed_versions:
-                raise IntegrationError("Foundations resources have mixed or missing versions")
-            installed_version = next(iter(installed_versions))
-            server_version = os.environ.get("HMP_AMP_SERVER_VERSION", "").strip()
-            validated_tag = validate_foundations_compatibility(installed_version, server_version)
-            state = read_state(root)
-            state["compatible_server_version"] = server_version
-            state["compatibility_foundations_version"] = validated_tag
-            write_state(root, state)
+        runtime = compatible_runtime_info(root)
+        binary_info = detect_arcane_runtime(root)
+        matching = [item for item in binary_info.get("runtime_builds", []) if item.get("version") == runtime.get("arcane_version")]
+        if not matching or runtime.get("runtime_commit") not in {item.get("commit") for item in matching}:
+            raise IntegrationError("ArcaneMP version reported by its local API differs from the imported runtime binary; refusing an unverified Foundations combination")
+        selected_tag = resolve_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), runtime)
+        selected_present = set(selection) <= {name for name in resource_dirs(root) if name.startswith("hmp-")}
+        if not selected_present and flag("HMP_AMP_AUTO_INSTALL_FOUNDATIONS"):
+            install_foundations(root, selected_tag, update=False)
+        elif flag("HMP_AMP_AUTO_UPDATE_FOUNDATIONS"):
+            install_foundations(root, selected_tag, update=True)
+        sync_foundations_state(root, True)
+        reconcile_resource_selection(root, mode, selection)
+        has_selected = set(selection) <= {name for name in resource_dirs(root) if name.startswith("hmp-")}
+        if not has_selected:
+            missing = sorted(set(selection) - set(resource_dirs(root)))
+            raise IntegrationError("Foundations resources are missing: " + ", ".join(missing) + ". Upload the official compatible release pack or enable automatic installation.")
+        installed_versions = {str(load_manifest(resource_dirs(root)[name]).get("version", "")) for name, kind in selection.items() if kind == "official"}
+        if installed_versions and installed_versions != {foundations_catalog()["foundationsVersion"]}:
+            raise IntegrationError(f"Official Foundations resources must all be pinned to v{foundations_catalog()['foundationsVersion']}; found {', '.join(sorted(installed_versions))}")
+        state = read_state(root)
+        state["foundations_version"] = selected_tag
+        state["compatibility_foundations_version"] = selected_tag
+        state["compatibility_runtime_sha256"] = runtime["runtime_sha256"]
+        state["compatibility_arcane_version"] = runtime["arcane_version"]
+        state["compatibility_framework_version"] = runtime["mafiahub_framework_version"]
+        state["compatibility_node_version"] = runtime["node_version"]
+        write_state(root, state)
+        # The official pack provides resource JSON examples; seed missing files without
+        # overwriting any operator configuration already present in data/.
+        print(f"Compatibility status: compatible; ArcaneMP {runtime['arcane_version']} (binary SHA-256 {runtime['runtime_sha256'][:12]}), Foundations {selected_tag}, MafiaHub Framework {runtime['mafiahub_framework_version']}, embedded Node.js {runtime['node_version']}.")
+        print(f"Resource validation status: {mode} mode, {len(selection)} enabled resources; official release versions remain pinned together.")
+    else:
+        sync_foundations_state(root, False)
+        print("Foundations status: Disabled (vanilla ArcaneMP mode); no database configuration is required.")
     print("AMP ArcaneMP update reconciliation complete.")
 
 
@@ -780,18 +1344,83 @@ def run_server(root: Path) -> None:
     sync_foundations_state(root, enabled)
     validate_resources(root, enabled, custom_enabled)
     if enabled:
+        runtime = compatible_runtime_info(root)
         state = read_state(root)
-        versions = {str(load_manifest(path).get("version", "")) for name, path in resource_dirs(root).items() if name.startswith("hmp-")}
-        if len(versions) != 1 or "" in versions:
-            raise IntegrationError("Foundations resources have mixed or missing versions")
-        if state.get("compatible_server_version") != os.environ.get("HMP_AMP_SERVER_VERSION", "").strip() or state.get("compatibility_foundations_version") != "v" + next(iter(versions)):
-            raise IntegrationError("ArcaneMP/Foundations compatibility has not been verified for this host version. Run AMP Update to validate the official version matrix.")
-        check_database()
+        tag = cached_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), runtime, state)
+        print(f"Compatibility status: validated ArcaneMP {runtime['arcane_version']}, Foundations {tag}, MafiaHub Framework {runtime['mafiahub_framework_version']}, embedded Node.js {runtime['node_version']}.", flush=True)
+        cfg = check_database()
+        pending_backup = state.get("database_backup_pending")
+        if pending_backup:
+            backup_before_update(root, cfg)
+            state["database_backup_pending"] = None
+            state["last_database_backup_for_update"] = pending_backup
+            write_state(root, state)
     update_server_config(root)
     os.chdir(root)
     env = os.environ.copy()
+    if not enabled:
+        for key in ("HMP_MYSQL_HOST", "HMP_MYSQL_PORT", "HMP_MYSQL_DATABASE", "HMP_MYSQL_USER", "HMP_MYSQL_PASSWORD", "HMP_ADMIN_BOOTSTRAP_SECRET"):
+            env.pop(key, None)
+    else:
+        _mode, selected = requested_foundation_resources()
+        validate_admin_bootstrap(selected)
+        if "hmp-admin" not in selected:
+            env.pop("HMP_ADMIN_BOOTSTRAP_SECRET", None)
+        # Safe defaults from the upstream installation guidance. Operators can
+        # still tighten policy in their dedicated resource configuration.
+        env.setdefault("HMP_ADMIN_REQUIRE_VERIFIED", "true")
+        env.setdefault("HMP_ADMIN_UNSAFE_ASSERTED_BANS", "false")
     env["LD_LIBRARY_PATH"] = str(root) + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
-    os.execve(str(binary), [str(binary)], env)
+    # Keep the helper as AMP's managed foreground process so stdout remains a live
+    # Generic Module console. Pass stdin through for server console commands.
+    child = subprocess.Popen([str(binary)], cwd=root, env=env, stdin=sys.stdin,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True, encoding="utf-8", errors="replace", bufsize=1)
+    ready = False
+    previous_sigterm = signal.getsignal(signal.SIGTERM)
+    signal.signal(signal.SIGTERM, lambda _signum, _frame: child.terminate() if child.poll() is None else None)
+    try:
+        assert child.stdout is not None
+        for line in child.stdout:
+            print(line, end="", flush=True)
+            if not ready and re.search(r"Server successfully started", line, re.IGNORECASE):
+                ready = True
+                try:
+                    detected = local_server_info(root)
+                    actual = detect_arcane_runtime(root)
+                    if detected["mod_version"] not in actual["runtime_version_candidates"]:
+                        raise IntegrationError(f"ArcaneMP local API reports {detected['mod_version']} but embedded runtime markers are {', '.join(actual['runtime_version_candidates'])}")
+                    matching = [item for item in actual["runtime_builds"] if item["version"] == detected["mod_version"]]
+                    if len(matching) != 1:
+                        raise IntegrationError(f"ArcaneMP version {detected['mod_version']} has ambiguous embedded build identifiers")
+                    info = {**actual, "arcane_version": detected["mod_version"], "runtime_commit": matching[0]["commit"], "mafiahub_framework_version": detected["mafiahub_framework_version"], "detected_at": int(time.time())}
+                    current = read_state(root)
+                    if enabled:
+                        cached_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), info, current)
+                    current["runtime_info"] = info
+                    write_state(root, current)
+                    print(f"[ArcaneMP AMP] Runtime detected: ArcaneMP {info['arcane_version']} ({info['runtime_commit']}), MafiaHub Framework {info['mafiahub_framework_version']}, embedded Node.js {info['node_version']}.", flush=True)
+                except IntegrationError as exc:
+                    if enabled:
+                        print(f"[ArcaneMP AMP] ERROR: {exc}", file=sys.stderr, flush=True)
+                        child.terminate()
+                    else:
+                        print(f"[ArcaneMP AMP] WARNING: runtime API detection failed: {exc}", file=sys.stderr, flush=True)
+        return_code = child.wait()
+    except KeyboardInterrupt:
+        child.terminate()
+        return_code = child.wait(timeout=15)
+    finally:
+        signal.signal(signal.SIGTERM, previous_sigterm)
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+    if return_code:
+        raise IntegrationError(f"ArcaneMP exited with status {return_code}")
 
 
 def main() -> int:
@@ -800,8 +1429,18 @@ def main() -> int:
     for name in ("reconcile", "run", "rollback"):
         sub = subparsers.add_parser(name)
         sub.add_argument("--root", required=True, type=Path)
+        sub.add_argument("--setting", action="append", default=[], metavar="NAME=VALUE",
+                         help="AMP update-time non-secret setting; only an explicit allowlist is accepted")
     args = parser.parse_args()
     try:
+        allowed = update_setting_allowlist()
+        for pair in args.setting:
+            name, separator, value = pair.partition("=")
+            if not separator or name not in allowed:
+                raise IntegrationError(f"Unsupported update setting {name!r}; secrets are never accepted as command-line settings")
+            if len(value) > 4096 or "\x00" in value:
+                raise IntegrationError(f"Update setting {name} is too long or contains a NUL byte")
+            os.environ[name] = value
         root = args.root.expanduser().resolve(strict=False)
         if args.command == "reconcile":
             reconcile(root)

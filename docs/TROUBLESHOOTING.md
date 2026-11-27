@@ -34,16 +34,18 @@ Use the AMP instance console and Update output first. Do not paste server tokens
 
 ## Foundations reports a compatibility error
 
-- Set **ArcaneMP host scripting version** to the exact runtime version, not a client version or guessed latest version.
-- Set **Foundations version** to an exact stable tag such as `v0.12.0`. `latest`, prereleases, and releases without the expected official asset are rejected.
-- Run AMP Update while the host has HTTPS access to `api.github.com` and `raw.githubusercontent.com`; this checks the upstream compatibility matrix and release asset.
-- Upgrade ArcaneMP/Foundations only as a compatible pair. A mismatch blocks launch until AMP Update validates the pair.
+- Start once with Foundations disabled. AMP's live console must report the detected ArcaneMP `mod_version` and MafiaHub `framework_version`; they come from the local information API and are matched to the imported binary SHA/build markers.
+- The current catalog supports only Foundations `v0.12.0`. Automatic selects that verified release; other tags are rejected until their complete manifest/API catalog has been reviewed.
+- Run AMP Update while the host has HTTPS access to `api.github.com` and `raw.githubusercontent.com`; update-time validation reads the official matrix/release and verifies the pinned ZIP digest. Normal starts use the cached validation for that exact binary.
+- The documented matrix says HogwartsMP scripting host 1.11+ and MafiaHub Framework 16.2.0+. ArcaneMP is the renamed product lineage, but only a live startup can prove all required host APIs.
+- If embedded Node detection says no unambiguous Node.js 22+ candidate, or the API version does not match a binary marker, stop and re-import the official runtime ZIP. Do not bypass the version check.
 
 ## Foundations pack or resource dependency error
 
-- Use a complete official Foundations ZIP matching the selected tag; mixed, missing, or unversioned `hmp-*` resources are rejected.
-- Custom resources belong directly under `resources/`, with a directory name matching `package.json` `name`.
-- Every declared `mafiahub.resourceDependencies` dependency must exist and satisfy any requested version. Missing scripts and dependency cycles/order conflicts stop startup.
+- Use a complete official Foundations v0.12.0 ZIP matching its pinned SHA-256 and the 30-resource catalog. Mixed, missing, unexpected, or unversioned official resources are rejected.
+- Full mode enables the full pinned stack. In Custom mode, keep the core `hmp-mysql`, `hmp-lib`, and `hmp-core` resources enabled and satisfy the selected modules' direct/transitive dependencies.
+- Check every declared `mafiahub.resourceDependencies` dependency, version, priority, script entrypoint and client `files` pattern. Missing scripts/client assets, cycles, invalid order and absent dependencies stop startup.
+- Custom resource replacements require an instance-relative source directory and a manifest declaring the upstream exports and exact dependency versions. This validates the declared contract only; it cannot prove behavior. Inspect the complete error before proceeding.
 - `hmp-*` is reserved for official Foundations resources. Move conflicting custom names to a non-`hmp-` name after checking the resource's own loader expectations.
 - The helper validates the dependency graph; ArcaneMP itself controls runtime load order and resource readiness.
 
@@ -58,7 +60,7 @@ Use the AMP instance console and Update output first. Do not paste server tokens
 ## Disable/re-enable or rollback issue
 
 - Stop the instance before changing framework resources. Disabling parks active `hmp-*` directories in `foundations-disabled/`; it should not remove player data, database contents, custom resources, or config files.
-- If re-enable reports both active and parked copies of a resource, stop and compare the two copies before moving either. Do not delete the only copy.
+- If re-enable reports both active and parked copies of a resource, stop and compare the copies before moving either. Do not delete the only copy. Disabled per-resource modules stay under `foundations-disabled/` outside loader discovery.
 - Rollback restores code only. It does not reverse database migrations. Restore the matching pre-update SQL backup when schema rollback is required.
 - Keep automatic updates off while using an older code version, select the matching version, then run AMP Update to record fresh compatibility validation.
 

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Audit ArcaneMP 1.15.1 against the official HMP Foundations v0.12.0 matrix and source manifests; document the HogwartsMP-to-ArcaneMP lineage, Framework/Node requirements, asset loading, legacy overlaps, and unverified live behavior.
+- Add a pinned 30-resource catalog with categories, descriptions, dependencies, priorities, exports, scripts, client files, and the official release archive digest; reject unsupported mixed-version upgrades.
+- Add Disabled, Full, and Custom framework modes with per-resource AMP toggles, dependency/cycle/load-order checks, isolated replacement sources, code snapshots, and non-destructive parking.
+- Detect ArcaneMP and MafiaHub Framework versions from the local server information API and cross-check the ArcaneMP version against binary markers and SHA-256; remove the manually entered server version setting.
+- Verify embedded Node.js in the imported Linux runtime and validate official Foundations resource manifests and client assets before startup.
+- Seed missing upstream resource configuration examples without overwriting existing files; retain configs/player data/database tables when disabling resources.
+- Add staged compatibility, resource dependency, replacement, data preservation, and pinned archive integrity tests and expand the OVH deployment/troubleshooting docs.
 - Clear the repository display prefix so AMP shows **ArcaneMP - Hogwarts Legacy Multiplayer** without the extra `ArcaneMP /` label; add a regression check for the manifest prefix and display name.
 - Add the mandatory AMP Generic Module description and display-image metadata, complete the current metadata defaults, and use the current `Linux` OS value.
 - Complete the ArcaneMP `server.json` seed with the required `map` field and repair older instance configs by adding missing required defaults without overwriting existing values.

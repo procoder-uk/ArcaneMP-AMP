@@ -524,10 +524,14 @@ def recover_interrupted_update(root: Path) -> None:
             if not isinstance(name, str) or name not in FOUNDATION_RESOURCES or location not in {"resources", "foundations-disabled"} or not isinstance(entry.get("had_old"), bool):
                 raise IntegrationError("Foundations recovery journal contains an invalid resource path")
             destination = root / location / name
+            saved = backup / name
+            if entry.get("had_old") and not saved.exists() and not destination.exists():
+                raise IntegrationError(f"Foundations rollback copy for {name} is missing and the original resource is absent")
+            if not entry.get("had_old") and saved.exists():
+                raise IntegrationError(f"Foundations recovery journal has unexpected backup content for {name}")
             if destination.is_symlink():
                 raise IntegrationError(f"Refusing to replace symlink during Foundations recovery: {destination}")
             if destination.exists():
-                saved = backup / name
                 if entry.get("had_old") and not saved.exists():
                     # The transaction journal is written before renames. An
                     # entry not reached before interruption still has its old

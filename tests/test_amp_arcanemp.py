@@ -717,15 +717,10 @@ class TemplateTests(unittest.TestCase):
         framework = [setting for setting in config if setting.get("FieldName") == "EnableFoundations"]
         self.assertTrue(framework)
         self.assertEqual("0", framework[0]["DefaultValue"])
-        self.assertEqual("Foundations General Settings", framework[0]["Category"])
+        self.assertEqual("Foundations", framework[0]["Category"])
+        self.assertEqual("General Settings:settings:1", framework[0]["Subcategory"])
         categories = {setting.get("Category") for setting in config}
-        self.assertTrue({
-            "Server Settings", "Server and Framework Updates", "Foundations General Settings",
-            "Foundations Database Settings", "Foundations Core Resources",
-            "Foundations Gameplay Resources", "Foundations Economy Resources",
-            "Foundations User Interface Resources", "Foundations Administration Resources",
-            "Foundations Gamemodes", "Custom Resource Replacements",
-        } <= categories)
+        self.assertEqual({"Server Settings", "Server and Framework Updates", "Foundations"}, categories)
         self.assertEqual("server.json", meta[0]["ConfigFile"])
         self.assertEqual("", repository["prefix"])
         kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
@@ -735,6 +730,70 @@ class TemplateTests(unittest.TestCase):
             param = setting.get("ParamFieldName")
             if param:
                 self.assertIn(param, server)
+
+    def test_foundations_settings_use_one_category_with_ordered_sections(self):
+        config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
+        catalog = amp.foundations_catalog()
+        expected_sections = [
+            "General Settings", "Database Settings", "Core Resources",
+            "Administration Resources", "Characters and Players", "Communication Resources",
+            "Economy Resources", "Gameplay Resources", "Inventory Resources",
+            "User Interface Resources", "Gamemodes", "Custom Resource Replacements",
+        ]
+        section_order = dict(zip(expected_sections, range(1, len(expected_sections) + 1), strict=True))
+        foundation_settings = [setting for setting in config if setting["Category"] == "Foundations"]
+        self.assertTrue(foundation_settings)
+
+        actual_sections = sorted(
+            {setting["Subcategory"].split(":", 1)[0] for setting in foundation_settings},
+            key=lambda section: int(next(setting["Subcategory"].rsplit(":", 1)[1]
+                                         for setting in foundation_settings
+                                         if setting["Subcategory"].split(":", 1)[0] == section)),
+        )
+        self.assertEqual(expected_sections, actual_sections)
+        master_toggle = next(setting for setting in foundation_settings if setting["FieldName"] == "EnableFoundations")
+        self.assertEqual("General Settings:settings:1", master_toggle["Subcategory"])
+        self.assertEqual(1, master_toggle["Order"])
+        self.assertEqual("0", master_toggle["DefaultValue"])
+
+        expected_fields = {
+            "EnableFoundations", "AutoInstallFoundations", "AutoUpdateFoundations",
+            "EnableCustomResources", "FoundationsMode", "AdminBootstrapSecret",
+            "FoundationsVersion", "DatabaseHost", "DatabasePort", "DatabaseName",
+            "DatabaseUsername", "DatabasePassword", "BackupDatabaseBeforeUpdates",
+        }
+        for resource in catalog["resources"]:
+            slug = re.sub(r"[^A-Za-z0-9]", "_", resource["name"])
+            expected_fields.update({f"Resource_{slug}_Enabled", f"Resource_{slug}_Replacement"})
+        for gamemode in catalog["gamemodes"]:
+            slug = re.sub(r"[^A-Za-z0-9]", "_", gamemode["name"])
+            expected_fields.add(f"Gamemode_{slug}_Enabled")
+        self.assertEqual(expected_fields, {setting["FieldName"] for setting in foundation_settings})
+
+        for setting in foundation_settings:
+            section, icon, order_text = setting["Subcategory"].split(":")
+            self.assertEqual(section_order[section], int(order_text))
+            self.assertTrue(icon)
+            self.assertIsInstance(setting["Order"], int)
+            self.assertNotIn("VisibleWhen", setting)
+            self.assertNotIn("Collapsible", setting)
+
+        by_name = {setting["FieldName"]: setting for setting in foundation_settings}
+        expected_defaults = {
+            "EnableFoundations": "0", "AutoInstallFoundations": "0", "AutoUpdateFoundations": "0",
+            "EnableCustomResources": "1", "FoundationsMode": "full", "AdminBootstrapSecret": "",
+            "FoundationsVersion": "auto", "DatabaseHost": "127.0.0.1", "DatabasePort": "3306",
+            "DatabaseName": "hogwartsmp", "DatabaseUsername": "hogwartsmp", "DatabasePassword": "",
+            "BackupDatabaseBeforeUpdates": "1",
+        }
+        for field_name, default_value in expected_defaults.items():
+            self.assertEqual(default_value, by_name[field_name]["DefaultValue"], field_name)
+        self.assertEqual("Database Settings:dns:2", by_name["BackupDatabaseBeforeUpdates"]["Subcategory"])
+        self.assertEqual("General Settings:settings:1", by_name["AutoUpdateFoundations"]["Subcategory"])
+        self.assertEqual("General Settings:settings:1", by_name["FoundationsVersion"]["Subcategory"])
+        for setting in foundation_settings:
+            if setting["FieldName"].endswith("_Replacement"):
+                self.assertEqual("", setting["DefaultValue"], setting["FieldName"])
 
     def test_repository_refresh_metadata_is_internally_consistent(self):
         """Guard repository identity and the files AMP needs to refresh a template.
@@ -865,7 +924,7 @@ class TemplateTests(unittest.TestCase):
         self.assertIn("Status > Update", action["Description"])
         self.assertTrue(any(setting["FieldName"] == "ImportArchivePath" and setting["Category"] == action["Category"] for setting in config))
         self.assertTrue(any(setting["FieldName"] == "ImportArchiveSHA256" and setting["Category"] == action["Category"] for setting in config))
-        self.assertTrue(any(setting["FieldName"] == "FoundationsVersion" and setting["Category"] == action["Category"] for setting in config))
+        self.assertTrue(any(setting["FieldName"] == "FoundationsVersion" and setting["Category"] == "Foundations" for setting in config))
         update_sources = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))
         executable = update_sources[-1]
         self.assertEqual("Executable", executable["UpdateSource"])
@@ -1107,6 +1166,7 @@ class TemplateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
 
 
 

@@ -75,10 +75,12 @@ These manifests are separate from the core pack's 30 resources but are cataloged
 ## Resource modes and dependency behavior
 
 - **Disabled**: turn off Enable Foundations. The helper parks every active top-level `hmp-*` directory under `foundations-disabled/`; it does not require a DB and does not erase files, player data, configs or database tables. Vanilla standalone resources outside the reserved `hmp-*` namespace remain available when Enable custom resources is on.
-- **Full**: activates all 30 official core resources from the one pinned v0.12.0 pack. Individual core toggles are ignored in this mode by design. Optional gamemodes remain independently selectable in **Foundations Gamemodes**.
+- **Full**: activates all 30 official core resources from the one pinned v0.12.0 pack. Individual core toggles are ignored in this mode by design. Optional gamemodes remain independently selectable in **Foundations → Gamemodes**.
 - **Custom**: each core resource has an enable toggle and optional replacement source path. The core trio `hmp-mysql`, `hmp-lib`, and `hmp-core` is mandatory. Optional core resources and gamemodes are accepted only when every transitive dependency is enabled and its version agrees. Missing resources, version mismatch, cycles, invalid load priority or undeclared replacement requirements fail AMP Update/startup with a resource-specific message.
 
-AMP's settings manifest exposes all 30 core resources plus both separate gamemodes, grouped by categories from the actual manifests: Core Framework, Database, Administration, Characters and Players, Economy, Inventory, Gameplay, User Interface and Communication. AMP has no dependable dynamic control dependency UI here, so the helper enforces dependency closure and emits actionable errors. Selection is stored in AMP settings and adapter state, and survives process restarts.
+AMP's settings manifest exposes all 30 core resources plus both separate gamemodes under one **Foundations** category. Ordered subcategory tabs present General Settings, Database Settings, Core Resources, Administration Resources, Characters and Players, Communication Resources, Economy Resources, Gameplay Resources, Inventory Resources, User Interface Resources, Gamemodes and Custom Resource Replacements in that order. The settings remain visible while the master toggle is off, while the helper enforces disabled mode at runtime. AMP has no dependable dynamic control dependency UI here, so the helper enforces dependency closure and emits actionable errors. Selection is stored in AMP settings and adapter state, and survives process restarts.
+
+This layout uses the `Subcategory` and `Order` fields supported by the [official Generic Config Generator](https://github.com/CubeCoders/GenericConfigGen/blob/main/index.html) and visible in current [official AMP template manifests](https://github.com/CubeCoders/AMPTemplates/blob/main/mxbikesconfig.json). The [Generic Module guide](https://github.com/CubeCoders/AMP/wiki/Configuring-the-%27Generic%27-AMP-module) describes `Category` as the left-side tab and `Hidden` as a static hide control; it documents no conditional-visibility or collapsible-section setting. Therefore the UI keeps Foundations controls visible when Foundations is off, while helper validation continues to enforce the mode and dependency rules.
 
 ## Custom replacements
 
@@ -116,3 +118,4 @@ Automated tests validate configuration rendering, dependency and cycle rules, cu
 - [HMP Foundations database guide](https://github.com/arcane-mp/foundations/blob/v0.12.0/DATABASE.md)
 - [HMP Foundations v0.12.0 source and manifests](https://github.com/arcane-mp/foundations/tree/v0.12.0/resources)
 - [Foundations release v0.12.0](https://github.com/arcane-mp/foundations/releases/tag/v0.12.0)
+

@@ -111,14 +111,14 @@ Do this only after vanilla startup and connectivity work. Foundations supports M
    sudo apt install default-mysql-client
    ```
 
-5. In AMP **Foundations Database Settings**, enter hostname `127.0.0.1`, port `3306`, database `hogwartsmp`, username `hogwartsmp`, and the generated secret in **Database password**. The vanilla ArcaneMP child does not receive DB credentials; when Foundations is enabled, they are provided through the process environment to its DB checks and resources. Protect access to AMP settings and the AMP instance account.
+5. In AMP **Foundations → Database Settings**, enter hostname `127.0.0.1`, port `3306`, database `hogwartsmp`, username `hogwartsmp`, and the generated secret in **Database password**. The vanilla ArcaneMP child does not receive DB credentials; when Foundations is enabled, they are provided through the process environment to its DB checks and resources. Protect access to AMP settings and the AMP instance account.
 
 ## 7. Enable Foundations in a controlled update
 
 1. Confirm the vanilla start logged the detected ArcaneMP version and MafiaHub Framework version. The helper obtains both from ArcaneMP's local information API and checks the result against the imported executable; there is no manual server-version field.
 2. Review the official Foundations [v0.12.0 compatibility matrix](https://github.com/arcane-mp/foundations/blob/v0.12.0/COMPATIBILITY.md), [installation guide](https://github.com/arcane-mp/foundations/blob/v0.12.0/INSTALL.md), and [database guide](https://github.com/arcane-mp/foundations/blob/v0.12.0/DATABASE.md). The adapter only selects a release with a pinned resource catalog; currently that is v0.12.0.
 3. Leave **Foundations release** on **Automatic** (it currently resolves to the verified v0.12.0 catalog), or explicitly select v0.12.0. The automatic selector does not guess future releases.
-4. Select **Full** for all 30 official core resources or **Custom** to select core modules individually. In Custom mode the `hmp-mysql`, `hmp-lib`, and `hmp-core` base resources are mandatory; AMP Update reports missing dependencies and cycles before startup. The separate **Foundations Gamemodes** category exposes `hmp-gauntlet` and `hmp-quidditch` toggles, both off by default. They may be enabled in Full or Custom mode, are fetched as the official matching-version archive, and are checked against the complete dependency graph. See [the resource catalog and replacement guide](FOUNDATIONS-COMPATIBILITY.md).
+4. Select **Full** for all 30 official core resources or **Custom** to select core modules individually. In Custom mode the `hmp-mysql`, `hmp-lib`, and `hmp-core` base resources are mandatory; AMP Update reports missing dependencies and cycles before startup. **Foundations → Gamemodes** exposes `hmp-gauntlet` and `hmp-quidditch` toggles, both off by default. They may be enabled in Full or Custom mode, are fetched as the official matching-version archive, and are checked against the complete dependency graph. See [the resource catalog and replacement guide](FOUNDATIONS-COMPATIBILITY.md).
 5. Keep **Back up database before updates** enabled. Ensure enough disk space and `mysqldump` is installed. The helper takes the SQL/config backup at the next server start after code replacement and before launching code that could migrate data; a backup failure prevents server startup. Schema migrations are forward-only; retain a matching SQL backup.
 6. Enable **Enable Foundations** and, when the pack is absent, **Automatically install Foundations**. For first install or a normal reconciliation, leave **Update operation** at **Validate / reconcile settings**; save and click **Status → Update**. Verify the output reports the pinned archive digest, resource validation and DB status. Start with the instance stopped during code replacement.
 7. On start, inspect each selected `hmp-*` resource's startup output and test gameplay/UI from a private Windows client. Do not treat the upstream compatibility matrix or helper tests as proof of live API/client compatibility.
@@ -156,4 +156,5 @@ To roll back the ArcaneMP executable and supporting libraries, first disable Fou
 - [ ] A second instance uses a distinct port and isolated data/database.
 
 Passing the repository's unit tests does not substitute for this live AMP acceptance run.
+
 

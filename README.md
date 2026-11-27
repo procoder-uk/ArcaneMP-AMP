@@ -4,7 +4,7 @@ Custom Linux-only AMP template for the ArcaneMP Hogwarts Legacy dedicated server
 
 ## Status
 
-This repository is an integration candidate. The supplied Linux runtime archive was inspected for its contents, and implementation checks run locally and in CI. It has **not** been installed or exercised on AMP 2.8.0.10 Proteus, nor has it been tested on Ubuntu 24.04.5. Do not treat it as live AMP compatibility until that test is completed.
+ArcaneMP 1.15.1 has been installed and started in vanilla mode on AMP 2.8.0.10 Proteus on Ubuntu 24.04.5. Foundations resource modes, custom replacements, and update/rollback flows still require their own live verification. Automated checks do not establish those live behaviors.
 
 The uploaded `server-linux.zip` contains the official runtime layout with `ArcaneMPServer`, `crashpad_handler`, and the matching `libnode.so.147`. This project does not contain or redistribute that archive or any proprietary client/server binary. The archive is ignored by Git.
 
@@ -78,15 +78,15 @@ HMP Foundations is a separate resource pack, not the underlying MafiaHub C++ fra
 
 The supplied Linux runtime embeds Node.js 26.12.1 in `libnode.so.147`. The Foundations matrix names Node.js 22; its README says Node 22-targeted generated resources run on newer embedded host runtimes. This is documented forward compatibility, not a live runtime result. The integration detects ArcaneMP `mod_version` and MafiaHub `framework_version` from the local information API after a successful vanilla start, cross-checks the API version against binary markers, and binds the result to the imported binary SHA-256.
 
-Choose a mode under **Foundations General Settings**:
+Choose a mode under **Foundations → General Settings**:
 
 - **Disabled**: vanilla ArcaneMP. No DB setup is required. Active `hmp-*` resources are parked outside loader discovery and preserved.
-- **Full**: all 30 official v0.12.0 core resources, updated as one pinned set. Optional gamemodes remain off unless selected in **Foundations Gamemodes**.
+- **Full**: all 30 official v0.12.0 core resources, updated as one pinned set. Optional gamemodes remain off unless selected in **Foundations → Gamemodes**.
 - **Custom**: select resources individually. The core trio (`hmp-mysql`, `hmp-lib`, `hmp-core`) is required. Optional dependency closure and load priorities are validated. Each resource can use its official version or an instance-relative custom replacement path.
 
 To enable Foundations, first start vanilla once so the server API version can be detected. Then configure an empty MySQL 8.x/MariaDB 10.6+ database and a database-scoped user, select Full or Custom, and run AMP **Update**. Compatibility is checked against the official matrix and the core/gamemode archive SHA-256 digests are pinned. Example JSON files are copied to `data/` only when absent. The helper checks DB connectivity before framework startup and does not open a database port.
 
-The two official optional v0.12.0 gamemodes are **hmp-gauntlet** (cooperative wave survival) and **hmp-quidditch** (server-authoritative Quidditch). Each has an independent AMP toggle, stays pinned to the same version as the core pack, and is parked outside active resource discovery when disabled.
+The two official optional v0.12.0 gamemodes are **hmp-gauntlet** (cooperative wave survival) and **hmp-quidditch** (server-authoritative Quidditch). Each has an independent AMP toggle in **Foundations → Gamemodes**, stays pinned to the same version as the core pack, and is parked outside active resource discovery when disabled.
 
 Set a unique bootstrap secret of at least 16 bytes if using the official `hmp-admin` bootstrap flow. The helper sets the upstream recommended `HMP_ADMIN_REQUIRE_VERIFIED=true` and `HMP_ADMIN_UNSAFE_ASSERTED_BANS=false` defaults.
 
@@ -99,7 +99,7 @@ See [installation](docs/INSTALLATION.md), [custom resource development](docs/CUS
 ## Resource policy
 
 
-The 30 upstream resources appear in AMP's **Foundations … Resources** categories, grouped by their official manifest category. Database connection controls are under **Foundations Database Settings**; per-resource custom paths are under **Custom Resource Replacements**. Full mode enables the whole versioned pack; Custom mode applies individual toggles and blocks missing transitive dependencies or cycles. Disabled resources are parked outside active discovery.
+All framework settings are grouped under one **Foundations** sidebar category. AMP's supported Generic Module subcategories provide ordered tabs for General Settings, Database Settings, Core Resources, Administration Resources, Characters and Players, Communication Resources, Economy Resources, Gameplay Resources, Inventory Resources, User Interface Resources, Gamemodes, and Custom Resource Replacements. `Enable Foundations` is the first control. AMP's manifest has no documented conditional-visibility or collapsible-section support, so the controls remain visible when Foundations is disabled; the helper still enforces the disabled mode at runtime. Full mode enables the whole versioned pack; Custom mode applies individual toggles and blocks missing transitive dependencies or cycles. Disabled resources are parked outside active discovery.
 
 Vanilla standalone custom resources use direct child directories under `resources/` with names outside the reserved `hmp-*` namespace. Their manifests, script paths, client asset patterns, dependencies, and version pins are validated. Known legacy/demo overlaps are blocked while Foundations is on; no files are automatically deleted.
 
@@ -150,6 +150,7 @@ GitHub Actions runs these checks on Ubuntu 24.04. Tests validate KVP embedded JS
 - [Foundations database](https://github.com/arcane-mp/foundations/blob/main/DATABASE.md)
 - [Foundations compatibility and resource reference](docs/FOUNDATIONS-COMPATIBILITY.md)
 - [Official Foundations v0.12.0 compatibility matrix](https://github.com/arcane-mp/foundations/blob/v0.12.0/COMPATIBILITY.md)
+
 
 
 

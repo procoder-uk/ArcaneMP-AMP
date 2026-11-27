@@ -41,15 +41,28 @@ See [Foundations compatibility](FOUNDATIONS-COMPATIBILITY.md) before enabling it
 
 1. Start vanilla once so the helper can detect the actual ArcaneMP runtime version from the local information API.
 2. Install MySQL 8.x or MariaDB 10.6+ on loopback or a private network. Install `mysql-client`; install `mysqldump` if backups are enabled. Bind the database privately and create a dedicated database and least-privilege user.
-3. In **Foundations Database Settings**, enter the private host, port, database, username and password. Do not publish the password in logs or source control.
-4. Choose **Full** or **Custom** under **Foundations General Settings**. Full mode selects the pinned official pack. Custom mode exposes the individual resource controls; dependency errors must be resolved rather than bypassed.
+3. In **Foundations → Database Settings**, enter the private host, port, database, username and password. Do not publish the password in logs or source control.
+4. Choose **Full** or **Custom** under **Foundations → General Settings**. Full mode selects the pinned official pack. Custom mode exposes the individual resource controls under the ordered resource tabs; dependency errors must be resolved rather than bypassed.
 5. Enable Foundations, keep the release set to **Automatic** unless deliberately pinning the verified catalog, and choose **Install / Update Foundations** or **Validate / reconcile settings** under **Server and Framework Updates**.
 6. Save and run AMP **Status → Update**. Review helper output for runtime, resource-graph and database checks before starting.
 7. Start the server and verify the database-backed resources and client assets with a test client before exposing the game service.
 
 Turning Foundations off and running **Status → Update** parks its resources outside active discovery. It does not delete code, custom replacements, resource configuration, player data or database tables. Keep database backups independently; framework migrations may be forward-only.
 
+## Apply the consolidated settings page to an existing instance
+
+The template now uses one **Foundations** sidebar category with ordered subcategory tabs. Every setting keeps its existing `FieldName`, default and runtime mapping; this UI change does not require recreating the instance or reinstalling ArcaneMP.
+
+1. Stop the instance and create an AMP backup. Verify the backup contains the instance configuration and data; retain a separate copy of the uploaded server ZIP and custom resource sources.
+2. In ADS **Configuration → Instance Deployment → Configuration Repositories**, fetch the latest `procoder-uk/ArcaneMP-AMP:main` revision.
+3. Open the existing ArcaneMP instance and use AMP's **Refresh Configuration** action. Review the resulting settings before saving. Do not delete and recreate the instance.
+4. Confirm the **Foundations** page contains, in order, General Settings, Database Settings, Core Resources, Administration Resources, Characters and Players, Communication Resources, Economy Resources, Gameplay Resources, Inventory Resources, User Interface Resources, Gamemodes, and Custom Resource Replacements. `Enable Foundations` should remain off unless you intentionally enable the framework.
+5. Verify the database hostname/port/name/username/password, mode, version, automatic update and backup choices, all resource/gamemode selections, and replacement paths. Confirm server settings and the uploaded archive path remain intact, then start the existing instance.
+
+If Refresh Configuration reports the `DeploymentTemplates/--main` missing-manifest error, stop and follow [the refresh troubleshooting guidance](TROUBLESHOOTING.md#refresh-configuration-looks-for-deploymenttemplates--main). Keep the existing instance and its data; do not create a `--main` directory or edit `Meta.OriginalSource`.
+
 ## OVH and private administration
 
 For the requested Ubuntu 24.04.5 / OVH setup, Tailscale and UFW rules, database installation, and player connectivity checks, follow [the OVH deployment guide](DEPLOYMENT-OVH.md). Existing Docker and Coolify services do not need to be changed by this integration. Check for host-port conflicts before allocating the ArcaneMP port.
+
 

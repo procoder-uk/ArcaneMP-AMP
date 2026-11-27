@@ -45,7 +45,7 @@ This guide prepares one ArcaneMP instance on the stated Ubuntu 24.04.5 host. It 
 
    The current official guide mentions `libnode.so.141`; the supplied 1.15.1 archive contains its matching `libnode.so.147`. Keep the included library beside the executable. Do not rename or replace it.
 3. Open the new ArcaneMP instance's AMP **File Manager**, create an `uploads` folder below the instance root, and upload the archive as `uploads/server-linux.zip`.
-4. In **Configuration → Server & Framework Updates**, set **Uploaded ArcaneMP Linux ZIP path** to:
+4. In **Configuration → Server and Framework Updates**, set **Uploaded ArcaneMP Linux ZIP path** to:
 
    ```text
    uploads/server-linux.zip
@@ -98,6 +98,7 @@ Do this only after vanilla startup and connectivity work. Foundations supports M
 3. Create a dedicated empty schema and least-privilege login. In the local MariaDB shell (`sudo mariadb`), substitute a strong unique password in your terminal; never paste it into Git, this guide, or a public issue:
 
    ```sql
+
    CREATE DATABASE hogwartsmp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    CREATE USER 'hogwartsmp'@'127.0.0.1' IDENTIFIED BY 'REPLACE_WITH_A_UNIQUE_SECRET';
    GRANT ALL PRIVILEGES ON hogwartsmp.* TO 'hogwartsmp'@'127.0.0.1';
@@ -138,7 +139,7 @@ Do this only after vanilla startup and connectivity work. Foundations supports M
 
 ## 10. Rollback
 
-Foundations updates retain prior resource code under the instance's `backups/` folder and keep a bounded history in `.arcanemp-amp-state.json`. With the instance stopped, select **Rollback Foundations code** in **Configuration → Server & Framework Updates**, save, then click **Status → Update**. The helper restores the previous code while preserving current resource selection and custom replacements. Code rollback cannot reverse forward-only database migrations. Restore the SQL backup taken at the same upgrade point if the database schema also needs rollback. Keep external backups before production changes.
+Foundations updates retain prior resource code under the instance's `backups/` folder and keep a bounded history in `.arcanemp-amp-state.json`. With the instance stopped, select **Rollback Foundations code** in **Configuration → Server and Framework Updates**, save, then click **Status → Update**. The helper restores the previous code while preserving current resource selection and custom replacements. Code rollback cannot reverse forward-only database migrations. Restore the SQL backup taken at the same upgrade point if the database schema also needs rollback. Keep external backups before production changes.
 
 To roll back the ArcaneMP executable and supporting libraries, first disable Foundations, choose **Rollback ArcaneMP runtime**, save, and click **Status → Update**. Start vanilla once afterward so the helper detects the restored runtime before Foundations is enabled again.
 
@@ -156,3 +157,4 @@ To roll back the ArcaneMP executable and supporting libraries, first disable Fou
 - [ ] A second instance uses a distinct port and isolated data/database.
 
 Passing the repository's unit tests does not substitute for this live AMP acceptance run.
+

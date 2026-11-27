@@ -43,7 +43,7 @@ See [Foundations compatibility](FOUNDATIONS-COMPATIBILITY.md) before enabling it
 2. Install MySQL 8.x or MariaDB 10.6+ on loopback or a private network. Install `mysql-client`; install `mysqldump` if backups are enabled. Bind the database privately and create a dedicated database and least-privilege user.
 3. In **Foundations Database Settings**, enter the private host, port, database, username and password. Do not publish the password in logs or source control.
 4. Choose **Full** or **Custom** under **Foundations General Settings**. Full mode selects the pinned official pack. Custom mode exposes the individual resource controls; dependency errors must be resolved rather than bypassed.
-5. Enable Foundations, keep the release set to **Automatic** unless deliberately pinning the verified catalog, and choose **Install / Update Foundations** or **Validate / reconcile settings** under **Server & Framework Updates**.
+5. Enable Foundations, keep the release set to **Automatic** unless deliberately pinning the verified catalog, and choose **Install / Update Foundations** or **Validate / reconcile settings** under **Server and Framework Updates**.
 6. Save and run AMP **Status → Update**. Review helper output for runtime, resource-graph and database checks before starting.
 7. Start the server and verify the database-backed resources and client assets with a test client before exposing the game service.
 
@@ -52,3 +52,4 @@ Turning Foundations off and running **Status → Update** parks its resources ou
 ## OVH and private administration
 
 For the requested Ubuntu 24.04.5 / OVH setup, Tailscale and UFW rules, database installation, and player connectivity checks, follow [the OVH deployment guide](DEPLOYMENT-OVH.md). Existing Docker and Coolify services do not need to be changed by this integration. Check for host-port conflicts before allocating the ArcaneMP port.
+

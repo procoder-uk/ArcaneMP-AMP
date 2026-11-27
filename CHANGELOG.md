@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Rename the AMP settings category to **Server and Framework Updates** and add selector-safety tests for every category and field identifier.
 - Fix AMP custom-setting interpolation: use `{{SettingName}}` for Generic Module `AppSettings` in environment variables and update executable arguments, retain `$` only for built-in AMP values, and fail clearly when AMP passes unresolved placeholders or invalid booleans.
 - Add regression coverage for update-action selection, all Foundations toggles/replacements, empty optional fields, paths containing spaces, special-character database passwords, unresolved tokens, and launch/update setting propagation.
 - Repin the three AMP FetchURL source files to the immutable commit containing the corrected helper and configuration.
@@ -13,7 +14,7 @@
 - Reject helper operations when invoked as root and require a successful database connectivity preflight before any Foundations update, even if database backups are disabled.
 - Expand local ignore rules for uploaded archives, credentials, SQL dumps, backups, runtime data and logs.
 - Add regression tests for root refusal and Foundation update database preflight.
-- Add a **Server & Framework Updates** AMP category with a version/compatibility check and selectable ArcaneMP install/rollback plus Foundations update/rollback workflows, all executed through AMP's documented built-in **Status → Update** task.
+- Add a **Server and Framework Updates** AMP category with a version/compatibility check and selectable ArcaneMP install/rollback plus Foundations update/rollback workflows, all executed through AMP's documented built-in **Status → Update** task.
 - Import manually uploaded official ArcaneMP ZIP files with x86-64 ELF validation, archive safety checks, runtime staging, retained executable/library backups, rollback, interrupted-update recovery, and per-instance operation serialization.
 - Accept an optional official ArcaneMP ZIP SHA-256 and reject mismatches; report when no official digest/signature is available to verify publisher authenticity.
 - Add controlled Foundations update preflight for runtime compatibility, pinned release/catalog digest, disk space, stopped server, database backup, and resource/configuration backup; retain module selections and custom replacements and restore prior code after failed/interrupted transactions.
@@ -49,6 +50,7 @@
 - Add safe manual archive import, AMP-managed port configuration, and live stdio integration.
 - Add optional Foundations installation, pinned releases, dependency checks, database validation, backups, and reversible disable behavior.
 - Add CI and integration helper tests.
+
 
 
 

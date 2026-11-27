@@ -1,6 +1,6 @@
 # Server updates and rollback
 
-AMP Generic Module templates do not provide a documented extension point for arbitrary per-template buttons or live status fields. This integration uses AMP's native **Status → Update** action and a configuration selector in **Server & Framework Updates**.
+AMP Generic Module templates do not provide a documented extension point for arbitrary per-template buttons or live status fields. This integration uses AMP's native **Status → Update** action and a configuration selector in **Server and Framework Updates**.
 
 ## ArcaneMP runtime
 
@@ -21,3 +21,4 @@ Choose **Rollback Foundations code** to restore a retained code pack. This does 
 The automatic update control remains off by default. The catalog currently pins only the release whose manifests and archive digest have been checked. New upstream versions are refused until a compatible catalog and integrity pin are reviewed and added.
 
 For all operations: save the selected AMP settings, use the normal **Status → Update** action, then review console output. Never run the helper as root or operate on another AMP instance's files.
+

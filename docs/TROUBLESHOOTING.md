@@ -44,7 +44,7 @@ The Generic Module template and helper use these instance-scoped paths consisten
 
 ## Update cannot find/import `server-linux.zip`
 
-- In **Configuration → Server & Framework Updates**, set **Uploaded ArcaneMP Linux ZIP path** to an instance-relative path such as `uploads/server-linux.zip`, select **Install / Update ArcaneMP from uploaded ZIP**, save, then click **Status → Update**. AMP Generic Module does not document custom per-template action buttons; use its built-in Update action.
+- In **Configuration → Server and Framework Updates**, set **Uploaded ArcaneMP Linux ZIP path** to an instance-relative path such as `uploads/server-linux.zip`, select **Install / Update ArcaneMP from uploaded ZIP**, save, then click **Status → Update**. AMP Generic Module does not document custom per-template action buttons; use its built-in Update action.
 - Confirm the archive was uploaded into this instance's own File Manager path. The helper rejects paths outside the instance, symlinks, traversal paths, special members, duplicate files, incomplete runtime layouts, empty runtimes, and archives/extractions above 500 MiB.
 - If you entered **Uploaded ArcaneMP ZIP SHA-256**, compare all 64 characters with the digest in the official announcement. The helper will not change files if it differs. If no official checksum/signature exists, the helper can validate archive structure and runtime architecture but cannot independently verify publisher authenticity.
 - The official archive must contain `ArcaneMPServer`, `crashpad_handler`, and exactly one versioned `libnode.so.*` at ZIP root or under `server-linux/`.
@@ -99,6 +99,7 @@ The Generic Module template and helper use these instance-scoped paths consisten
 - Check schema/user/password manually without placing the password in shell history or command arguments. A dedicated user needs privileges only on its instance database.
 - Install `default-mysql-client` on Ubuntu for the `mysql` preflight and `mysqldump` backup commands.
 
+
 - If backup fails, the code update stops before replacing resources. Check free space and database privileges. Keep the backup folder private; SQL dumps contain player data.
 - Each AMP instance should use a separate DB/schema and account. Never open 3306 publicly or publish it from Docker to all interfaces.
 
@@ -106,7 +107,7 @@ The Generic Module template and helper use these instance-scoped paths consisten
 
 - Stop the instance before changing framework resources. Disabling parks active `hmp-*` directories in `foundations-disabled/`; it should not remove player data, database contents, custom resources, or config files.
 - If re-enable reports both active and parked copies of a resource, stop and compare the copies before moving either. Do not delete the only copy. Disabled per-resource modules stay under `foundations-disabled/` outside loader discovery.
-- Select **Rollback Foundations code** in **Server & Framework Updates**, save, and click **Status → Update**. Rollback restores code only. It does not reverse database migrations. Restore the matching pre-update SQL backup when schema rollback is required.
+- Select **Rollback Foundations code** in **Server and Framework Updates**, save, and click **Status → Update**. Rollback restores code only. It does not reverse database migrations. Restore the matching pre-update SQL backup when schema rollback is required.
 - Keep automatic updates off while using an older code version, select the matching version, then run AMP Update to record fresh compatibility validation.
 
 ## AMP console does not accept commands or stop gracefully
@@ -114,6 +115,7 @@ The Generic Module template and helper use these instance-scoped paths consisten
 - The template uses readable/writable STDIO and sends `stop` as the AMP exit string. Confirm the upstream server still supports this command and that console output is not redirected by another wrapper.
 - Use AMP's normal stop action, not `kill -9`; inspect the final output for the ArcaneMP shutdown confirmation.
 - If the server process exits but AMP shows stale state, capture AMP's instance and ADS logs with secrets removed. This requires live AMP diagnosis; repository tests cannot exercise AMP's process supervisor.
+
 
 
 

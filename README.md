@@ -43,7 +43,7 @@ The Ryzen 7 9700X and 64 GB RAM do not require template-specific tuning. Capacit
 1. In AMP's main instance, open **Configuration → Instance Deployment**, add `procoder-uk/ArcaneMP-AMP:main` as a configuration repository, and refresh available templates. The repository manifest intentionally leaves `prefix` empty, following the official AMPTemplates repository convention, so AMP displays the KVP name directly without adding a repository prefix and slash.
 2. Create a Linux ArcaneMP instance from **ArcaneMP - Hogwarts Legacy Multiplayer**. Give it a unique port; AMP reserves both TCP and UDP for the allocation.
 3. Download `server-linux.zip` from the official ArcaneMP Discord distribution, then upload it through this instance's AMP **File Manager** to a path such as `uploads/server-linux.zip`. The helper never downloads or executes the archive.
-4. In **Configuration → Server & Framework Updates**, set **Uploaded ArcaneMP Linux ZIP path** to `uploads/server-linux.zip`; if the official Discord announcement supplies a SHA-256, enter it in **Uploaded ArcaneMP ZIP SHA-256**. Select **Install / Update ArcaneMP from uploaded ZIP** and save. Open the instance **Status** page and click AMP's normal **Update** action. Review the console/update output for validation, backup, and install results. If no official digest is supplied, the helper reports that authenticity could not be independently verified. Clear the ZIP path and checksum and remove the upload through AMP after a successful import if you no longer need it.
+4. In **Configuration → Server and Framework Updates**, set **Uploaded ArcaneMP Linux ZIP path** to `uploads/server-linux.zip`; if the official Discord announcement supplies a SHA-256, enter it in **Uploaded ArcaneMP ZIP SHA-256**. Select **Install / Update ArcaneMP from uploaded ZIP** and save. Open the instance **Status** page and click AMP's normal **Update** action. Review the console/update output for validation, backup, and install results. If no official digest is supplied, the helper reports that authenticity could not be independently verified. Clear the ZIP path and checksum and remove the upload through AMP after a successful import if you no longer need it.
 5. Ensure the instance account can write its own root, then start. The helper launches ArcaneMP as a monitored child in the instance working directory and forwards live stdin/stdout/stderr to AMP. After the readiness message it detects the runtime/framework versions from ArcaneMP's local information API. Confirm child CPU/RAM reporting on the target AMP release.
 6. Open the selected game port through the host firewall over **UDP and TCP**. The database port is not an AMP application port and must not be publicly exposed.
 
@@ -53,7 +53,7 @@ Generic Module custom setting interpolation uses `{{SettingName}}` (for example 
 
 ## Update management in AMP
 
-AMP's documented Generic Module interface supplies update stages but does not document per-template custom action buttons or live read-only version fields. The supported interface is therefore the **Update operation** selector in **Configuration → Server & Framework Updates**, followed by the normal instance **Status → Update** action. Results and detected versions appear in AMP's update/console output.
+AMP's documented Generic Module interface supplies update stages but does not document per-template custom action buttons or live read-only version fields. The supported interface is therefore the **Update operation** selector in **Configuration → Server and Framework Updates**, followed by the normal instance **Status → Update** action. Results and detected versions appear in AMP's update/console output.
 
 - **Check versions and compatibility** reports the imported ArcaneMP executable/build and embedded Node.js details and checks published Foundations releases against the pinned compatible catalog.
 - **Install / Update ArcaneMP from uploaded ZIP** consumes the official ZIP you uploaded inside this instance. Enter the official SHA-256 when provided by ArcaneMP; a mismatch blocks the import. It validates the runtime layout and ELF architecture, backs up the existing executable and matching libraries, swaps only known runtime files, and recovers the old set after a failed or interrupted install. Foundations must be disabled before changing the game runtime; start vanilla once after import to detect the new API version before enabling the framework again.
@@ -97,6 +97,7 @@ See [Foundations compatibility and resource reference](docs/FOUNDATIONS-COMPATIB
 See [installation](docs/INSTALLATION.md), [custom resource development](docs/CUSTOM-RESOURCE-DEVELOPMENT.md), and [server update and rollback](docs/SERVER-UPDATES-ROLLBACK.md) for the complete operator and developer procedures.
 
 ## Resource policy
+
 
 
 The 30 upstream resources appear in AMP's **Foundations … Resources** categories, grouped by their official manifest category. Database connection controls are under **Foundations Database Settings**; per-resource custom paths are under **Custom Resource Replacements**. Full mode enables the whole versioned pack; Custom mode applies individual toggles and blocks missing transitive dependencies or cycles. Disabled resources are parked outside active discovery.
@@ -150,5 +151,6 @@ GitHub Actions runs these checks on Ubuntu 24.04. Tests validate KVP embedded JS
 - [Foundations database](https://github.com/arcane-mp/foundations/blob/main/DATABASE.md)
 - [Foundations compatibility and resource reference](docs/FOUNDATIONS-COMPATIBILITY.md)
 - [Official Foundations v0.12.0 compatibility matrix](https://github.com/arcane-mp/foundations/blob/v0.12.0/COMPATIBILITY.md)
+
 
 

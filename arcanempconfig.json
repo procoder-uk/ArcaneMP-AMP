@@ -4,7 +4,7 @@
     "Description": "Select an operation, save settings, then use AMP's normal Status > Update action. AMP Generic Module templates do not expose supported custom per-template action buttons. Check console output for detected versions and results.",
     "FieldName": "UpdateAction",
     "InputType": "enum",
-    "Category": "Server & Framework Updates",
+    "Category": "Server and Framework Updates",
     "EnumValues": {
       "Check versions and compatibility": "check-updates",
       "Validate / reconcile settings": "reconcile",
@@ -44,7 +44,7 @@
     "Description": "On AMP Update, update the installed pack to the selected pinned release. Database migrations are forward-only; take and retain backups.",
     "FieldName": "AutoUpdateFoundations",
     "InputType": "checkbox",
-    "Category": "Server & Framework Updates",
+    "Category": "Server and Framework Updates",
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -98,6 +98,7 @@
     "DisplayName": "Database password",
     "Description": "Use a dedicated least-privilege account scoped to this database.",
     "FieldName": "DatabasePassword",
+
     "InputType": "password",
     "Category": "Foundations Database Settings",
     "DefaultValue": ""
@@ -107,7 +108,7 @@
     "Description": "Create a local mysqldump backup before an automatic Foundations pack update. Requires mysqldump on the AMP host and sufficient free disk space.",
     "FieldName": "BackupDatabaseBeforeUpdates",
     "InputType": "checkbox",
-    "Category": "Server & Framework Updates",
+    "Category": "Server and Framework Updates",
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -119,7 +120,7 @@
     "Description": "Path inside this AMP instance to the official server-linux ZIP uploaded with AMP File Manager. Select Install / Update ArcaneMP above, save, then click Status > Update. The uploaded archive is never executed or downloaded by this template.",
     "FieldName": "ImportArchivePath",
     "InputType": "text",
-    "Category": "Server & Framework Updates",
+    "Category": "Server and Framework Updates",
     "DefaultValue": ""
   },
   {
@@ -127,7 +128,7 @@
     "Description": "Optional checksum copied from an official ArcaneMP announcement. When supplied, the import is rejected unless all 64 hexadecimal characters match.",
     "FieldName": "ImportArchiveSHA256",
     "InputType": "text",
-    "Category": "Server & Framework Updates",
+    "Category": "Server and Framework Updates",
     "DefaultValue": ""
   },
   {
@@ -183,7 +184,7 @@
     "Description": "Automatic chooses only a release with a pinned manifest catalog and verified compatibility metadata. Currently v0.12.0 is the only supported catalog entry.",
     "FieldName": "FoundationsVersion",
     "InputType": "enum",
-    "Category": "Server & Framework Updates",
+    "Category": "Server and Framework Updates",
     "EnumValues": {
       "Automatic": "auto",
       "v0.12.0": "v0.12.0"
@@ -198,6 +199,7 @@
     "Category": "Foundations General Settings",
     "DefaultValue": ""
   },
+
   {
     "DisplayName": "hmp-activities — Gameplay",
     "Description": "Reusable activity definitions, public group discovery, role composition, readiness, and session lifecycle for HogwartsMP.",
@@ -298,6 +300,7 @@
     "Category": "Custom Resource Replacements",
     "DefaultValue": ""
   },
+
   {
     "DisplayName": "hmp-blips — User Interface",
     "Description": "Owner-scoped map, minimap, compass, search-area, and player tracking markers for HogwartsMP.",
@@ -398,6 +401,7 @@
     "Category": "Custom Resource Replacements",
     "DefaultValue": ""
   },
+
   {
     "DisplayName": "hmp-duels — Gameplay",
     "Description": "Consensual, non-lethal wizard duels built on Foundations activities and composable PvP policy.",
@@ -498,6 +502,7 @@
     "Category": "Custom Resource Replacements",
     "DefaultValue": ""
   },
+
   {
     "DisplayName": "hmp-inventory — Inventory",
     "Description": "Character-scoped custom items and a unified Hogwarts Legacy inventory for HogwartsMP.",
@@ -598,6 +603,7 @@
     "Category": "Custom Resource Replacements",
     "DefaultValue": ""
   },
+
   {
     "DisplayName": "hmp-npcs — Gameplay",
     "Description": "Verified Hogwarts Legacy NPC catalog and resource-scoped spawn lifecycle for HogwartsMP.",
@@ -698,6 +704,7 @@
     "Category": "Custom Resource Replacements",
     "DefaultValue": ""
   },
+
   {
     "DisplayName": "hmp-spells — Gameplay",
     "Description": "Character-scoped spell entitlements, loadouts, policy rules, and advisory cast events for HogwartsMP.",
@@ -798,6 +805,7 @@
     "Category": "Custom Resource Replacements",
     "DefaultValue": ""
   },
+
   {
     "DisplayName": "hmp-gauntlet — Gameplay (optional)",
     "Description": "Cooperative randomized wave survival using Foundations activities, NPCs and interactions; includes its HUD and configuration UI. Requires Foundations v0.12.0 and every listed dependency. Enable in either Full or Custom mode.",
@@ -823,3 +831,4 @@
     "DefaultValue": "0"
   }
 ]
+

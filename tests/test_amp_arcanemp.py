@@ -198,6 +198,8 @@ class ArchiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "instance"
             root.mkdir()
+            outside_archive = Path(temp) / "server.zip"
+            outside_archive.write_bytes(b"outside")
             with patch.dict(os.environ, {"HMP_AMP_IMPORT_ARCHIVE": "../server.zip", "HMP_AMP_ENABLE_FOUNDATIONS": "0"}, clear=False):
                 with self.assertRaisesRegex(amp.IntegrationError, "inside this AMP instance"):
                     amp.update_action(root, "install-update-server")

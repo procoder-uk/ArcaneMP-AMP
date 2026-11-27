@@ -527,14 +527,21 @@ def recover_interrupted_update(root: Path) -> None:
             if destination.is_symlink():
                 raise IntegrationError(f"Refusing to replace symlink during Foundations recovery: {destination}")
             if destination.exists():
+                saved = backup / name
+                if entry.get("had_old") and not saved.exists():
+                    # The transaction journal is written before renames. An
+                    # entry not reached before interruption still has its old
+                    # code in place and must be left untouched.
+                    continue
                 shutil.rmtree(destination)
-            saved = backup / name
             if entry.get("had_old"):
                 if not saved.is_dir() or saved.is_symlink():
                     raise IntegrationError(f"Foundations rollback copy for {name} is missing")
                 temporary = destination.with_name(f".{name}.recovery-{uuid.uuid4().hex}")
                 shutil.copytree(saved, temporary)
                 os.replace(temporary, destination)
+            elif saved.exists():
+                raise IntegrationError(f"Foundations recovery journal has unexpected backup content for {name}")
         created_configs = journal.get("created_configs", [])
         if not isinstance(created_configs, list):
             raise IntegrationError("Foundations recovery journal contains an invalid configuration list")

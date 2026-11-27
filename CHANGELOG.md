@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Fix AMP 2.8.0.10 FetchURL destinations by targeting the instance-relative `GenericApplication` directory explicitly. AMP did not expand `{{$FullBaseDir}}` in this field and created a literal-token directory; regression coverage models that observed path behavior while preserving `server.json` overwrite protection.
+- Fix the underlying AMP directory composition by using literal instance-relative `./GenericApplication/` for `App.RootDir` and `App.BaseDirectory`, and omitting `UpdateSourceTarget` so FetchURL writes directly to RootDir. Remove redundant slashes from `FullBaseDir` script arguments and model AMP's root + target + URL basename behavior in regression tests.
 
 ## 0.1.0-beta.1 - 2026-11-27
 
@@ -46,5 +46,6 @@
 - Add safe manual archive import, AMP-managed port configuration, and live stdio integration.
 - Add optional Foundations installation, pinned releases, dependency checks, database validation, backups, and reversible disable behavior.
 - Add CI and integration helper tests.
+
 
 

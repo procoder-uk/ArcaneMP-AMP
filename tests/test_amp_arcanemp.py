@@ -816,46 +816,93 @@ class TemplateTests(unittest.TestCase):
         executable = update_sources[-1]
         self.assertEqual("Executable", executable["UpdateSource"])
         self.assertEqual("/usr/bin/python3", executable["UpdateSourceData"])
-        self.assertIn('"{{$FullBaseDir}}/amp_arcanemp.py" update --root "{{$FullBaseDir}}"', executable["UpdateSourceArgs"])
+        self.assertIn('"{{$FullBaseDir}}amp_arcanemp.py" update --root "{{$FullBaseDir}}"', executable["UpdateSourceArgs"])
         self.assertIn('--action "{{$UpdateAction}}"', executable["UpdateSourceArgs"])
         self.assertIn("HMP_AMP_IMPORT_ARCHIVE={{$ImportArchivePath}}", executable["UpdateSourceArgs"])
         self.assertNotIn("HMP_MYSQL_PASSWORD", executable["UpdateSourceArgs"])
         self.assertNotIn("UpdateSourceWorkingDirectory", executable)
 
-    def test_fetch_url_destinations_use_instance_relative_application_directory(self):
+    def test_amp_root_target_and_executable_paths_resolve_to_one_application_directory(self):
         kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
         values = dict(line.split("=", 1) for line in kvp.splitlines() if "=" in line and not line.startswith("#"))
-        self.assertEqual("{{$FullBaseDir}}", values["App.RootDir"])
-        self.assertEqual("{{$FullBaseDir}}", values["App.WorkingDir"])
-        self.assertNotIn("App.BaseDirectory", values)
+        self.assertEqual("./GenericApplication/", values["App.RootDir"])
+        self.assertEqual("./GenericApplication/", values["App.BaseDirectory"])
+        self.assertEqual(".", values["App.WorkingDir"])
         self.assertEqual("/usr/bin/python3", values["App.ExecutableLinux"])
-        self.assertIn('"{{$FullBaseDir}}/amp_arcanemp.py" run --root "{{$FullBaseDir}}"', values["App.CommandLineArgs"])
+        for field in ("App.RootDir", "App.BaseDirectory", "App.WorkingDir"):
+            self.assertNotIn("{{", values[field], field)
+            self.assertNotIn("}}", values[field], field)
 
         sources = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))[:3]
         expected_files = ["amp_arcanemp.py", "server.json", "foundations-resources.json"]
-        # On the tested AMP 2.8.0.10 host, {{$FullBaseDir}} was not expanded
-        # in FetchURL destinations and was treated as a literal directory.
-        # UpdateSourceTarget is relative to the instance root here; the app
-        # directory is therefore named explicitly without an AMP token.
-        instance_root = Path("/srv/amp-instance-fixture")
-        for source, filename in zip(sources, expected_files, strict=True):
-            with self.subTest(filename=filename):
-                self.assertEqual("FetchURL", source["UpdateSource"])
-                self.assertTrue(source["UpdateSourceData"].endswith("/" + filename))
-                self.assertEqual("GenericApplication", source["UpdateSourceTarget"])
-                self.assertFalse(Path(source["UpdateSourceTarget"]).is_absolute())
-                self.assertNotIn("/", source["UpdateSourceTarget"])
-                self.assertNotIn("{{$FullBaseDir}}", source["UpdateSourceTarget"])
-                self.assertNotIn("UpdateSourceArgs", source)
-                self.assertEqual(instance_root / "GenericApplication" / filename,
-                                 instance_root / source["UpdateSourceTarget"] / source["UpdateSourceData"].rsplit("/", 1)[-1])
-        self.assertFalse(sources[1]["OverwriteExistingFiles"], "server.json downloads must preserve an operator's existing configuration")
+        self.assertEqual(3, len(sources))
 
-        # Reproduce the deployment failure: a literal AMP variable in the
-        # destination creates that literal subdirectory beneath the instance.
-        observed_bad_target = "{{$FullBaseDir}}"
-        self.assertEqual(instance_root / observed_bad_target / "server.json",
-                         instance_root / "{{$FullBaseDir}}" / "server.json")
+        # Model the observed AMP path composition: RootDir is relative to the
+        # instance root, UpdateSourceTarget (when present) is appended to it,
+        # then AMP appends the URL basename. The target must stay absent when
+        # downloads already belong in RootDir.
+        with tempfile.TemporaryDirectory() as temp:
+            instance_root = Path(temp).resolve()
+            app_root = (instance_root / values["App.RootDir"]).resolve()
+            self.assertEqual(instance_root / "GenericApplication", app_root)
+            self.assertEqual(app_root, (instance_root / values["App.BaseDirectory"]).resolve())
+            self.assertEqual(app_root, (app_root / values["App.WorkingDir"]).resolve())
+            self.assertEqual(instance_root, app_root.parent)
+
+            download_paths = []
+            for source, filename in zip(sources, expected_files, strict=True):
+                with self.subTest(filename=filename):
+                    self.assertEqual("FetchURL", source["UpdateSource"])
+                    self.assertTrue(source["UpdateSourceData"].endswith("/" + filename))
+                    self.assertNotIn("UpdateSourceTarget", source)
+                    self.assertNotIn("UpdateSourceArgs", source)
+                    self.assertFalse(source["UpdateSourceData"].startswith("/"))
+                    self.assertFalse(source["UpdateSourceData"].startswith("{{$"))
+
+                    # AMP's FetchURL basename becomes the filename under
+                    # RootDir; an explicit target would be appended beneath
+                    # RootDir and could duplicate GenericApplication.
+                    target = source.get("UpdateSourceTarget", "")
+                    actual_path = (instance_root / values["App.RootDir"] / target /
+                                   source["UpdateSourceData"].rsplit("/", 1)[-1]).resolve()
+                    expected_path = app_root / filename
+                    self.assertEqual(expected_path, actual_path)
+                    self.assertEqual(1, actual_path.parts.count("GenericApplication"))
+                    self.assertEqual(filename, actual_path.name)
+                    self.assertEqual(1, actual_path.parts.count(filename))
+                    self.assertEqual(instance_root, actual_path.parents[1])
+                    download_paths.append(actual_path)
+
+            self.assertEqual(app_root / "amp_arcanemp.py", download_paths[0])
+            self.assertEqual(app_root / "server.json", download_paths[1])
+            self.assertEqual(app_root / "foundations-resources.json", download_paths[2])
+
+            # The live failure is reproduced by the old token root plus a
+            # GenericApplication target. Another old failure appends a
+            # filename as target and then appends the URL basename again.
+            unresolved_root = "{{$FullBaseDir}}"
+            literal_failure = (instance_root / unresolved_root / "GenericApplication" / "amp_arcanemp.py").resolve()
+            duplicate_app_failure = (instance_root / values["App.RootDir"] / "GenericApplication" / "amp_arcanemp.py").resolve()
+            duplicate_filename_failure = (app_root / "amp_arcanemp.py" / "amp_arcanemp.py").resolve()
+            self.assertIn("{{$FullBaseDir}}", str(literal_failure))
+            self.assertEqual(2, duplicate_app_failure.parts.count("GenericApplication"))
+            self.assertEqual(2, duplicate_filename_failure.parts.count("amp_arcanemp.py"))
+
+            full_base_dir = str(app_root) + "/"
+            launch_args = values["App.CommandLineArgs"].replace("{{$FullBaseDir}}", full_base_dir)
+            self.assertEqual(f'"{app_root}/amp_arcanemp.py" run --root "{full_base_dir}"', launch_args)
+            update_executable = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))[-1]
+            self.assertEqual("/usr/bin/python3", update_executable["UpdateSourceData"])
+            self.assertNotIn("UpdateSourceWorkingDirectory", update_executable)
+            update_args = update_executable["UpdateSourceArgs"].replace("{{$FullBaseDir}}", full_base_dir)
+            expected_prefix = f'"{app_root}/amp_arcanemp.py" update --root "{full_base_dir}"'
+            self.assertTrue(update_args.startswith(expected_prefix))
+            self.assertEqual(app_root / "amp_arcanemp.py", download_paths[0])
+            self.assertEqual(app_root, Path(full_base_dir.rstrip("/")).resolve())
+
+        self.assertFalse(sources[1]["OverwriteExistingFiles"], "server.json downloads must preserve an operator's existing configuration")
+        metaconfig = json.loads(Path("arcanempmetaconfig.json").read_text(encoding="utf-8"))
+        self.assertEqual("server.json", metaconfig[0]["ConfigFile"])
 
     def test_server_config_port_update_preserves_other_schema(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -920,5 +967,6 @@ class TemplateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
 
 

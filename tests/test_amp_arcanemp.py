@@ -822,24 +822,40 @@ class TemplateTests(unittest.TestCase):
         self.assertNotIn("HMP_MYSQL_PASSWORD", executable["UpdateSourceArgs"])
         self.assertNotIn("UpdateSourceWorkingDirectory", executable)
 
-    def test_fetch_url_downloads_use_root_directory_and_url_filenames(self):
+    def test_fetch_url_destinations_use_instance_relative_application_directory(self):
         kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
         values = dict(line.split("=", 1) for line in kvp.splitlines() if "=" in line and not line.startswith("#"))
         self.assertEqual("{{$FullBaseDir}}", values["App.RootDir"])
         self.assertEqual("{{$FullBaseDir}}", values["App.WorkingDir"])
+        self.assertNotIn("App.BaseDirectory", values)
+        self.assertEqual("/usr/bin/python3", values["App.ExecutableLinux"])
+        self.assertIn('"{{$FullBaseDir}}/amp_arcanemp.py" run --root "{{$FullBaseDir}}"', values["App.CommandLineArgs"])
 
         sources = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))[:3]
         expected_files = ["amp_arcanemp.py", "server.json", "foundations-resources.json"]
+        # On the tested AMP 2.8.0.10 host, {{$FullBaseDir}} was not expanded
+        # in FetchURL destinations and was treated as a literal directory.
+        # UpdateSourceTarget is relative to the instance root here; the app
+        # directory is therefore named explicitly without an AMP token.
+        instance_root = Path("/srv/amp-instance-fixture")
         for source, filename in zip(sources, expected_files, strict=True):
             with self.subTest(filename=filename):
                 self.assertEqual("FetchURL", source["UpdateSource"])
                 self.assertTrue(source["UpdateSourceData"].endswith("/" + filename))
-                # Official AMP semantics: the target is a directory and
-                # defaults to RootDir. Omitting it prevents a filename from
-                # becoming a directory and then being appended a second time.
-                self.assertNotIn("UpdateSourceTarget", source)
+                self.assertEqual("GenericApplication", source["UpdateSourceTarget"])
+                self.assertFalse(Path(source["UpdateSourceTarget"]).is_absolute())
+                self.assertNotIn("/", source["UpdateSourceTarget"])
+                self.assertNotIn("{{$FullBaseDir}}", source["UpdateSourceTarget"])
                 self.assertNotIn("UpdateSourceArgs", source)
+                self.assertEqual(instance_root / "GenericApplication" / filename,
+                                 instance_root / source["UpdateSourceTarget"] / source["UpdateSourceData"].rsplit("/", 1)[-1])
         self.assertFalse(sources[1]["OverwriteExistingFiles"], "server.json downloads must preserve an operator's existing configuration")
+
+        # Reproduce the deployment failure: a literal AMP variable in the
+        # destination creates that literal subdirectory beneath the instance.
+        observed_bad_target = "{{$FullBaseDir}}"
+        self.assertEqual(instance_root / observed_bad_target / "server.json",
+                         instance_root / "{{$FullBaseDir}}" / "server.json")
 
     def test_server_config_port_update_preserves_other_schema(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -904,4 +920,5 @@ class TemplateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
 

@@ -4,6 +4,7 @@
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
     "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/a5af3dc6eab78b9d85049585c04c29b67df742c4/amp_arcanemp.py",
+    "UpdateSourceTarget": "GenericApplication",
     "OverwriteExistingFiles": true,
     "SkipOnFailure": false
   },
@@ -12,6 +13,7 @@
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
     "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/a5af3dc6eab78b9d85049585c04c29b67df742c4/server.json",
+    "UpdateSourceTarget": "GenericApplication",
     "OverwriteExistingFiles": false,
     "SkipOnFailure": false
   },
@@ -20,6 +22,7 @@
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
     "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/a5af3dc6eab78b9d85049585c04c29b67df742c4/foundations-resources.json",
+    "UpdateSourceTarget": "GenericApplication",
     "OverwriteExistingFiles": true,
     "SkipOnFailure": false
   },
@@ -32,3 +35,4 @@
     "SkipOnFailure": false
   }
 ]
+

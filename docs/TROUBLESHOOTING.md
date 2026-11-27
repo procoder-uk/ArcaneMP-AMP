@@ -11,9 +11,26 @@ Use the AMP instance console and Update output first. Do not paste server tokens
 ## AMP cannot save `amp_arcanemp.py` during Update
 
 - AMP's Generic Module `FetchURL` source saves a URL download to the application `RootDir` by default. `UpdateSourceTarget` is a **directory** override, not a full output filename; AMP derives and appends the filename from the URL. A target such as `{{$FullBaseDir}}/amp_arcanemp.py` therefore produces a nested path ending in `amp_arcanemp.py/amp_arcanemp.py`, and an unsupported/incorrectly composed path may leave the template token literal.
-- The fixed template omits `UpdateSourceTarget` for `amp_arcanemp.py`, `server.json`, and `foundations-resources.json`. `App.RootDir` is the AMP instance application directory (`{{$FullBaseDir}}`), so AMP downloads each file there using its URL basename. The `server.json` source keeps overwrite disabled so an existing server configuration is preserved.
-- In the AMP main instance, use **Configuration → Instance Deployment → Configuration Repositories → Fetch Latest** for `procoder-uk/ArcaneMP-AMP:main`. Then refresh the failed instance's configuration if AMP offers **Refresh Configuration** and inspect its update source configuration: the three FetchURL entries should have no `UpdateSourceTarget` or `UpdateSourceArgs`. Existing instances can retain the old copied template; do not assume a repository fetch rewrites their stored configuration.
-- Once the failed instance is using the refreshed update sources, set the uploaded official Linux ZIP path, select **Install / Update ArcaneMP from uploaded ZIP**, save, and click **Status → Update**. If `server.json` already exists, its settings are retained.
+- AMP's official Generic Module documentation describes `UpdateSourceTarget` as a destination directory. Although current CubeCoders templates often use `{{$FullBaseDir}}` there, this deployment showed that AMP 2.8.0.10 did not expand that variable for FetchURL: it created a literal `{{$FullBaseDir}}` directory below the instance root. This template now explicitly targets `GenericApplication` for `amp_arcanemp.py`, `server.json`, and `foundations-resources.json`; AMP appends each URL's basename. `server.json` keeps `OverwriteExistingFiles` disabled so operator settings are preserved.
+- In the AMP main instance, use **Configuration → Instance Deployment → Configuration Repositories → Fetch Latest** for `procoder-uk/ArcaneMP-AMP:main`. Existing instances may retain a copied older manifest; inspect the failed instance's update sources and ensure all three FetchURL stages have `UpdateSourceTarget` exactly `GenericApplication` (no braces, variable token, or filename) and no `UpdateSourceArgs`.
+- Once the failed instance is using the refreshed update sources, set the uploaded official Linux ZIP path, select **Install / Update ArcaneMP from uploaded ZIP**, save, and click **Status → Update**. If `server.json` already exists, its settings are retained. Any files already created under a literal `{{$FullBaseDir}}` folder are not used by the corrected workflow; leave them in place until the instance has been backed up and the corrected update succeeds, then remove them manually if desired.
+
+### ArcaneMP path layout
+
+The Generic Module template and helper use these instance-scoped paths consistently:
+
+| Purpose | Configured location |
+| --- | --- |
+| AMP application root and process working directory | AMP-resolved `{{$FullBaseDir}}` (the instance's `GenericApplication` directory) |
+| Runtime executable | `<application root>/ArcaneMPServer` |
+| Launch helper and `server.json` | `<application root>/amp_arcanemp.py` and `<application root>/server.json` |
+| FetchURL destination | `UpdateSourceTarget: GenericApplication`, relative to the AMP instance directory; AMP appends the URL basename |
+| Helper resource catalog | `<application root>/foundations-resources.json` |
+| Active and parked resources | `<application root>/resources/` and `<application root>/foundations-disabled/` |
+| Runtime/framework backups | `<application root>/backups/` |
+| Uploaded Linux ZIP | Instance-relative path from **Uploaded ArcaneMP Linux ZIP path**, such as `uploads/server-linux.zip` |
+
+The executable update task uses `/usr/bin/python3` with the script and `--root` supplied as `{{$FullBaseDir}}` arguments; this is a different AMP field from `UpdateSourceTarget`, and AMP's update executable arguments did resolve that variable in the first live test. `App.RootDir` and `App.WorkingDir` remain `{{$FullBaseDir}}`; there is no separate `App.BaseDirectory` setting in this template. The helper resolves imported ZIPs under its explicit `--root` and rejects paths escaping that root. Do not “fix” one path by adding an absolute host path or by putting a filename in `UpdateSourceTarget`.
 
 ## Update cannot find/import `server-linux.zip`
 
@@ -86,3 +103,4 @@ Use the AMP instance console and Update output first. Do not paste server tokens
 - The template uses readable/writable STDIO and sends `stop` as the AMP exit string. Confirm the upstream server still supports this command and that console output is not redirected by another wrapper.
 - Use AMP's normal stop action, not `kill -9`; inspect the final output for the ArcaneMP shutdown confirmation.
 - If the server process exits but AMP shows stale state, capture AMP's instance and ADS logs with secrets removed. This requires live AMP diagnosis; repository tests cannot exercise AMP's process supervisor.
+

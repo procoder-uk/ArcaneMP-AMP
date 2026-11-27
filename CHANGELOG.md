@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Fix AMP FetchURL update destinations by relying on the Generic Module root directory instead of combining FullBaseDir with a filename; add regression coverage for URL-derived filenames, existing server.json preservation, and the Python updater's absolute instance path.
+- Fix AMP 2.8.0.10 FetchURL destinations by targeting the instance-relative `GenericApplication` directory explicitly. AMP did not expand `{{$FullBaseDir}}` in this field and created a literal-token directory; regression coverage models that observed path behavior while preserving `server.json` overwrite protection.
 
 ## 0.1.0-beta.1 - 2026-11-27
 
@@ -46,4 +46,5 @@
 - Add safe manual archive import, AMP-managed port configuration, and live stdio integration.
 - Add optional Foundations installation, pinned releases, dependency checks, database validation, backups, and reversible disable behavior.
 - Add CI and integration helper tests.
+
 

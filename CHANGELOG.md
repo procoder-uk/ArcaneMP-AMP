@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Clear the repository display prefix so AMP shows **ArcaneMP - Hogwarts Legacy Multiplayer** without the extra `ArcaneMP /` label; add a regression check for the manifest prefix and display name.
 - Add the mandatory AMP Generic Module description and display-image metadata, complete the current metadata defaults, and use the current `Linux` OS value.
 - Complete the ArcaneMP `server.json` seed with the required `map` field and repair older instance configs by adding missing required defaults without overwriting existing values.
 - Replace the legacy single-port declaration with AMP's current `Ports` manifest using a configurable `ServerPort` reserved for TCP and UDP.
@@ -17,3 +18,4 @@
 - Add safe manual archive import, AMP-managed port configuration, and live stdio integration.
 - Add optional Foundations installation, pinned releases, dependency checks, database validation, backups, and reversible disable behavior.
 - Add CI and integration helper tests.
+

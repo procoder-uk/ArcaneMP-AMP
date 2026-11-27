@@ -37,7 +37,7 @@ The Ryzen 7 9700X and 64 GB RAM do not require template-specific tuning. Capacit
 
 ## Install the template into AMP
 
-1. In AMP's main instance, open **Configuration → Instance Deployment**, add `procoder-uk/ArcaneMP-AMP:main` as a configuration repository, and refresh available templates.
+1. In AMP's main instance, open **Configuration → Instance Deployment**, add `procoder-uk/ArcaneMP-AMP:main` as a configuration repository, and refresh available templates. The repository manifest intentionally leaves `prefix` empty, following the official AMPTemplates repository convention, so AMP displays the KVP name directly without adding a repository prefix and slash.
 2. Create a Linux ArcaneMP instance from **ArcaneMP - Hogwarts Legacy Multiplayer**. Give it a unique port; AMP reserves both TCP and UDP for the allocation.
 3. Upload the official server Linux ZIP using the AMP file manager/SFTP to a path owned by that instance account.
 4. In **Installation**, set **Manual ArcaneMP Linux archive path** to that uploaded file and run **Update**. The helper imports it once, keyed by SHA-256. Clear the field after import.
@@ -121,3 +121,4 @@ GitHub Actions runs these checks on Ubuntu 24.04. Tests validate KVP embedded JS
 - [Foundations installation](https://github.com/arcane-mp/foundations/blob/main/INSTALL.md)
 - [Foundations database](https://github.com/arcane-mp/foundations/blob/main/DATABASE.md)
 - [Foundations compatibility](https://github.com/arcane-mp/foundations/blob/main/COMPATIBILITY.md)
+

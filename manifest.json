@@ -4,6 +4,7 @@
   "origin": "https://github.com/procoder-uk/ArcaneMP-AMP.git",
   "url": "https://github.com/procoder-uk/ArcaneMP-AMP",
   "imagefile": "",
-  "prefix": "ArcaneMP",
+  "prefix": "",
   "repotype": "AppTemplates"
 }
+

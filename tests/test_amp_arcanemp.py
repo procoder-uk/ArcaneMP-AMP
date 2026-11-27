@@ -224,6 +224,7 @@ class TemplateTests(unittest.TestCase):
                 json.loads(path.read_text(encoding="utf-8"))
 
     def test_amp_manifests_are_valid_json_and_framework_is_off_by_default(self):
+        repository = json.loads(Path("manifest.json").read_text(encoding="utf-8"))
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
         server = json.loads(Path("server.json").read_text(encoding="utf-8"))
         meta = json.loads(Path("arcanempmetaconfig.json").read_text(encoding="utf-8"))
@@ -231,6 +232,10 @@ class TemplateTests(unittest.TestCase):
         self.assertTrue(framework)
         self.assertEqual("0", next(setting for setting in framework if setting["FieldName"] == "EnableFoundations")["DefaultValue"])
         self.assertEqual("server.json", meta[0]["ConfigFile"])
+        self.assertEqual("", repository["prefix"])
+        kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
+        values = dict(line.split("=", 1) for line in kvp.splitlines() if "=" in line and not line.startswith("#"))
+        self.assertEqual("ArcaneMP - Hogwarts Legacy Multiplayer", values["Meta.DisplayName"])
         for setting in config:
             param = setting.get("ParamFieldName")
             if param:
@@ -327,3 +332,4 @@ class TemplateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

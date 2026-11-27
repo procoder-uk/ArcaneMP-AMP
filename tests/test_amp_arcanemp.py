@@ -295,6 +295,11 @@ class ResourceAndConfigTests(unittest.TestCase):
                 path = resource / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("fixture", encoding="utf-8")
+            for pattern in metadata["files"]:
+                relative = pattern.replace("**", "fixture.bin").replace("*", "fixture.bin")
+                path = resource / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("fixture", encoding="utf-8")
 
     def make_gamemode_zip(self, version: str = "0.12.0") -> bytes:
         buffer = BytesIO()
@@ -334,11 +339,6 @@ class ResourceAndConfigTests(unittest.TestCase):
             with zipfile.ZipFile(BytesIO(payload)) as archive:
                 with self.assertRaisesRegex(amp.IntegrationError, "does not match"):
                     amp.extract_gamemode_pack(archive, stage, "v0.11.0")
-            for pattern in metadata["files"]:
-                relative = pattern.replace("**", "fixture.bin").replace("*", "fixture.bin")
-                path = resource / relative
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("fixture", encoding="utf-8")
 
     def test_foundations_update_preserves_custom_resource_and_code_rollback(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -516,8 +516,6 @@ class TemplateTests(unittest.TestCase):
             (root / "ArcaneMPServer").chmod(0o755)
             ResourceAndConfigTests.populate_foundations(self, root, "0.12.0")
             amp.write_state(root, {"managed_resources": sorted(amp.FOUNDATION_RESOURCES), "foundations_version": "v0.12.0", "compatible_server_version": "1.15.1", "compatibility_foundations_version": "v0.12.0"})
-            # Build a complete pinned manifest set, including script and client asset paths.
-            self.populate_foundations(root, "0.12.0")
             runtime = {"arcane_version":"1.15.1", "runtime_commit":"abcdef1", "runtime_sha256":"123", "node_version":"26.12.1", "mafiahub_framework_version":"16.2.0"}
             state = amp.read_state(root)
             state.update({"managed_resources":sorted(amp.FOUNDATION_RESOURCES), "foundations_version":"v0.12.0", "compatibility_foundations_version":"v0.12.0", "compatibility_runtime_sha256":"123", "compatibility_arcane_version":"1.15.1", "compatibility_framework_version":"16.2.0", "compatibility_node_version":"26.12.1"})

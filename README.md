@@ -15,7 +15,7 @@ The uploaded `server-linux.zip` contains the official runtime layout with `Arcan
 - Manual import of an operator-uploaded official Linux ZIP. The helper rejects traversal paths, symlinks, special files, duplicate/missing runtimes, oversized archives, and unexpected runtime layouts; it stages extraction before replacing only server runtime files.
 - AMP `server.json` management for bind host, game port, player limit, masterlist token, and join password.
 - Foundations off by default. Vanilla mode does not validate or connect to a database.
-- Foundations Disabled, Full (30 resources), and Custom modes, with every upstream resource toggle, dependency graph validation, replacement contracts, and version-pinned installation.
+- Foundations Disabled, Full (30 core resources), and Custom modes, with every upstream core-resource toggle and both separately packaged official gamemode toggles, dependency graph validation, replacement contracts, and version-pinned installation.
 - Runtime version detection from the imported binary plus ArcaneMP's local `GET /` information API; no manually typed server version.
 - SHA-256 verification of the official Foundations v0.12.0 pack and preservation of existing data/configuration.
 - Database preflight using the installed `mysql` CLI, private/loopback address validation, and optional `mysqldump` backups.
@@ -31,6 +31,7 @@ AMP provides per-instance start/stop/restart, live console, CPU/RAM monitoring, 
 - Ubuntu 24.04 or newer (ArcaneMP requires glibc 2.38+); the requested 24.04.5 environment meets the documented OS baseline.
 - AMP instance process runs as a non-root account. Startup refuses root.
 - `python3` on the AMP host (Ubuntu's system Python is used as the launcher/helper runtime).
+- ArcaneMP's documented Ubuntu runtime packages: `ca-certificates`, `libcurl4t64`, `libssh2-1`, `libssl3t64`, `libstdc++6`, `zlib1g`, and `unzip`. The uploaded archive supplies its matching `libnode.so.*`; keep it beside `ArcaneMPServer` and `crashpad_handler`.
 - For Foundations, MySQL 8.x or MariaDB 10.6+ on loopback or a private network; `mysql-client` is required for authenticated preflight and `mysqldump` backups.
 - A compatible official ArcaneMP Linux server archive uploaded by the operator.
 - Foundations version compatible with the ArcaneMP runtime. Check the upstream compatibility matrix before changing the pinned version.
@@ -58,17 +59,19 @@ AMP instances give you native monitoring/restart scheduling. Configure restart s
 
 ## Foundations
 
-HMP Foundations is a separate resource pack, not the underlying MafiaHub C++ framework, and remains disabled by default. The current supported catalog is **v0.12.0**. Its matrix still says “HogwartsMP scripting host 1.11 or newer”; ArcaneMP is the renamed continuation of HogwartsMP, so the supplied 1.15.1 server release is inside that documented host range. MafiaHub Framework 16.2.0+ is also required for the resource UI asset scheme.
+HMP Foundations is a separate resource pack, not the underlying MafiaHub C++ framework, and remains disabled by default. The current supported catalog is **v0.12.0**. Its matrix still says “HogwartsMP scripting host 1.11 or newer”; ArcaneMP 1.15.1 passes that numeric floor under the product-lineage interpretation, but the v0.12.0 matrix does not list an explicit ArcaneMP 1.15.1 pair. Treat this as a documented-range match with a lineage inference, pending live verification. MafiaHub Framework 16.2.0+ is also required for the resource UI asset scheme.
 
 The supplied Linux runtime embeds Node.js 26.12.1 in `libnode.so.147`. The Foundations matrix names Node.js 22; its README says Node 22-targeted generated resources run on newer embedded host runtimes. This is documented forward compatibility, not a live runtime result. The integration detects ArcaneMP `mod_version` and MafiaHub `framework_version` from the local information API after a successful vanilla start, cross-checks the API version against binary markers, and binds the result to the imported binary SHA-256.
 
 Choose a mode under **Framework Settings**:
 
 - **Disabled**: vanilla ArcaneMP. No DB setup is required. Active `hmp-*` resources are parked outside loader discovery and preserved.
-- **Full**: all 30 official v0.12.0 resources, updated as one pinned set.
+- **Full**: all 30 official v0.12.0 core resources, updated as one pinned set. Optional gamemodes remain off unless selected in **Foundations Gamemodes**.
 - **Custom**: select resources individually. The core trio (`hmp-mysql`, `hmp-lib`, `hmp-core`) is required. Optional dependency closure and load priorities are validated. Each resource can use its official version or an instance-relative custom replacement path.
 
-To enable Foundations, first start vanilla once so the server API version can be detected. Then configure an empty MySQL 8.x/MariaDB 10.6+ database and a database-scoped user, select Full or Custom, and run AMP **Update**. Compatibility is checked against the official matrix and the pack SHA-256 is pinned. Example JSON files are copied to `data/` only when absent. The helper checks DB connectivity before framework startup and does not open a database port.
+To enable Foundations, first start vanilla once so the server API version can be detected. Then configure an empty MySQL 8.x/MariaDB 10.6+ database and a database-scoped user, select Full or Custom, and run AMP **Update**. Compatibility is checked against the official matrix and the core/gamemode archive SHA-256 digests are pinned. Example JSON files are copied to `data/` only when absent. The helper checks DB connectivity before framework startup and does not open a database port.
+
+The two official optional v0.12.0 gamemodes are **hmp-gauntlet** (cooperative wave survival) and **hmp-quidditch** (server-authoritative Quidditch). Each has an independent AMP toggle, stays pinned to the same version as the core pack, and is parked outside active resource discovery when disabled.
 
 Set a unique bootstrap secret of at least 16 bytes if using the official `hmp-admin` bootstrap flow. The helper sets the upstream recommended `HMP_ADMIN_REQUIRE_VERIFIED=true` and `HMP_ADMIN_UNSAFE_ASSERTED_BANS=false` defaults.
 

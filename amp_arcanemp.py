@@ -52,6 +52,12 @@ def foundations_catalog() -> dict:
     names = [item.get("name") for item in resources if isinstance(item, dict)]
     if len(names) != len(resources) or len(names) != len(set(names)) or any(not isinstance(name, str) for name in names):
         raise IntegrationError("The pinned Foundations catalog has duplicate or malformed resource names")
+    gamemodes = catalog.get("gamemodes", [])
+    game_names = [item.get("name") for item in gamemodes if isinstance(item, dict)]
+    if (len(gamemodes) != catalog.get("compatibility", {}).get("gamemodeCount")
+            or len(game_names) != len(gamemodes) or len(game_names) != len(set(game_names))
+            or set(names) & set(game_names)):
+        raise IntegrationError("The pinned Foundations catalog has an invalid optional gamemode list")
     return catalog
 
 
@@ -60,6 +66,17 @@ def foundation_resource_map() -> dict[str, dict]:
 
 
 FOUNDATION_RESOURCES = set(foundation_resource_map())
+
+
+def gamemode_resource_map() -> dict[str, dict]:
+    return {item["name"]: item for item in foundations_catalog()["gamemodes"]}
+
+
+def all_foundation_resource_map() -> dict[str, dict]:
+    return foundation_resource_map() | gamemode_resource_map()
+
+
+FOUNDATION_GAMEMODES = set(gamemode_resource_map())
 
 
 def foundations_enabled() -> bool:
@@ -88,6 +105,8 @@ def update_setting_allowlist() -> set[str]:
     for name in foundation_resource_map():
         safe.add(selection_env_name(name))
         safe.add(selection_env_name(name, "REPLACEMENT"))
+    for name in gamemode_resource_map():
+        safe.add(gamemode_env_name(name))
     return safe
 
 
@@ -116,6 +135,25 @@ def requested_foundation_resources() -> tuple[str, dict[str, str]]:
         raise IntegrationError("Custom mode has no selected Foundations resources; enable at least one resource or turn Foundations off")
     validate_catalog_selection(selected, catalog)
     return mode, selected
+
+
+def gamemode_env_name(resource: str) -> str:
+    return f"HMP_AMP_GAMEMODE_{resource.upper().replace('-', '_')}_ENABLED"
+
+
+def requested_gamemode_resources() -> dict[str, str]:
+    if foundations_mode() == "disabled":
+        return {}
+    return {name: "gamemode" for name in gamemode_resource_map() if flag(gamemode_env_name(name))}
+
+
+def requested_all_foundation_resources() -> tuple[str, dict[str, str]]:
+    mode, core = requested_foundation_resources()
+    games = requested_gamemode_resources()
+    combined = core | games
+    if mode != "disabled":
+        validate_catalog_selection(combined, all_foundation_resource_map())
+    return mode, combined
 
 
 def replacement_sources(root: Path) -> dict[str, Path]:
@@ -266,19 +304,46 @@ def reconcile_resource_selection(root: Path, mode: str, selected: dict[str, str]
                 finally:
                     shutil.rmtree(replacement.parent, ignore_errors=True)
             variants[name] = {"mode": "official", "version": catalog[name]["version"]}
-    state["managed_resources"] = sorted(managed)
+    state["managed_gamemodes"] = sorted(managed)
     state["resource_modes"] = variants
     state["selected_resources"] = sorted(selected)
     state["framework_mode"] = mode
     write_state(root, state)
 
 
+def reconcile_gamemode_selection(root: Path, selected: dict[str, str]) -> None:
+    """Keep optional official gamemodes pinned and outside discovery when disabled."""
+    live = root / "resources"
+    parked = root / "foundations-disabled"
+    live.mkdir(exist_ok=True)
+    parked.mkdir(exist_ok=True)
+    catalog = gamemode_resource_map()
+    state = read_state(root)
+    managed = set(state.get("managed_gamemodes", []))
+    managed.update(catalog)
+    for name in sorted(catalog):
+        active, parked_copy = live / name, parked / name
+        if active.exists() and parked_copy.exists():
+            raise IntegrationError(f"Cannot change {name}: both active and parked copies exist. Resolve the collision without deleting either copy.")
+        if name in selected and not active.is_dir() and not parked_copy.is_dir():
+            raise IntegrationError(f"Selected gamemode {name} is not installed. Enable automatic Foundations installation or import the official matching gamemode release.")
+    for name in sorted(catalog):
+        active, parked_copy = live / name, parked / name
+        if name not in selected and active.exists():
+            os.replace(active, parked_copy)
+        elif name in selected and not active.exists() and parked_copy.exists():
+            os.replace(parked_copy, active)
+    state["managed_gamemodes"] = sorted(managed)
+    state["selected_gamemodes"] = sorted(selected)
+    write_state(root, state)
+
+
 def validate_catalog_selection(selected: dict[str, str], catalog: dict[str, dict] | None = None) -> None:
-    catalog = catalog or foundation_resource_map()
+    catalog = catalog or all_foundation_resource_map()
     unknown = set(selected) - set(catalog)
     if unknown:
         raise IntegrationError(f"Selected resource(s) are not in the pinned official pack: {', '.join(sorted(unknown))}")
-    required_core = {"hmp-mysql", "hmp-lib", "hmp-core"}
+    required_core = {"hmp-mysql", "hmp-lib", "hmp-core"} if any(name in FOUNDATION_RESOURCES for name in selected) else set()
     missing_core = required_core - set(selected)
     if missing_core:
         raise IntegrationError("Foundations Custom mode requires the core resources " + ", ".join(sorted(missing_core)) + "; enable them before selecting optional resources")
@@ -551,11 +616,11 @@ def resource_dirs(root: Path) -> dict[str, Path]:
 def sync_foundations_state(root: Path, enabled: bool) -> None:
     """Park all first-party HMP code outside loader discovery while disabled."""
     state = read_state(root)
-    managed = set(state.get("managed_resources", []))
+    managed = set(state.get("managed_resources", [])) | set(state.get("managed_gamemodes", []))
     live = root / "resources"
     parked = root / "foundations-disabled"
     if enabled:
-        _mode, selected = requested_foundation_resources()
+        _mode, selected = requested_all_foundation_resources()
         desired = set(selected)
         moves = [(parked / name, live / name, name) for name in sorted(desired & managed) if (parked / name).exists()]
         collision = next((name for source, destination, name in moves if destination.exists()), None)
@@ -567,7 +632,8 @@ def sync_foundations_state(root: Path, enabled: bool) -> None:
         # manually installed pack so disabling Foundations always yields vanilla
         # startup without deleting or modifying any resource files.
         managed.update(official)
-        state["managed_resources"] = sorted(managed)
+        state["managed_resources"] = sorted(managed & FOUNDATION_RESOURCES)
+        state["managed_gamemodes"] = sorted(managed & FOUNDATION_GAMEMODES)
         moves = [(live / name, parked / name, name) for name in sorted(managed) if (live / name).exists()]
         collision = next((name for source, destination, name in moves if destination.exists()), None)
         if collision:
@@ -684,7 +750,7 @@ def validate_resources(root: Path, foundations_enabled: bool, custom_enabled: bo
     if not foundations_enabled and official:
         raise IntegrationError("Foundations is disabled but hmp-* resources remain active; use AMP Update to park them outside resources/. No resource, config, or player data was deleted.")
     if foundations_enabled:
-        mode, selected_modes = requested_foundation_resources()
+        mode, selected_modes = requested_all_foundation_resources()
         selected = set(selected_modes)
         if official != selected:
             missing = selected - official
@@ -696,8 +762,8 @@ def validate_resources(root: Path, foundations_enabled: bool, custom_enabled: bo
                 detail.append("active while disabled: " + ", ".join(sorted(extra)))
             raise IntegrationError(f"Foundations {mode} resource selection does not match active files ({'; '.join(detail) or 'selection mismatch'}); run AMP Update to reconcile")
         resource_modes = state.get("resource_modes", {})
-        catalog = foundation_resource_map()
-        official_versions = {str(manifests[name].get("version", "")) for name in official if selected_modes[name] == "official"}
+        catalog = all_foundation_resource_map()
+        official_versions = {str(manifests[name].get("version", "")) for name in official if selected_modes[name] in {"official", "gamemode"}}
         if len(official_versions) > 1 or "" in official_versions:
             raise IntegrationError("Official Foundations resources have mixed or missing versions; install one complete pinned release")
         recorded = state.get("foundations_version")
@@ -706,7 +772,7 @@ def validate_resources(root: Path, foundations_enabled: bool, custom_enabled: bo
         for name in sorted(official):
             manifest = manifests[name]
             metadata = manifest.get("mafiahub", {})
-            if selected_modes[name] == "official":
+            if selected_modes[name] in {"official", "gamemode"}:
                 if str(manifest.get("version", "")) != str(catalog[name]["version"]):
                     raise IntegrationError(f"Official {name} must stay pinned to Foundations {catalog[name]['version']}; installed version is {manifest.get('version')}")
             else:
@@ -812,7 +878,7 @@ def resolve_foundations_version(preference: str, runtime: dict[str, str]) -> str
             raise IntegrationError(f"Automatic Foundations selection found no published, catalog-verified compatible release (expected {target})")
         validate_foundations_compatibility(target, runtime)
         foundations_release(target)
-        print(f"Foundations release selection: auto resolved to catalog-verified {target} for ArcaneMP {runtime['arcane_version']} / MafiaHub Framework {runtime['mafiahub_framework_version']} / Node.js {runtime['node_version']}.")
+        print(f"Foundations release selection: auto resolved to catalog-verified {target}; the published HogwartsMP 1.11+ matrix baseline is met by ArcaneMP {runtime['arcane_version']} under the product-lineage assumption. MafiaHub Framework {runtime['mafiahub_framework_version']} / Node.js {runtime['node_version']} pass their published baselines; live runtime compatibility is not established by this check.")
         return target
     normalized = preference if preference.startswith("v") else "v" + preference
     if normalized != "v" + catalog_version:
@@ -1040,6 +1106,148 @@ def extract_foundation_pack(archive: zipfile.ZipFile, stage: Path, expected_vers
                 raise IntegrationError(f"Official pack resource {name} needs {dependency} {wanted}")
     validate_dependency_order(manifests)
     return set(resource_roots)
+
+
+def extract_gamemode_pack(archive: zipfile.ZipFile, stage: Path, expected_version: str) -> set[str]:
+    """Validate and stage the separate, official version-locked gamemode archive."""
+    infos = safe_zip_members(archive, MAX_FOUNDATIONS_ZIP)
+    catalog = gamemode_resource_map()
+    manifests = [item for item in infos if PurePosixPath(item.filename).name == "gamemodes.json" and not item.is_dir()]
+    if len(manifests) != 1:
+        raise IntegrationError("Official gamemode ZIP must contain exactly one gamemodes.json pack manifest")
+    try:
+        pack = json.loads(archive.read(manifests[0]).decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise IntegrationError(f"Official gamemode pack manifest is invalid: {exc}") from exc
+    required = {"name": "hmp-gamemodes", "version": expected_version.lstrip("v"), "schemaVersion": 1}
+    if not isinstance(pack, dict) or any(pack.get(key) != value for key, value in required.items()):
+        raise IntegrationError("Official gamemode pack version or schema does not match the pinned release")
+    if pack.get("requires", {}).get("hogwarts-mp-foundations") != expected_version.lstrip("v"):
+        raise IntegrationError("Official gamemode pack does not require the matching pinned Foundations core version")
+    expected_names = set(catalog)
+    declared = {item.get("name") for item in pack.get("resources", []) if isinstance(item, dict)}
+    if declared != expected_names or any(item.get("version") != expected_version.lstrip("v") for item in pack.get("resources", []) if isinstance(item, dict)):
+        raise IntegrationError("Official gamemode pack manifest does not list the exact pinned gamemode set/version")
+    roots: dict[str, str] = {}
+    for info in infos:
+        if info.is_dir():
+            continue
+        parts = PurePosixPath(info.filename).parts
+        for index, part in enumerate(parts[:-1]):
+            if part == "resources" and parts[index + 1] in catalog:
+                roots[parts[index + 1]] = "/".join(parts[:index + 2])
+                break
+    if set(roots) != expected_names:
+        raise IntegrationError("Official gamemode ZIP is missing or adds resources outside the pinned v0.12.0 catalog")
+    for name, prefix in roots.items():
+        for info in infos:
+            if info.is_dir() or not info.filename.startswith(prefix + "/"):
+                continue
+            relative = PurePosixPath(info.filename).parts[len(PurePosixPath(prefix).parts):]
+            if not relative or any(part in {".", ".."} for part in relative):
+                raise IntegrationError(f"Unsafe gamemode resource path {info.filename!r}")
+            destination = stage / name / Path(*relative)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with archive.open(info) as source, destination.open("wb") as target:
+                shutil.copyfileobj(source, target)
+    staged = {name: load_manifest(stage / name) for name in roots}
+    for name, manifest in staged.items():
+        expected = catalog[name]
+        metadata = manifest.get("mafiahub", {})
+        if manifest.get("version") != expected_version.lstrip("v") or manifest.get("name") != name:
+            raise IntegrationError(f"Gamemode {name} name/version differs from the pinned release")
+        for field in ("serverScripts", "clientScripts", "sharedScripts", "files", "exports"):
+            if metadata.get(field, []) != expected.get(field, []):
+                raise IntegrationError(f"Gamemode {name} mafiahub.{field} differs from its pinned upstream manifest")
+        if metadata.get("priority", 0) != expected.get("priority", 0):
+            raise IntegrationError(f"Gamemode {name} load priority differs from its pinned upstream manifest")
+        if metadata.get("resourceDependencies", []) != expected.get("dependencies", []):
+            raise IntegrationError(f"Gamemode {name} dependency manifest differs from its pinned upstream manifest")
+        validate_manifest_runtime_files(name, stage / name, manifest)
+    return set(roots)
+
+
+def install_gamemodes(root: Path, tag: str, selected: set[str], update: bool) -> None:
+    if not selected:
+        return
+    catalog = foundations_catalog()
+    version = catalog["foundationsVersion"]
+    normalized = tag if tag.startswith("v") else "v" + tag
+    if normalized != "v" + version:
+        raise IntegrationError(f"Unsupported gamemode upgrade {normalized}; the pinned catalog only supports v{version}")
+    release, _core_asset = foundations_release(normalized)
+    assets = release.get("assets", [])
+    asset_name = catalog["compatibility"].get("gamemodeReleaseAsset")
+    asset = next((item for item in assets if item.get("name") == asset_name), None)
+    if not asset or not asset.get("browser_download_url"):
+        raise IntegrationError(f"Foundations release {normalized} has no official {asset_name} archive")
+    managed = set(read_state(root).get("managed_gamemodes", []))
+    live, parked = root / "resources", root / "foundations-disabled"
+    for name in selected:
+        if name not in FOUNDATION_GAMEMODES:
+            raise IntegrationError(f"Unknown official gamemode {name}")
+        if ((live / name).exists() or (parked / name).exists()) and name not in managed:
+            raise IntegrationError(f"Refusing to replace unowned gamemode {name}; move or back it up first")
+        if (live / name).exists() and (parked / name).exists():
+            raise IntegrationError(f"Both active and parked copies exist for {name}; resolve the collision before updating")
+    temp = Path(tempfile.mkdtemp(prefix=".arcanemp-gamemode-download-", dir=root))
+    stage = Path(tempfile.mkdtemp(prefix=".arcanemp-gamemode-stage-", dir=root))
+    old = Path(tempfile.mkdtemp(prefix=".arcanemp-gamemode-old-", dir=root))
+    installed: list[tuple[str, Path]] = []
+    retained: Path | None = None
+    try:
+        archive_path = temp / "gamemodes.zip"
+        download(asset["browser_download_url"], archive_path, MAX_FOUNDATIONS_ZIP)
+        digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
+        expected_digest = catalog["compatibility"].get("gamemodeReleaseSha256", "")
+        if not re.fullmatch(r"[0-9a-f]{64}", expected_digest) or digest != expected_digest:
+            raise IntegrationError(f"Official gamemode archive SHA-256 mismatch (expected {expected_digest or 'a pinned digest'}, received {digest})")
+        with zipfile.ZipFile(archive_path) as archive:
+            names = extract_gamemode_pack(archive, stage, normalized)
+        state = read_state(root)
+        for name in sorted(selected):
+            if name not in names:
+                raise IntegrationError(f"Official gamemode ZIP did not contain selected resource {name}")
+            active, parked_copy = live / name, parked / name
+            existing = active if active.exists() else parked_copy if parked_copy.exists() else None
+            if existing and not update:
+                if load_manifest(existing).get("version") == version:
+                    continue
+                raise IntegrationError(f"{name} is already installed at another version; enable controlled update after taking a database backup")
+            if existing:
+                os.replace(existing, old / name)
+            destination_root = parked if existing == parked_copy else live
+            destination_root.mkdir(exist_ok=True)
+            os.replace(stage / name, destination_root / name)
+            installed.append((name, destination_root))
+        if any(old.iterdir()):
+            backup_root = root / "backups"
+            backup_root.mkdir(exist_ok=True)
+            retained = backup_root / f"gamemodes-code-{time.time_ns()}-{os.getpid()}"
+            os.replace(old, retained)
+            history = state.get("gamemode_code_backups", [])
+            history.append({"version": state.get("foundations_version"), "path": str(retained.relative_to(root))})
+            state["gamemode_code_backups"] = history[-5:]
+            if flag("HMP_AMP_BACKUP_DATABASE", True):
+                state["database_backup_pending"] = {"from": state.get("foundations_version"), "to": normalized, "kind": "gamemode update"}
+        state["managed_gamemodes"] = sorted(set(state.get("managed_gamemodes", [])) | FOUNDATION_GAMEMODES)
+        write_state(root, state)
+        print(f"Installed official Foundations gamemodes {normalized}: {', '.join(sorted(selected))}; prior code is retained when replaced.")
+    except Exception:
+        for name, destination_root in reversed(installed):
+            current = destination_root / name
+            if current.exists():
+                shutil.rmtree(current)
+            previous = old / name
+            if not previous.exists() and retained:
+                previous = retained / name
+            if previous.exists():
+                os.replace(previous, destination_root / name)
+        raise
+    finally:
+        shutil.rmtree(temp, ignore_errors=True)
+        shutil.rmtree(stage, ignore_errors=True)
+        shutil.rmtree(old, ignore_errors=True)
 
 
 def backup_before_update(root: Path, cfg: dict[str, str]) -> None:
@@ -1293,6 +1501,7 @@ def reconcile(root: Path) -> None:
         raise IntegrationError("ArcaneMP Linux server is not installed. Upload the official server-linux ZIP, set Manual ArcaneMP Linux archive path, then run AMP Update.")
     foundations_enabled = flag("HMP_AMP_ENABLE_FOUNDATIONS")
     mode, selection = requested_foundation_resources()
+    gamemodes = requested_gamemode_resources()
     if foundations_enabled:
         runtime = compatible_runtime_info(root)
         binary_info = detect_arcane_runtime(root)
@@ -1305,8 +1514,15 @@ def reconcile(root: Path) -> None:
             install_foundations(root, selected_tag, update=False)
         elif flag("HMP_AMP_AUTO_UPDATE_FOUNDATIONS"):
             install_foundations(root, selected_tag, update=True)
+        if gamemodes and (flag("HMP_AMP_AUTO_INSTALL_FOUNDATIONS") or flag("HMP_AMP_AUTO_UPDATE_FOUNDATIONS")):
+            present_core = {name for name in resource_dirs(root) if name in FOUNDATION_RESOURCES}
+            parked_core = {name for name in (root / "foundations-disabled").iterdir() if name.is_dir() and name.name in FOUNDATION_RESOURCES} if (root / "foundations-disabled").exists() else set()
+            if not set(selection) <= (present_core | parked_core):
+                raise IntegrationError("Install the selected Foundations core resources before installing optional gamemodes")
+            install_gamemodes(root, selected_tag, set(gamemodes), update=flag("HMP_AMP_AUTO_UPDATE_FOUNDATIONS"))
         sync_foundations_state(root, True)
         reconcile_resource_selection(root, mode, selection)
+        reconcile_gamemode_selection(root, gamemodes)
         has_selected = set(selection) <= {name for name in resource_dirs(root) if name.startswith("hmp-")}
         if not has_selected:
             missing = sorted(set(selection) - set(resource_dirs(root)))
@@ -1324,11 +1540,13 @@ def reconcile(root: Path) -> None:
         write_state(root, state)
         # The official pack provides resource JSON examples; seed missing files without
         # overwriting any operator configuration already present in data/.
-        print(f"Compatibility status: compatible; ArcaneMP {runtime['arcane_version']} (binary SHA-256 {runtime['runtime_sha256'][:12]}), Foundations {selected_tag}, MafiaHub Framework {runtime['mafiahub_framework_version']}, embedded Node.js {runtime['node_version']}.")
+        print(f"Compatibility baseline: passed; Foundations {selected_tag} / ArcaneMP {runtime['arcane_version']} (binary SHA-256 {runtime['runtime_sha256'][:12]}), MafiaHub Framework {runtime['mafiahub_framework_version']}, embedded Node.js {runtime['node_version']}. ArcaneMP host-name continuity and live scripting/client behavior still require confirmation.")
         print(f"Resource validation status: {mode} mode, {len(selection)} enabled resources; official release versions remain pinned together.")
+        print(f"Optional Foundations gamemodes: {', '.join(sorted(gamemodes)) if gamemodes else 'none selected'}.")
     else:
         sync_foundations_state(root, False)
         print("Foundations status: Disabled (vanilla ArcaneMP mode); no database configuration is required.")
+    validate_resources(root, foundations_enabled, flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True))
     print("AMP ArcaneMP update reconciliation complete.")
 
 
@@ -1362,7 +1580,7 @@ def run_server(root: Path) -> None:
         for key in ("HMP_MYSQL_HOST", "HMP_MYSQL_PORT", "HMP_MYSQL_DATABASE", "HMP_MYSQL_USER", "HMP_MYSQL_PASSWORD", "HMP_ADMIN_BOOTSTRAP_SECRET"):
             env.pop(key, None)
     else:
-        _mode, selected = requested_foundation_resources()
+        _mode, selected = requested_all_foundation_resources()
         validate_admin_bootstrap(selected)
         if "hmp-admin" not in selected:
             env.pop("HMP_ADMIN_BOOTSTRAP_SECRET", None)

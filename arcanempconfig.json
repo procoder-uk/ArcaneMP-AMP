@@ -773,5 +773,29 @@
     "InputType": "text",
     "Category": "Framework Replacements / Gameplay",
     "DefaultValue": ""
+  },
+  {
+    "DisplayName": "hmp-gauntlet — Gameplay (optional)",
+    "Description": "Cooperative randomized wave survival using Foundations activities, NPCs and interactions; includes its HUD and configuration UI. Requires Foundations v0.12.0 and every listed dependency. Enable in either Full or Custom mode.",
+    "FieldName": "Gamemode_hmp_gauntlet_Enabled",
+    "InputType": "checkbox",
+    "Category": "Foundations Gamemodes / Gameplay",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
+  },
+  {
+    "DisplayName": "hmp-quidditch — Gameplay (optional)",
+    "Description": "Server-authoritative Quidditch matches, practice and Snitch hunts built on the Foundations stack. Requires Foundations v0.12.0 and every listed dependency. Enable in either Full or Custom mode.",
+    "FieldName": "Gamemode_hmp_quidditch_Enabled",
+    "InputType": "checkbox",
+    "Category": "Foundations Gamemodes / Gameplay",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0"
   }
 ]

@@ -36,17 +36,25 @@ This guide prepares one ArcaneMP instance on the stated Ubuntu 24.04.5 host. It 
 ## 3. Upload and import the official Linux runtime
 
 1. Obtain `server-linux.zip` from the official ArcaneMP distribution channel for Linux x86-64. Verify its published checksum/signature if ArcaneMP provides one. This GitHub repository does not redistribute server binaries.
-2. In this instance's AMP file manager (or SFTP as the instance owner), create an `uploads` folder below the instance root and upload the archive as `uploads/server-linux.zip`.
-3. In the instance **Configuration → Installation** settings, set **Manual ArcaneMP Linux archive path** to:
+2. Confirm Ubuntu has the runtime libraries listed in ArcaneMP's official guide:
+
+   ```sh
+   sudo apt update
+   sudo apt install ca-certificates libcurl4t64 libssh2-1 libssl3t64 libstdc++6 zlib1g unzip
+   ```
+
+   The current official guide mentions `libnode.so.141`; the supplied 1.15.1 archive contains its matching `libnode.so.147`. Keep the included library beside the executable. Do not rename or replace it.
+3. In this instance's AMP file manager (or SFTP as the instance owner), create an `uploads` folder below the instance root and upload the archive as `uploads/server-linux.zip`.
+4. In the instance **Configuration → Installation** settings, set **Manual ArcaneMP Linux archive path** to:
 
    ```text
    uploads/server-linux.zip
    ```
 
    Relative paths are resolved inside this instance, and paths outside the instance are rejected.
-4. Run **Update** for the instance. Review the Update output. A successful import reports the validated runtime files: `ArcaneMPServer`, `crashpad_handler`, and one matching `libnode.so.*` library. It imports into the instance root and is idempotent for the same archive.
-5. Clear **Manual ArcaneMP Linux archive path** after a successful import, then remove the uploaded ZIP through AMP if you no longer need it. Keep a separately verified archival copy outside the running instance if you need it for later recovery.
-6. If startup reports a missing shared library, inspect the runtime with `ldd ArcaneMPServer` as the instance owner. Install only the missing Ubuntu 24.04 runtime packages identified by `ldd`; do not copy libraries from unrelated hosts. The matching `libnode.so.*` must remain beside `ArcaneMPServer`.
+5. Run **Update** for the instance. Review the Update output. A successful import reports the validated runtime files: `ArcaneMPServer`, `crashpad_handler`, and one matching `libnode.so.*` library. It imports into the instance root and is idempotent for the same archive.
+6. Clear **Manual ArcaneMP Linux archive path** after a successful import, then remove the uploaded ZIP through AMP if you no longer need it. Keep a separately verified archival copy outside the running instance if you need it for later recovery.
+7. If startup reports a missing shared library, inspect the runtime with `ldd ArcaneMPServer` as the instance owner. Install only the missing Ubuntu 24.04 runtime packages identified by `ldd`; do not copy libraries from unrelated hosts. The matching `libnode.so.*` must remain beside `ArcaneMPServer`.
 
 ## 4. Configure and start vanilla mode
 
@@ -107,7 +115,7 @@ Do this only after vanilla startup and connectivity work. Foundations supports M
 1. Confirm the vanilla start logged the detected ArcaneMP version and MafiaHub Framework version. The helper obtains both from ArcaneMP's local information API and checks the result against the imported executable; there is no manual server-version field.
 2. Review the official Foundations [v0.12.0 compatibility matrix](https://github.com/arcane-mp/foundations/blob/v0.12.0/COMPATIBILITY.md), [installation guide](https://github.com/arcane-mp/foundations/blob/v0.12.0/INSTALL.md), and [database guide](https://github.com/arcane-mp/foundations/blob/v0.12.0/DATABASE.md). The adapter only selects a release with a pinned resource catalog; currently that is v0.12.0.
 3. Leave **Foundations release** on **Automatic** (it currently resolves to the verified v0.12.0 catalog), or explicitly select v0.12.0. The automatic selector does not guess future releases.
-4. Select **Full** for all 30 official resources or **Custom** to select modules individually. In Custom mode the `hmp-mysql`, `hmp-lib`, and `hmp-core` base resources are mandatory; AMP Update reports missing dependencies and cycles before startup. See [the resource catalog and replacement guide](FOUNDATIONS-COMPATIBILITY.md).
+4. Select **Full** for all 30 official core resources or **Custom** to select core modules individually. In Custom mode the `hmp-mysql`, `hmp-lib`, and `hmp-core` base resources are mandatory; AMP Update reports missing dependencies and cycles before startup. The separate **Foundations Gamemodes** category exposes `hmp-gauntlet` and `hmp-quidditch` toggles, both off by default. They may be enabled in Full or Custom mode, are fetched as the official matching-version archive, and are checked against the complete dependency graph. See [the resource catalog and replacement guide](FOUNDATIONS-COMPATIBILITY.md).
 5. Keep **Back up database before updates** enabled. Ensure enough disk space and `mysqldump` is installed. The helper takes the SQL/config backup at the next server start after code replacement and before launching code that could migrate data; a backup failure prevents server startup. Schema migrations are forward-only; retain a matching SQL backup.
 6. Enable **Enable Foundations** and, when the pack is absent, **Automatically install Foundations**; run AMP **Update**. Verify the update output reports the pinned archive digest, resource validation and DB status. Start with the instance stopped during code replacement.
 7. On start, inspect each selected `hmp-*` resource's startup output and test gameplay/UI from a private Windows client. Do not treat the upstream compatibility matrix or helper tests as proof of live API/client compatibility.

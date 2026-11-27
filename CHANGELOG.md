@@ -4,6 +4,10 @@
 
 - Audit ArcaneMP 1.15.1 against the official HMP Foundations v0.12.0 matrix and source manifests; document the HogwartsMP-to-ArcaneMP lineage, Framework/Node requirements, asset loading, legacy overlaps, and unverified live behavior.
 - Add a pinned 30-resource catalog with categories, descriptions, dependencies, priorities, exports, scripts, client files, and the official release archive digest; reject unsupported mixed-version upgrades.
+- Catalog the two actual v0.12.0 separately packaged gamemodes (`hmp-gauntlet`, `hmp-quidditch`), add default-off AMP toggles, exact pack/manifest/digest checks, dependency closure, safe parking, and startup status output.
+- Clarify that ArcaneMP 1.15.1 meets the Foundations v0.12.0 published HogwartsMP 1.11+ numeric floor by product-lineage inference; no exact ArcaneMP 1.15.1 matrix row or live runtime confirmation is claimed.
+- Document the official Ubuntu runtime package list and the supplied archive's `libnode.so.147` versus the currently documented `.141` library name.
+- Fix CI test fixtures for resource parking, executable startup mocking and official manifest validation after the first modular-mode run identified six stale/incorrect test assumptions.
 - Add Disabled, Full, and Custom framework modes with per-resource AMP toggles, dependency/cycle/load-order checks, isolated replacement sources, code snapshots, and non-destructive parking.
 - Detect ArcaneMP and MafiaHub Framework versions from the local server information API and cross-check the ArcaneMP version against binary markers and SHA-256; remove the manually entered server version setting.
 - Verify embedded Node.js in the imported Linux runtime and validate official Foundations resource manifests and client assets before startup.

@@ -112,10 +112,11 @@ class ResourceAndConfigTests(unittest.TestCase):
 
     def test_foundations_custom_mode_requires_core_and_checks_transitive_graph(self):
         catalog = amp.foundations_catalog()
+        by_name = {resource["name"]: resource for resource in catalog["resources"]}
         with self.assertRaisesRegex(amp.IntegrationError, "requires the core resources"):
-            amp.validate_catalog_selection({"hmp-admin": "official"}, catalog)
+            amp.validate_catalog_selection({"hmp-admin": "official"}, by_name)
         with self.assertRaisesRegex(amp.IntegrationError, "depends on disabled resource"):
-            amp.validate_catalog_selection({"hmp-mysql": "official", "hmp-lib": "official", "hmp-core": "official", "hmp-admin": "official"}, catalog)
+            amp.validate_catalog_selection({"hmp-mysql": "official", "hmp-lib": "official", "hmp-core": "official", "hmp-admin": "official"}, by_name)
         cyclic = json.loads(json.dumps(catalog))
         by_name = {resource["name"]: resource for resource in cyclic["resources"]}
         by_name["hmp-lib"]["dependencies"].append({"name": "hmp-core", "version": "0.12.0"})
@@ -146,8 +147,7 @@ class ResourceAndConfigTests(unittest.TestCase):
             root = Path(temp)
             active = root / "resources"
             active.mkdir()
-            for name in amp.FOUNDATION_RESOURCES:
-                (active / name).mkdir()
+            self.populate_foundations(root, "0.12.0")
             (active / "hmp-admin" / "resource-data.json").write_text("keep-source")
             (root / "data").mkdir()
             (root / "data" / "player.sqlite").write_text("keep-player-data")
@@ -159,6 +159,28 @@ class ResourceAndConfigTests(unittest.TestCase):
             amp.reconcile_resource_selection(root, "custom", selected)
             self.assertEqual("keep-source", (active / "hmp-admin" / "resource-data.json").read_text())
             self.assertEqual("keep-player-data", (root / "data" / "player.sqlite").read_text())
+
+    def test_optional_gamemode_disable_and_reenable_preserves_code_and_data(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            resource = root / "resources" / "hmp-gauntlet"
+            resource.mkdir(parents=True)
+            (resource / "package.json").write_text(json.dumps({"name": "hmp-gauntlet", "version": "0.12.0", "mafiahub": {"serverScripts": [], "clientScripts": [], "resourceDependencies": []}}), encoding="utf-8")
+            (resource / "sentinel").write_text("preserve-code", encoding="utf-8")
+            (root / "data").mkdir()
+            (root / "data" / "hmp-gauntlet.json").write_text("preserve-config", encoding="utf-8")
+            amp.reconcile_gamemode_selection(root, {})
+            self.assertEqual("preserve-code", (root / "foundations-disabled" / "hmp-gauntlet" / "sentinel").read_text())
+            selected = {"hmp-gauntlet": "gamemode"}
+            amp.reconcile_gamemode_selection(root, selected)
+            self.assertEqual("preserve-code", (root / "resources" / "hmp-gauntlet" / "sentinel").read_text())
+            self.assertEqual("preserve-config", (root / "data" / "hmp-gauntlet.json").read_text())
+
+    def test_optional_gamemode_selection_checks_every_core_dependency(self):
+        selected = {name: "official" for name in ("hmp-mysql", "hmp-lib", "hmp-core")}
+        selected["hmp-gauntlet"] = "gamemode"
+        with self.assertRaisesRegex(amp.IntegrationError, "depends on disabled resource hmp-activities"):
+            amp.validate_catalog_selection(selected, amp.all_foundation_resource_map())
 
     def test_database_validation_rejects_public_addresses_and_bad_values(self):
         values = {
@@ -191,7 +213,8 @@ class ResourceAndConfigTests(unittest.TestCase):
             self.assertFalse((root / "resources" / "hmp-mysql").exists())
             self.assertEqual("keep", (root / "foundations-disabled" / "hmp-mysql" / "sentinel").read_text())
             self.assertEqual("player", (root / "data" / "player.json").read_text())
-            amp.sync_foundations_state(root, enabled=True)
+            with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_FOUNDATIONS_MODE": "custom"}, clear=False):
+                amp.sync_foundations_state(root, enabled=True)
             self.assertEqual("keep", (root / "resources" / "hmp-mysql" / "sentinel").read_text())
 
     def test_disabling_foundations_parks_partial_manual_pack_and_reenables_it(self):
@@ -204,7 +227,8 @@ class ResourceAndConfigTests(unittest.TestCase):
             self.assertFalse((root / "resources" / "hmp-core").exists())
             self.assertEqual("manual", (root / "foundations-disabled" / "hmp-core" / "sentinel").read_text())
             self.assertTrue((root / "resources" / "custom-one").is_dir())
-            amp.sync_foundations_state(root, enabled=True)
+            with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_FOUNDATIONS_MODE": "custom", amp.selection_env_name("hmp-core"): "1", amp.selection_env_name("hmp-mysql"): "1", amp.selection_env_name("hmp-lib"): "1"}, clear=False):
+                amp.sync_foundations_state(root, enabled=True)
             self.assertEqual("manual", (root / "resources" / "hmp-core" / "sentinel").read_text())
 
     def test_foundations_toggle_collision_makes_no_partial_moves(self):
@@ -271,6 +295,45 @@ class ResourceAndConfigTests(unittest.TestCase):
                 path = resource / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text("fixture", encoding="utf-8")
+
+    def make_gamemode_zip(self, version: str = "0.12.0") -> bytes:
+        buffer = BytesIO()
+        catalog = amp.foundations_catalog()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("hmp-gamemodes/gamemodes.json", json.dumps({
+                "schemaVersion": 1, "name": "hmp-gamemodes", "version": version,
+                "requires": {"hogwarts-mp-foundations": version},
+                "resources": [{"name": item["name"], "version": version} for item in catalog["gamemodes"]],
+            }))
+            for item in catalog["gamemodes"]:
+                name = item["name"]
+                manifest = {"name": name, "version": version, "mafiahub": {
+                    "priority": item["priority"], "exports": item["exports"],
+                    "resourceDependencies": item["dependencies"],
+                    "serverScripts": item["serverScripts"], "clientScripts": item["clientScripts"],
+                    "sharedScripts": item.get("sharedScripts", []), "files": item["files"],
+                }}
+                archive.writestr(f"hmp-gamemodes/resources/{name}/package.json", json.dumps(manifest))
+                paths = set(item["serverScripts"] + item["clientScripts"] + item.get("sharedScripts", []))
+                for pattern in item["files"]:
+                    paths.add(pattern.replace("**", "fixture.bin").replace("*", "fixture.bin"))
+                for relative in paths:
+                    archive.writestr(f"hmp-gamemodes/resources/{name}/{relative}", b"fixture")
+        return buffer.getvalue()
+
+    def test_official_optional_gamemode_archive_is_manifest_and_version_checked(self):
+        payload = self.make_gamemode_zip()
+        with tempfile.TemporaryDirectory() as temp:
+            stage = Path(temp)
+            with zipfile.ZipFile(BytesIO(payload)) as archive:
+                self.assertEqual({"hmp-gauntlet", "hmp-quidditch"}, amp.extract_gamemode_pack(archive, stage, "v0.12.0"))
+            self.assertTrue((stage / "hmp-gauntlet" / "dist" / "client.js").is_file())
+            self.assertTrue((stage / "hmp-quidditch" / "dist" / "server.js").is_file())
+        with tempfile.TemporaryDirectory() as temp:
+            stage = Path(temp)
+            with zipfile.ZipFile(BytesIO(payload)) as archive:
+                with self.assertRaisesRegex(amp.IntegrationError, "does not match"):
+                    amp.extract_gamemode_pack(archive, stage, "v0.11.0")
             for pattern in metadata["files"]:
                 relative = pattern.replace("**", "fixture.bin").replace("*", "fixture.bin")
                 path = resource / relative
@@ -354,6 +417,14 @@ class TemplateTests(unittest.TestCase):
             self.assertTrue(replacement["Description"])
             self.assertIn(f"HMP_AMP_RESOURCE_{slug.upper()}_ENABLED", environment)
             self.assertIn(f"HMP_AMP_RESOURCE_{slug.upper()}_REPLACEMENT", environment)
+        gamemodes = {entry["name"]: entry for entry in catalog["gamemodes"]}
+        self.assertEqual({"hmp-gauntlet", "hmp-quidditch"}, set(gamemodes))
+        for name, resource in gamemodes.items():
+            slug = re.sub(r"[^A-Za-z0-9]", "_", name)
+            toggle = next(setting for setting in config if setting["FieldName"] == f"Gamemode_{slug}_Enabled")
+            self.assertTrue(resource["description"])
+            self.assertEqual("0", toggle["DefaultValue"])
+            self.assertIn(f"HMP_AMP_GAMEMODE_{slug.upper()}_ENABLED", environment)
         defaults = {setting["FieldName"]: setting["DefaultValue"] for setting in config if setting["FieldName"].endswith("_Enabled")}
         enabled_by_default = {key for key, value in defaults.items() if value == "1"}
         self.assertEqual({"Resource_hmp_mysql_Enabled", "Resource_hmp_lib_Enabled", "Resource_hmp_core_Enabled"}, enabled_by_default)
@@ -414,10 +485,14 @@ class TemplateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             (root / "ArcaneMPServer").write_bytes(b"fixture")
+            (root / "ArcaneMPServer").chmod(0o755)
             with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "0", "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "1"}, clear=False), \
                  patch("amp_arcanemp.os.geteuid", return_value=1000, create=True), \
-                 patch("amp_arcanemp.os.chdir"), patch("amp_arcanemp.os.execve") as execute, \
+                  patch("amp_arcanemp.os.chdir"), patch("amp_arcanemp.subprocess.Popen") as execute, \
                  patch("amp_arcanemp.check_database") as check_database:
+                child = execute.return_value
+                child.stdout = StringIO("")
+                child.wait.return_value = 0
                 amp.run_server(root)
             check_database.assert_not_called()
             execute.assert_called_once()
@@ -426,6 +501,7 @@ class TemplateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             (root / "ArcaneMPServer").write_bytes(b"fixture")
+            (root / "ArcaneMPServer").chmod(0o755)
             with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "1"}, clear=False), \
                  patch("amp_arcanemp.os.geteuid", return_value=1000, create=True), \
                  patch("amp_arcanemp.check_database") as check_database:
@@ -437,10 +513,8 @@ class TemplateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             (root / "ArcaneMPServer").write_bytes(b"fixture")
-            for name in amp.FOUNDATION_RESOURCES:
-                resource = root / "resources" / name
-                resource.mkdir(parents=True)
-                (resource / "package.json").write_text(json.dumps({"name": name, "version": "0.12.0", "mafiahub": {"serverScripts": [], "clientScripts": [], "resourceDependencies": []}}))
+            (root / "ArcaneMPServer").chmod(0o755)
+            ResourceAndConfigTests.populate_foundations(self, root, "0.12.0")
             amp.write_state(root, {"managed_resources": sorted(amp.FOUNDATION_RESOURCES), "foundations_version": "v0.12.0", "compatible_server_version": "1.15.1", "compatibility_foundations_version": "v0.12.0"})
             # Build a complete pinned manifest set, including script and client asset paths.
             self.populate_foundations(root, "0.12.0")

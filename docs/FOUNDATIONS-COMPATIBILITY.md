@@ -6,21 +6,21 @@ This is an evidence-based integration audit, not a claim of a live compatible se
 
 ## Product names and version lineage
 
-HogwartsMP is the original product/host name. ArcaneMP is the renamed continuation of that product. HMP Foundations retains the historical HMP name and its resource namespace. The v0.12.0 upstream matrix still labels its host row “HogwartsMP scripting host”. It requires 1.11 or newer, so ArcaneMP 1.15.1 is within the documented version range. This is a product-lineage interpretation backed by the upstream rename and version relationship, not a separate API compatibility assertion.
+HogwartsMP is the original host name retained by HMP Foundations. ArcaneMP is the current product/runtime name in the official ArcaneMP hosting documentation; Foundations retains the historical HMP name and resource namespace. The v0.12.0 upstream matrix still labels its host row “HogwartsMP scripting host” and gives a 1.11-or-newer floor. ArcaneMP 1.15.1 passes that numeric floor. The v0.12.0 matrix does not explicitly list ArcaneMP 1.15.1, so treating that row as applicable to ArcaneMP is a product-lineage/API-continuity inference, not an exact release pairing. The adapter reports the matrix baseline check, and real scripting/client compatibility remains unverified until live testing.
 
 ## Compatible release and runtime
 
-The only Foundations release this integration currently accepts is **v0.12.0**. The official matrix describes all 30 resources as one versioned pack and requires every resource to use the same release. Automatic selection is limited to this release because the repository contains a pinned catalog for its manifests, dependencies, exports, priorities, entrypoints, client files and release ZIP digest. Selecting a future version fails until a reviewed catalog is added.
+The only Foundations release this integration currently accepts is **v0.12.0**. The core pack contains 30 resources. The same release publishes a separate optional gamemodes archive containing two additional resources; all selected core and gamemode resources must match the same version. Automatic selection is limited to v0.12.0 because this repository pins both archive digests and catalogs every core/gamemode manifest, dependency, export, priority, entrypoint and client file. Selecting a future version fails until the full catalog is reviewed and updated.
 
 The matrix records these requirements:
 
-- HogwartsMP/ArcaneMP scripting host 1.11 or newer.
+- HogwartsMP scripting host 1.11 or newer (ArcaneMP 1.15.1 meets the numeric baseline by lineage inference; the tag does not name it explicitly).
 - MafiaHub Framework 16.2.0 or newer; 16.1.x and older break the `fw://` resource UI asset scheme.
 - Embedded dedicated-server JavaScript runtime: Node.js 22.
 - MySQL 8.x or MariaDB 10.6 or newer; Linux x86-64.
 - Hogwarts Legacy client data baseline Steam build 20773316.
 
-The supplied archive has `ArcaneMPServer`, `crashpad_handler`, and `libnode.so.147`. Binary inspection finds ArcaneMP version marker 1.15.1 / build b8ce055 and embedded Node.js 26.12.1. The Foundations README says generated resources target Node.js 22 and run on the newer embedded Node runtime shipped by the host, so Node 26 is within that documented forward-compatibility statement. The compatibility matrix itself names Node 22; Node 26 operation has not been live-tested.
+The supplied archive has `ArcaneMPServer`, `crashpad_handler`, and `libnode.so.147`. Binary inspection finds ArcaneMP version marker 1.15.1 / build b8ce055 and embedded Node.js 26.12.1. The Foundations README says generated resources target Node.js 22 and run on the newer embedded Node runtime shipped by the host, so Node 26 is within that documented forward-compatibility statement. The compatibility matrix itself names Node 22; Node 26 operation has not been live-tested. The official ArcaneMP guide currently lists `libnode.so.141`, while the supplied runtime contains `.147`; retain the archive's matching library and do not rename or substitute it.
 
 The helper identifies Node from the one embedded Node 22+ semver candidate in the imported `libnode`. ArcaneMPServer contains multiple semver/build markers, so the helper does **not** assume the first marker is the product version. After vanilla startup it queries the documented local `GET /` information endpoint on the configured game port, requires `mod_version` to match a binary-embedded version marker, reads `framework_version`, and stores both against the imported binary SHA-256. The server version is therefore detected; AMP does not ask the owner to type it. Foundations requires a successful vanilla start and AMP Update before activation.
 
@@ -61,13 +61,24 @@ This table is generated from the 30 upstream v0.12.0 resource `package.json` man
 | `hmp-emotes` | User Interface | Server-curated, synchronized emotes with previews, favorites, and replaceable UI. | hmp-mysql 0.12.0, hmp-lib 0.12.0, hmp-core 0.12.0 | -410 | Yes: manifests clientScripts/files |
 | `hmp-ui` | User Interface | Shared notifications, dialogs, context menus and progress UI for HogwartsMP resources. | hmp-lib 0.12.0 | -850 | Yes: manifests clientScripts/files |
 
+## Optional official gamemodes
+
+The official v0.12.0 release publishes these separately in `hmp-gamemodes-v0.12.0.zip`; neither belongs to the 30-resource core Foundations archive. Both are AMP-managed optional resources and default off.
+
+| Resource | AMP category | Upstream purpose | Direct dependencies | Priority | Client content |
+|---|---|---|---|---:|---|
+| `hmp-gauntlet` | Gameplay | Cooperative randomized wave survival using activities, NPCs, interactions and worldstate; bundles its own configuration screen and HUD. | hmp-lib, hmp-core, hmp-activities, hmp-interact, hmp-worldstate, hmp-npcs (all 0.12.0) | -300 | Yes: clientScripts and streamed files |
+| `hmp-quidditch` | Gameplay | Server-authoritative Quidditch matches, practice and Snitch hunts. | hmp-lib, hmp-core, hmp-activities, hmp-ui, hmp-houses, hmp-inventory, hmp-interact, hmp-audio, hmp-blips, hmp-world (all 0.12.0) | -300 | Yes: clientScripts and streamed files |
+
+These manifests are separate from the core pack's 30 resources but are cataloged from the same upstream tag. The helper downloads the separate release asset only when a gamemode is enabled, verifies its pinned SHA-256, `gamemodes.json`, version/name set and both manifests. Dependencies must be enabled in Custom mode. Disabling a gamemode parks its directory outside `resources/`; its source and data remain intact and AMP restores it when selected again.
+
 ## Resource modes and dependency behavior
 
 - **Disabled**: turn off Enable Foundations. The helper parks every active top-level `hmp-*` directory under `foundations-disabled/`; it does not require a DB and does not erase files, player data, configs or database tables. Vanilla standalone resources outside the reserved `hmp-*` namespace remain available when Enable custom resources is on.
-- **Full**: activates all 30 official resources from the one pinned v0.12.0 pack. Individual toggles are ignored in this mode by design.
-- **Custom**: each resource has an enable toggle and optional replacement source path. The core trio `hmp-mysql`, `hmp-lib`, and `hmp-core` is mandatory. Optional resources are accepted only when every transitive dependency is enabled and its version agrees. Missing resources, version mismatch, cycles, invalid load priority or undeclared replacement requirements fail AMP Update/startup with a resource-specific message.
+- **Full**: activates all 30 official core resources from the one pinned v0.12.0 pack. Individual core toggles are ignored in this mode by design. Optional gamemodes remain independently selectable in **Foundations Gamemodes**.
+- **Custom**: each core resource has an enable toggle and optional replacement source path. The core trio `hmp-mysql`, `hmp-lib`, and `hmp-core` is mandatory. Optional core resources and gamemodes are accepted only when every transitive dependency is enabled and its version agrees. Missing resources, version mismatch, cycles, invalid load priority or undeclared replacement requirements fail AMP Update/startup with a resource-specific message.
 
-AMP's settings manifest exposes all 30 resources, grouped by categories from the actual catalog: Core Framework, Database, Administration, Characters and Players, Economy, Inventory, Gameplay, User Interface and Communication. AMP has no dependable dynamic control dependency UI here, so the helper enforces dependency closure and emits actionable errors. Selection is stored in AMP settings and adapter state, and survives process restarts.
+AMP's settings manifest exposes all 30 core resources plus both separate gamemodes, grouped by categories from the actual manifests: Core Framework, Database, Administration, Characters and Players, Economy, Inventory, Gameplay, User Interface and Communication. AMP has no dependable dynamic control dependency UI here, so the helper enforces dependency closure and emits actionable errors. Selection is stored in AMP settings and adapter state, and survives process restarts.
 
 ## Custom replacements
 

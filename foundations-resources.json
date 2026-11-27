@@ -12,7 +12,10 @@
     "releaseAsset": "hmp-foundations-v0.12.0.zip",
     "releaseSha256": "1924006bfa306869aa46f325e13f1e739b64b4fa49263eea1722598675d63ee8",
     "runtimeDetection": "ArcaneMP GET / mod_version and framework_version cross-checked against binary markers and the imported binary SHA-256",
-    "liveTested": false
+    "liveTested": false,
+    "gamemodeCount": 2,
+    "gamemodeReleaseAsset": "hmp-gamemodes-v0.12.0.zip",
+    "gamemodeReleaseSha256": "90a7c9e29af90d9558d35a8ddc226df51264b6bf0a2e8c09f3f30f6a8893f4e6"
   },
   "legacyOverlaps": [
     "hmp-discord",
@@ -1170,6 +1173,120 @@
       ],
       "files": [
         "dist/client.js"
+      ]
+    }
+  ],
+  "gamemodes": [
+    {
+      "name": "hmp-gauntlet",
+      "category": "Gameplay",
+      "description": "Cooperative randomized wave survival using Foundations activities, NPCs and interactions; includes its HUD and configuration UI.",
+      "version": "0.12.0",
+      "priority": -300,
+      "exports": [],
+      "dependencies": [
+        {
+          "name": "hmp-lib",
+          "version": "0.12.0"
+        },
+        {
+          "name": "hmp-core",
+          "version": "0.12.0"
+        },
+        {
+          "name": "hmp-activities",
+          "version": "0.12.0"
+        },
+        {
+          "name": "hmp-interact",
+          "version": "0.12.0"
+        },
+        {
+          "name": "hmp-worldstate",
+          "version": "0.12.0"
+        },
+        {
+          "name": "hmp-npcs",
+          "version": "0.12.0"
+        }
+      ],
+      "serverScripts": [
+        "dist/server.js"
+      ],
+      "clientScripts": [
+        "dist/client.js"
+      ],
+      "sharedScripts": [],
+      "files": [
+        "dist/client.js",
+        "dist/config.html",
+        "dist/hud.html"
+      ]
+    },
+    {
+      "name": "hmp-quidditch",
+      "category": "Gameplay",
+      "description": "Server-authoritative Quidditch matches, practice and Snitch hunts built on the Foundations stack.",
+      "version": "0.12.0",
+      "priority": -300,
+      "exports": [
+        "status",
+        "call",
+        "start",
+        "stop"
+      ],
+      "dependencies": [
+        {
+          "name": "hmp-lib",
+          "version": "0.12.0"
+        },
+        {
+          "name": "hmp-core",
+          "version": "0.12.0"
+        },
+        {
+          "name": "hmp-activities",
+          "version": "0.12.0"
+        },
+        {
+          "name": "hmp-ui",
+          "version": "0.12.0"
+        },
+        {
+          "name": "hmp-houses",
+          "version": "0.12.0"
+        },
+        {
+          "name": "hmp-inventory",
+          "version": "0.12.0"
+        },
+        {
+          "name": "hmp-interact",
+          "version": "0.12.0"
+        },
+        {
+          "name": "hmp-audio",
+          "version": "0.12.0"
+        },
+        {
+          "name": "hmp-blips",
+          "version": "0.12.0"
+        },
+        {
+          "name": "hmp-world",
+          "version": "0.12.0"
+        }
+      ],
+      "serverScripts": [
+        "dist/server.js"
+      ],
+      "clientScripts": [
+        "dist/client.js"
+      ],
+      "sharedScripts": [],
+      "files": [
+        "dist/client.js",
+        "dist/*.html"
       ]
     }
   ]

@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import stat
 import tempfile
 import unittest
@@ -252,6 +253,9 @@ class TemplateTests(unittest.TestCase):
         self.assertIn("{{$ServerPort}}", values["App.EnvironmentVariables"])
         self.assertEqual("arcanemp.kvp", values["Meta.ConfigRoot"])
         self.assertEqual("2.8.0.10", values["Meta.MinAMPVersion"])
+        source_refs = [entry["UpdateSourceData"].split("/")[-2] for entry in update_sources[:2]]
+        self.assertEqual(1, len(set(source_refs)))
+        self.assertRegex(source_refs[0], r"^[0-9a-f]{40}$")
 
     def test_server_config_port_update_preserves_other_schema(self):
         with tempfile.TemporaryDirectory() as temp:

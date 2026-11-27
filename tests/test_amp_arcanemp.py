@@ -172,6 +172,7 @@ class ResourceAndConfigTests(unittest.TestCase):
             amp.reconcile_gamemode_selection(root, {})
             self.assertEqual("preserve-code", (root / "foundations-disabled" / "hmp-gauntlet" / "sentinel").read_text())
             selected = {"hmp-gauntlet": "gamemode"}
+            amp.write_state(root, {"managed_gamemodes": ["hmp-gauntlet"]})
             amp.reconcile_gamemode_selection(root, selected)
             self.assertEqual("preserve-code", (root / "resources" / "hmp-gauntlet" / "sentinel").read_text())
             self.assertEqual("preserve-config", (root / "data" / "hmp-gauntlet.json").read_text())
@@ -181,6 +182,27 @@ class ResourceAndConfigTests(unittest.TestCase):
         selected["hmp-gauntlet"] = "gamemode"
         with self.assertRaisesRegex(amp.IntegrationError, "depends on disabled resource hmp-activities"):
             amp.validate_catalog_selection(selected, amp.all_foundation_resource_map())
+
+    def test_optional_gamemode_installer_refuses_unowned_resource(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "resources" / "hmp-gauntlet").mkdir(parents=True)
+            (root / "resources" / "hmp-gauntlet" / "sentinel").write_text("keep")
+            with self.assertRaisesRegex(amp.IntegrationError, "unowned gamemode"):
+                amp.install_gamemodes(root, "v0.12.0", {"hmp-gauntlet"}, update=True)
+            self.assertEqual("keep", (root / "resources" / "hmp-gauntlet" / "sentinel").read_text())
+
+    def test_core_selection_does_not_corrupt_gamemode_ownership(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            resource = root / "resources" / "hmp-core"
+            resource.mkdir(parents=True)
+            (resource / "package.json").write_text(json.dumps({"name": "hmp-core", "version": "0.12.0", "mafiahub": {}}), encoding="utf-8")
+            amp.write_state(root, {"managed_resources": ["hmp-core"], "managed_gamemodes": ["hmp-gauntlet"]})
+            amp.reconcile_resource_selection(root, "custom", {"hmp-core": "official"})
+            state = amp.read_state(root)
+            self.assertEqual(["hmp-core"], state["managed_resources"])
+            self.assertEqual(["hmp-gauntlet"], state["managed_gamemodes"])
 
     def test_database_validation_rejects_public_addresses_and_bad_values(self):
         values = {
@@ -344,6 +366,8 @@ class ResourceAndConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             self.populate_foundations(root, "0.11.0")
+            (root / "resources" / "hmp-gauntlet").mkdir()
+            (root / "resources" / "hmp-gauntlet" / "custom-sentinel").write_text("custom game code")
             self.write_resource(root, "custom-one")
             (root / "resources" / "custom-one" / "player-data.json").write_text("keep")
             amp.write_state(root, {"managed_resources": sorted(amp.FOUNDATION_RESOURCES), "foundations_version": "v0.11.0"})
@@ -368,6 +392,7 @@ class ResourceAndConfigTests(unittest.TestCase):
             self.assertEqual("0.12.0", json.loads((root / "resources" / "hmp-core" / "package.json").read_text())["version"])
             self.assertEqual("{}", (root / "data" / "hmp-core.json").read_text())
             self.assertEqual("keep", (root / "resources" / "custom-one" / "player-data.json").read_text())
+            self.assertEqual("custom game code", (root / "resources" / "hmp-gauntlet" / "custom-sentinel").read_text())
             amp.rollback_foundations_code(root)
             self.assertEqual("0.11.0", json.loads((root / "resources" / "hmp-core" / "package.json").read_text())["version"])
             self.assertEqual("v0.11.0", amp.read_state(root)["foundations_version"])

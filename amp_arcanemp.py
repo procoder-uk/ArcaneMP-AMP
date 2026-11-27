@@ -220,8 +220,6 @@ def reconcile_resource_selection(root: Path, mode: str, selected: dict[str, str]
     catalog = foundation_resource_map()
     sources = replacement_sources(root) if mode == "custom" else {}
     state = read_state(root)
-    managed = set(state.get("managed_resources", []))
-    managed.update(catalog)
     # Resolve every ordinary validation/collision failure before moving a single
     # resource directory, so a bad selection cannot half-apply a new graph.
     for name in sorted(catalog):
@@ -304,7 +302,8 @@ def reconcile_resource_selection(root: Path, mode: str, selected: dict[str, str]
                 finally:
                     shutil.rmtree(replacement.parent, ignore_errors=True)
             variants[name] = {"mode": "official", "version": catalog[name]["version"]}
-    state["managed_gamemodes"] = sorted(managed)
+    # Core resources and the separately packaged gamemodes have independent
+    # ownership records. Do not overwrite the gamemode list with core names.
     state["resource_modes"] = variants
     state["selected_resources"] = sorted(selected)
     state["framework_mode"] = mode
@@ -320,13 +319,14 @@ def reconcile_gamemode_selection(root: Path, selected: dict[str, str]) -> None:
     catalog = gamemode_resource_map()
     state = read_state(root)
     managed = set(state.get("managed_gamemodes", []))
-    managed.update(catalog)
     for name in sorted(catalog):
         active, parked_copy = live / name, parked / name
         if active.exists() and parked_copy.exists():
             raise IntegrationError(f"Cannot change {name}: both active and parked copies exist. Resolve the collision without deleting either copy.")
         if name in selected and not active.is_dir() and not parked_copy.is_dir():
             raise IntegrationError(f"Selected gamemode {name} is not installed. Enable automatic Foundations installation or import the official matching gamemode release.")
+        if name in selected and (active.exists() or parked_copy.exists()) and name not in managed:
+            raise IntegrationError(f"Selected gamemode {name} is not adapter-managed. Enable automatic installation after moving the unowned directory aside; matching names do not prove it is the pinned official release")
     for name in sorted(catalog):
         active, parked_copy = live / name, parked / name
         if name not in selected and active.exists():
@@ -622,7 +622,7 @@ def sync_foundations_state(root: Path, enabled: bool) -> None:
     if enabled:
         _mode, selected = requested_all_foundation_resources()
         desired = set(selected)
-        moves = [(parked / name, live / name, name) for name in sorted(desired & managed) if (parked / name).exists()]
+        moves = [(parked / name, live / name, name) for name in sorted(desired) if (parked / name).exists()]
         collision = next((name for source, destination, name in moves if destination.exists()), None)
         if collision:
             raise IntegrationError(f"Cannot re-enable Foundations: both active and parked copies of {collision} exist")
@@ -631,10 +631,9 @@ def sync_foundations_state(root: Path, enabled: bool) -> None:
         # The hmp-* namespace is reserved for Foundations. Park even a partial or
         # manually installed pack so disabling Foundations always yields vanilla
         # startup without deleting or modifying any resource files.
-        managed.update(official)
         state["managed_resources"] = sorted(managed & FOUNDATION_RESOURCES)
         state["managed_gamemodes"] = sorted(managed & FOUNDATION_GAMEMODES)
-        moves = [(live / name, parked / name, name) for name in sorted(managed) if (live / name).exists()]
+        moves = [(live / name, parked / name, name) for name in sorted(managed | official) if (live / name).exists()]
         collision = next((name for source, destination, name in moves if destination.exists()), None)
         if collision:
             raise IntegrationError(f"Cannot disable Foundations: both active and parked copies of {collision} exist")
@@ -645,7 +644,7 @@ def sync_foundations_state(root: Path, enabled: bool) -> None:
         for source, destination, _name in moves:
             os.replace(source, destination)
             moved.append((source, destination))
-        if not enabled and managed:
+        if not enabled and (managed or official):
             write_state(root, state)
     except Exception:
         for source, destination in reversed(moved):
@@ -1230,7 +1229,7 @@ def install_gamemodes(root: Path, tag: str, selected: set[str], update: bool) ->
             state["gamemode_code_backups"] = history[-5:]
             if flag("HMP_AMP_BACKUP_DATABASE", True):
                 state["database_backup_pending"] = {"from": state.get("foundations_version"), "to": normalized, "kind": "gamemode update"}
-        state["managed_gamemodes"] = sorted(set(state.get("managed_gamemodes", [])) | FOUNDATION_GAMEMODES)
+        state["managed_gamemodes"] = sorted(set(state.get("managed_gamemodes", [])) | set(selected))
         write_state(root, state)
         print(f"Installed official Foundations gamemodes {normalized}: {', '.join(sorted(selected))}; prior code is retained when replaced.")
     except Exception:
@@ -1285,7 +1284,7 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
     state = read_state(root)
     previous_version = state.get("foundations_version")
     target_tag = tag if tag.startswith("v") else "v" + tag
-    installed = {name for name in resource_dirs(root) if name.startswith("hmp-")}
+    installed = {name for name in resource_dirs(root) if name in FOUNDATION_RESOURCES}
     parked = root / "foundations-disabled"
     parked_existing = {path.name for path in parked.iterdir() if path.is_dir() and path.name in FOUNDATION_RESOURCES} if parked.exists() else set()
     managed = set(state.get("managed_resources", []))
@@ -1295,10 +1294,10 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
     collisions = installed & parked_existing
     if collisions:
         raise IntegrationError("Both active and parked copies exist for " + ", ".join(sorted(collisions)) + "; compare them before updating")
-    if (installed | parked_existing) == set(FOUNDATION_RESOURCES) and not update:
+    if (installed | parked_existing) == FOUNDATION_RESOURCES and not update:
         print("Foundations is already present; automatic installation did not replace it.")
         return
-    if installed and update and state.get("foundations_version") == target_tag:
+    if (installed | parked_existing) == FOUNDATION_RESOURCES and update and state.get("foundations_version") == target_tag:
         print(f"Foundations {target_tag} is already installed.")
         return
     runtime = compatible_runtime_info(root)

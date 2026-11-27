@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Add a **Server & Framework Updates** AMP category with a version/compatibility check and selectable ArcaneMP install/rollback plus Foundations update/rollback workflows, all executed through AMP's documented built-in **Status → Update** task.
+- Import manually uploaded official ArcaneMP ZIP files with x86-64 ELF validation, archive safety checks, runtime staging, retained executable/library backups, rollback, interrupted-update recovery, and per-instance operation serialization.
+- Accept an optional official ArcaneMP ZIP SHA-256 and reject mismatches; report when no official digest/signature is available to verify publisher authenticity.
+- Add controlled Foundations update preflight for runtime compatibility, pinned release/catalog digest, disk space, stopped server, database backup, and resource/configuration backup; retain module selections and custom replacements and restore prior code after failed/interrupted transactions.
+- Extend automated coverage for update actions and workflow wiring, repeated updates, runtime and Foundations rollback/recovery, lock contention, DB backup failures, disabled-resource selection and custom-replacement preservation.
+- Update deployment and troubleshooting guides with the exact AMP File Manager upload, settings selector, and **Status → Update** steps, including the documented Generic Module limitation on custom buttons and dynamic version fields.
 - Audit ArcaneMP 1.15.1 against the official HMP Foundations v0.12.0 matrix and source manifests; document the HogwartsMP-to-ArcaneMP lineage, Framework/Node requirements, asset loading, legacy overlaps, and unverified live behavior.
 - Preserve separate ownership records for the official core pack and optional gamemode pack during resource reconciliation, preventing unrelated updates from misclassifying resources.
 - Refuse to take ownership of pre-existing optional gamemode directories during install/reconciliation; keep unowned resource content intact and require a deliberate move before official adoption.

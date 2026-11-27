@@ -42,12 +42,25 @@ The Ryzen 7 9700X and 64 GB RAM do not require template-specific tuning. Capacit
 
 1. In AMP's main instance, open **Configuration → Instance Deployment**, add `procoder-uk/ArcaneMP-AMP:main` as a configuration repository, and refresh available templates. The repository manifest intentionally leaves `prefix` empty, following the official AMPTemplates repository convention, so AMP displays the KVP name directly without adding a repository prefix and slash.
 2. Create a Linux ArcaneMP instance from **ArcaneMP - Hogwarts Legacy Multiplayer**. Give it a unique port; AMP reserves both TCP and UDP for the allocation.
-3. Upload the official server Linux ZIP using the AMP file manager/SFTP to a path owned by that instance account.
-4. In **Installation**, set **Manual ArcaneMP Linux archive path** to that uploaded file and run **Update**. The helper imports it once, keyed by SHA-256. Clear the field after import.
+3. Download `server-linux.zip` from the official ArcaneMP Discord distribution, then upload it through this instance's AMP **File Manager** to a path such as `uploads/server-linux.zip`. The helper never downloads or executes the archive.
+4. In **Configuration → Server & Framework Updates**, set **Uploaded ArcaneMP Linux ZIP path** to `uploads/server-linux.zip`; if the official Discord announcement supplies a SHA-256, enter it in **Uploaded ArcaneMP ZIP SHA-256**. Select **Install / Update ArcaneMP from uploaded ZIP** and save. Open the instance **Status** page and click AMP's normal **Update** action. Review the console/update output for validation, backup, and install results. If no official digest is supplied, the helper reports that authenticity could not be independently verified. Clear the ZIP path and checksum and remove the upload through AMP after a successful import if you no longer need it.
 5. Ensure the instance account can write its own root, then start. The helper launches ArcaneMP as a monitored child in the instance working directory and forwards live stdin/stdout/stderr to AMP. After the readiness message it detects the runtime/framework versions from ArcaneMP's local information API. Confirm child CPU/RAM reporting on the target AMP release.
 6. Open the selected game port through the host firewall over **UDP and TCP**. The database port is not an AMP application port and must not be publicly exposed.
 
 AMP Generic Module `UpdateSources` fetch the helper, seed `server.json`, and pinned Foundations resource catalog from one immutable repository commit. The final source commit is recorded in `arcanempupdates.json`; update all three references together whenever these files change.
+
+## Update management in AMP
+
+AMP's documented Generic Module interface supplies update stages but does not document per-template custom action buttons or live read-only version fields. The supported interface is therefore the **Update operation** selector in **Configuration → Server & Framework Updates**, followed by the normal instance **Status → Update** action. Results and detected versions appear in AMP's update/console output.
+
+- **Check versions and compatibility** reports the imported ArcaneMP executable/build and embedded Node.js details and checks published Foundations releases against the pinned compatible catalog.
+- **Install / Update ArcaneMP from uploaded ZIP** consumes the official ZIP you uploaded inside this instance. Enter the official SHA-256 when provided by ArcaneMP; a mismatch blocks the import. It validates the runtime layout and ELF architecture, backs up the existing executable and matching libraries, swaps only known runtime files, and recovers the old set after a failed or interrupted install. Foundations must be disabled before changing the game runtime; start vanilla once after import to detect the new API version before enabling the framework again.
+- **Rollback ArcaneMP runtime** restores the last retained executable/library set. Disable Foundations first and start vanilla once after rollback for fresh compatibility detection.
+- **Update Foundations** only offers the release represented by the version-pinned catalog. It checks the runtime compatibility, release archive digest, resource manifests, free space, and database connectivity; backs up SQL/config and old resource code; keeps each resource's enabled/parked location and custom replacement; and restores prior code if the transaction fails. It refuses to run while ArcaneMP is active.
+- **Rollback Foundations code** restores the latest retained official code set while keeping the current selection and custom replacement sources. It cannot reverse database migrations; restore the matching SQL dump if schema rollback is needed.
+- **Validate / reconcile settings** applies normal enable/disable, selection, install-on-first-use and configured automatic-update behavior. **Automatically update Foundations** is off by default. If enabled, it remains pinned to the same verified catalog and still performs compatibility and backup checks.
+
+Updates are serialized with server start/stop and other update operations per instance. Uploaded archives stay inside the AMP instance and are never run as programs. Keep an external instance/database backup before a production update.
 
 ## Server settings
 
@@ -93,7 +106,7 @@ A replacement path must stay inside the AMP instance, outside active/parked reso
 - Prior managed Foundations resource directories are retained in `backups/foundations-code-*` (up to five paths tracked in the helper state). Restore the matching complete set while the server is stopped to roll back code.
 - To use the retained code through the helper, stop the AMP instance, disable automatic Foundations updates, and run `python3 amp_arcanemp.py rollback --root <instance-root>` as its owner. Select the restored version in AMP and run **Update** to revalidate compatibility before starting. Rollback is reversible and retains the replaced code as the next rollback entry.
 - Foundations migrations are forward-only. A code rollback does not reverse a schema migration. Restore the SQL backup from the same pre-update point when needed.
-- Server runtime imports replace only the known runtime files and retain prior binaries only during the atomic switch; back up the instance before changing ArcaneMP releases.
+- Server runtime imports retain the previous executable/libraries under `backups/arcanemp-runtime/`; use the AMP Update operation **Rollback ArcaneMP runtime** to restore them.
 - Never put database credentials or the masterlist token in source control or support logs.
 
 ## Development and validation

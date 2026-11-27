@@ -1,4 +1,5 @@
 import json
+import hashlib
 import os
 import re
 import stat
@@ -13,17 +14,26 @@ import amp_arcanemp as amp
 
 
 class ArchiveTests(unittest.TestCase):
-    def make_server_zip(self, path: Path, names=None):
+    def fake_x64_elf(self, payload: bytes) -> bytes:
+        return b"\x7fELF\x02\x01\x01" + (b"\x00" * 11) + b"\x3e\x00" + payload
+
+    def make_server_zip(self, path: Path, names=None, version="1.15.1", commit="abcdef1", node_version="26.12.1"):
         names = names or ["server-linux/ArcaneMPServer", "server-linux/crashpad_handler", "server-linux/libnode.so.147"]
         with zipfile.ZipFile(path, "w") as archive:
             for name in names:
-                archive.writestr(name, b"runtime")
+                base = Path(name).name
+                payload = b"runtime"
+                if base == "ArcaneMPServer":
+                    payload = self.fake_x64_elf(f"prefix\x00{version}\x00{commit}\x00middle\x0044.1.1\x006cca59a3\x00".encode())
+                elif base.startswith("libnode.so."):
+                    payload = self.fake_x64_elf(f"v{node_version}\x00".encode())
+                archive.writestr(name, payload)
 
     def test_imports_only_validated_linux_runtime_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "instance"
-            archive = Path(temp) / "server.zip"
             root.mkdir()
+            archive = root / "server.zip"
             self.make_server_zip(archive)
             amp.install_server_archive(root, archive)
             self.assertTrue((root / "ArcaneMPServer").is_file())
@@ -33,6 +43,20 @@ class ArchiveTests(unittest.TestCase):
                 self.assertEqual(0o600, (root / "libnode.so.147").stat().st_mode & 0o777)
             amp.install_server_archive(root, archive)
             self.assertEqual("ArcaneMPServer", amp.read_state(root)["server_runtime_files"][0])
+
+    def test_uploaded_runtime_checksum_is_enforced_when_supplied(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "instance"
+            root.mkdir()
+            archive = root / "server.zip"
+            self.make_server_zip(archive)
+            with patch.dict(os.environ, {"HMP_AMP_IMPORT_ARCHIVE_SHA256": "0" * 64}, clear=False):
+                with self.assertRaisesRegex(amp.IntegrationError, "SHA-256 mismatch"):
+                    amp.install_server_archive(root, archive)
+            self.assertFalse((root / "ArcaneMPServer").exists())
+            with patch.dict(os.environ, {"HMP_AMP_IMPORT_ARCHIVE_SHA256": hashlib.sha256(archive.read_bytes()).hexdigest()}, clear=False):
+                amp.install_server_archive(root, archive)
+            self.assertTrue((root / "ArcaneMPServer").is_file())
 
     def test_rejects_traversal_and_symlink_members(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -56,11 +80,25 @@ class ArchiveTests(unittest.TestCase):
                 with self.assertRaises(amp.IntegrationError):
                     amp.server_archive_members(archive)
 
+    def test_rejects_unexpected_executable_archive_members(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "unexpected.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                for name in ["server-linux/ArcaneMPServer", "server-linux/crashpad_handler", "server-linux/libnode.so.147"]:
+                    archive.writestr(name, b"x")
+                executable = zipfile.ZipInfo("server-linux/installer")
+                executable.create_system = 3
+                executable.external_attr = (stat.S_IFREG | 0o755) << 16
+                archive.writestr(executable, b"do not execute")
+            with zipfile.ZipFile(path) as archive:
+                with self.assertRaisesRegex(amp.IntegrationError, "Unexpected executable"):
+                    amp.server_archive_members(archive)
+
     def test_runtime_detection_crosschecks_api_candidate_and_embedded_node_version(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            (root / "ArcaneMPServer").write_bytes(b"prefix\x001.15.1\x00b8ce055\x00middle\x0044.1.1\x006cca59a3\x00")
-            (root / "libnode.so.147").write_bytes(b"v20.19.0\x00v26.12.1\x00")
+            (root / "ArcaneMPServer").write_bytes(self.fake_x64_elf(b"prefix\x001.15.1\x00b8ce055\x00middle\x0044.1.1\x006cca59a3\x00"))
+            (root / "libnode.so.147").write_bytes(self.fake_x64_elf(b"v20.19.0\x00v26.12.1\x00"))
             detected = amp.detect_arcane_runtime(root)
             self.assertEqual(["1.15.1", "44.1.1"], detected["runtime_version_candidates"])
             self.assertEqual([{"version": "1.15.1", "commit": "b8ce055"}, {"version": "44.1.1", "commit": "6cca59a3"}], detected["runtime_builds"])
@@ -69,14 +107,100 @@ class ArchiveTests(unittest.TestCase):
     def test_failed_import_keeps_preexisting_runtime(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "instance"
-            archive = Path(temp) / "broken.zip"
             root.mkdir()
+            archive = root / "broken.zip"
             (root / "ArcaneMPServer").write_bytes(b"known-good")
             self.make_server_zip(archive)
             with patch("amp_arcanemp.shutil.copyfileobj", side_effect=OSError("fixture read failure")):
                 with self.assertRaises(OSError):
                     amp.install_server_archive(root, archive)
             self.assertEqual(b"known-good", (root / "ArcaneMPServer").read_bytes())
+
+    def test_runtime_install_failure_restores_previous_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "instance"
+            root.mkdir()
+            old_archive, new_archive = root / "old.zip", root / "new.zip"
+            self.make_server_zip(old_archive, version="1.15.1")
+            self.make_server_zip(new_archive, version="1.16.0", commit="defabcd", node_version="26.12.2")
+            amp.install_server_archive(root, old_archive)
+            old_hash = amp.detect_arcane_runtime(root)["runtime_sha256"]
+            real_replace = amp.os.replace
+
+            def fail_second_runtime_move(source, destination):
+                if Path(source).name == "crashpad_handler" and Path(source).parent.name.startswith(".arcanemp-server-stage-"):
+                    raise OSError("simulated interrupted executable swap")
+                return real_replace(source, destination)
+
+            with patch("amp_arcanemp.os.replace", side_effect=fail_second_runtime_move):
+                with self.assertRaisesRegex(OSError, "simulated interrupted"):
+                    amp.install_server_archive(root, new_archive)
+            self.assertEqual(old_hash, amp.detect_arcane_runtime(root)["runtime_sha256"])
+            self.assertFalse(amp.update_journal_path(root).exists())
+
+    def test_runtime_rollback_and_repeated_import_preserve_prior_build(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "instance"
+            root.mkdir()
+            first, second = root / "first.zip", root / "second.zip"
+            self.make_server_zip(first, version="1.15.1")
+            self.make_server_zip(second, version="1.16.0", commit="defabcd", node_version="26.12.2")
+            amp.install_server_archive(root, first)
+            original = amp.detect_arcane_runtime(root)["runtime_sha256"]
+            backup_count = len(list((root / "backups" / "arcanemp-runtime").iterdir()))
+            amp.install_server_archive(root, first)
+            self.assertEqual(backup_count, len(list((root / "backups" / "arcanemp-runtime").iterdir())))
+            amp.install_server_archive(root, second)
+            self.assertNotEqual(original, amp.detect_arcane_runtime(root)["runtime_sha256"])
+            amp.rollback_server_runtime(root)
+            self.assertEqual(original, amp.detect_arcane_runtime(root)["runtime_sha256"])
+
+    def test_interrupted_runtime_install_recovers_previous_build(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "instance"
+            root.mkdir()
+            archive = root / "old.zip"
+            self.make_server_zip(archive)
+            amp.install_server_archive(root, archive)
+            state = amp.read_state(root)
+            backup = root / "backups" / "arcanemp-runtime" / "interrupted"
+            backup.mkdir(parents=True)
+            for name in state["server_runtime_files"]:
+                (backup / name).write_bytes((root / name).read_bytes())
+            for name in state["server_runtime_files"]:
+                (root / name).write_bytes(b"partially installed")
+            (root / "ArcaneMPServer").chmod(0o700)
+            amp.atomic_json(amp.update_journal_path(root), {"kind": "arcane-runtime", "phase": "applying", "backup": str(backup.relative_to(root)), "new_files": state["server_runtime_files"], "old_files": state["server_runtime_files"], "state_before": state})
+            amp.recover_interrupted_update(root)
+            self.assertEqual("1.15.1", amp.detect_arcane_runtime(root)["runtime_version_candidates"][0])
+            self.assertFalse(amp.update_journal_path(root).exists())
+
+    def test_instance_operation_lock_rejects_concurrent_update(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with amp.operation_lock(root):
+                with self.assertRaisesRegex(amp.IntegrationError, "operation is active"):
+                    with amp.operation_lock(root):
+                        pass
+
+    def test_uploaded_archive_install_action_is_instance_scoped(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "instance"
+            root.mkdir()
+            archive = root / "uploads" / "server-linux.zip"
+            archive.parent.mkdir()
+            self.make_server_zip(archive)
+            with patch.dict(os.environ, {"HMP_AMP_IMPORT_ARCHIVE": "uploads/server-linux.zip", "HMP_AMP_ENABLE_FOUNDATIONS": "0"}, clear=False):
+                amp.update_action(root, "install-update-server")
+            self.assertEqual("1.15.1", amp.detect_arcane_runtime(root)["runtime_version_candidates"][0])
+
+    def test_uploaded_archive_action_rejects_path_outside_instance(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "instance"
+            root.mkdir()
+            with patch.dict(os.environ, {"HMP_AMP_IMPORT_ARCHIVE": "../server.zip", "HMP_AMP_ENABLE_FOUNDATIONS": "0"}, clear=False):
+                with self.assertRaisesRegex(amp.IntegrationError, "inside this AMP instance"):
+                    amp.update_action(root, "install-update-server")
 
     def test_reconcile_rejects_archive_path_outside_instance(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -388,6 +512,9 @@ class ResourceAndConfigTests(unittest.TestCase):
                  patch("amp_arcanemp.check_database", return_value={"database": "hogwartsmp", "password": "secret", "host": "127.0.0.1", "port": "3306", "user": "hogwartsmp"}), \
                  patch("amp_arcanemp.backup_before_update"), patch("amp_arcanemp.download", side_effect=fake_download):
                 amp.install_foundations(root, "v0.12.0", update=True)
+            backups_after_first_update = len(amp.read_state(root)["foundations_code_backups"])
+            amp.install_foundations(root, "v0.12.0", update=True)
+            self.assertEqual(backups_after_first_update, len(amp.read_state(root)["foundations_code_backups"]), "repeated update must be idempotent")
 
             self.assertEqual("0.12.0", json.loads((root / "resources" / "hmp-core" / "package.json").read_text())["version"])
             self.assertEqual("{}", (root / "data" / "hmp-core.json").read_text())
@@ -398,6 +525,140 @@ class ResourceAndConfigTests(unittest.TestCase):
             self.assertEqual("v0.11.0", amp.read_state(root)["foundations_version"])
             self.assertEqual("keep", (root / "resources" / "custom-one" / "player-data.json").read_text())
             self.assertTrue(amp.read_state(root)["foundations_code_backups"])
+
+    def test_foundations_update_preserves_disabled_selection_and_custom_replacement(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.populate_foundations(root, "0.11.0")
+            parked_admin = root / "foundations-disabled" / "hmp-admin"
+            parked_admin.parent.mkdir()
+            (root / "resources" / "hmp-admin").rename(parked_admin)
+            custom = root / "resources" / "hmp-inventory"
+            manifest_path = custom / "package.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["version"] = "0.12.0"
+            for dependency in manifest["mafiahub"]["resourceDependencies"]:
+                dependency["version"] = "0.12.0"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            (custom / "operator-sentinel").write_text("keep custom code", encoding="utf-8")
+            amp.write_state(root, {"managed_resources": sorted(amp.FOUNDATION_RESOURCES), "foundations_version": "v0.11.0",
+                                   "selected_resources": ["hmp-core", "hmp-inventory"],
+                                   "resource_modes": {"hmp-inventory": {"mode": "custom", "source": "custom-replacements/hmp-inventory"}}})
+            payload = self.make_foundations_zip("0.12.0")
+            catalog = amp.foundations_catalog()
+            import hashlib
+            catalog["compatibility"]["releaseSha256"] = hashlib.sha256(payload).hexdigest()
+
+            def fake_download(_url, destination, _limit):
+                destination.write_bytes(payload)
+
+            runtime = {"arcane_version": "1.15.1", "runtime_commit": "abcdef1", "runtime_sha256": "123", "node_version": "26.12.1", "mafiahub_framework_version": "16.2.0"}
+            with patch.dict(os.environ, {"HMP_AMP_BACKUP_DATABASE": "0"}, clear=False), \
+                 patch("amp_arcanemp.foundations_catalog", return_value=catalog), \
+                 patch("amp_arcanemp.compatible_runtime_info", return_value=runtime), \
+                 patch("amp_arcanemp.resolve_foundations_version", return_value="v0.12.0"), \
+                 patch("amp_arcanemp.foundations_release", return_value=({"html_url": "https://example.invalid/release"}, {"browser_download_url": "https://example.invalid/pack.zip", "size": len(payload)})), \
+                 patch("amp_arcanemp.download", side_effect=fake_download):
+                amp.install_foundations(root, "v0.12.0", update=True)
+            self.assertEqual("0.12.0", json.loads((parked_admin / "package.json").read_text())["version"])
+            self.assertEqual("keep custom code", (custom / "operator-sentinel").read_text())
+            state = amp.read_state(root)
+            self.assertEqual(["hmp-core", "hmp-inventory"], state["selected_resources"])
+            self.assertEqual("custom", state["resource_modes"]["hmp-inventory"]["mode"])
+
+    def test_foundations_database_backup_failure_leaves_resources_unchanged(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.populate_foundations(root, "0.11.0")
+            amp.write_state(root, {"managed_resources": sorted(amp.FOUNDATION_RESOURCES), "foundations_version": "v0.11.0"})
+            old_manifest = (root / "resources" / "hmp-core" / "package.json").read_bytes()
+            payload = self.make_foundations_zip("0.12.0")
+            catalog = amp.foundations_catalog()
+            import hashlib
+            catalog["compatibility"]["releaseSha256"] = hashlib.sha256(payload).hexdigest()
+
+            def fake_download(_url, destination, _limit):
+                destination.write_bytes(payload)
+
+            runtime = {"arcane_version": "1.15.1", "runtime_commit": "abcdef1", "runtime_sha256": "123", "node_version": "26.12.1", "mafiahub_framework_version": "16.2.0"}
+            with patch.dict(os.environ, {"HMP_AMP_BACKUP_DATABASE": "1"}, clear=False), \
+                 patch("amp_arcanemp.shutil.which", return_value="/usr/bin/mysqldump"), \
+                 patch("amp_arcanemp.foundations_catalog", return_value=catalog), \
+                 patch("amp_arcanemp.compatible_runtime_info", return_value=runtime), \
+                 patch("amp_arcanemp.resolve_foundations_version", return_value="v0.12.0"), \
+                 patch("amp_arcanemp.foundations_release", return_value=({"html_url": "https://example.invalid/release"}, {"browser_download_url": "https://example.invalid/pack.zip", "size": len(payload)})), \
+                 patch("amp_arcanemp.check_database", return_value={"database": "hogwartsmp", "password": "secret", "host": "127.0.0.1", "port": "3306", "user": "hogwartsmp"}), \
+                 patch("amp_arcanemp.backup_before_update", side_effect=amp.IntegrationError("simulated SQL backup failure")), \
+                 patch("amp_arcanemp.download", side_effect=fake_download):
+                with self.assertRaisesRegex(amp.IntegrationError, "SQL backup failure"):
+                    amp.install_foundations(root, "v0.12.0", update=True)
+            self.assertEqual(old_manifest, (root / "resources" / "hmp-core" / "package.json").read_bytes())
+            self.assertFalse(amp.update_journal_path(root).exists())
+
+    def test_foundations_resource_swap_failure_recovers_previous_pack(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.populate_foundations(root, "0.11.0")
+            amp.write_state(root, {"managed_resources": sorted(amp.FOUNDATION_RESOURCES), "foundations_version": "v0.11.0"})
+            original = (root / "resources" / "hmp-core" / "package.json").read_bytes()
+            payload = self.make_foundations_zip("0.12.0")
+            catalog = amp.foundations_catalog()
+            import hashlib
+            catalog["compatibility"]["releaseSha256"] = hashlib.sha256(payload).hexdigest()
+
+            def fake_download(_url, destination, _limit):
+                destination.write_bytes(payload)
+
+            runtime = {"arcane_version": "1.15.1", "runtime_commit": "abcdef1", "runtime_sha256": "123", "node_version": "26.12.1", "mafiahub_framework_version": "16.2.0"}
+            real_replace = amp.os.replace
+
+            def fail_after_old_code_is_backed_up(source, destination):
+                if Path(source).parent.name.startswith(".arcanemp-foundations-stage-") and Path(source).name == "hmp-core":
+                    raise OSError("simulated resource swap failure")
+                return real_replace(source, destination)
+
+            with patch.dict(os.environ, {"HMP_AMP_BACKUP_DATABASE": "0"}, clear=False), \
+                 patch("amp_arcanemp.foundations_catalog", return_value=catalog), \
+                 patch("amp_arcanemp.compatible_runtime_info", return_value=runtime), \
+                 patch("amp_arcanemp.resolve_foundations_version", return_value="v0.12.0"), \
+                 patch("amp_arcanemp.foundations_release", return_value=({"html_url": "https://example.invalid/release"}, {"browser_download_url": "https://example.invalid/pack.zip", "size": len(payload)})), \
+                 patch("amp_arcanemp.download", side_effect=fake_download), \
+                 patch("amp_arcanemp.os.replace", side_effect=fail_after_old_code_is_backed_up):
+                with self.assertRaisesRegex(OSError, "resource swap failure"):
+                    amp.install_foundations(root, "v0.12.0", update=True)
+            self.assertEqual(original, (root / "resources" / "hmp-core" / "package.json").read_bytes())
+            self.assertEqual("v0.11.0", amp.read_state(root)["foundations_version"])
+            self.assertFalse(amp.update_journal_path(root).exists())
+
+    def test_update_foundations_action_refuses_unverified_runtime_version(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1"}, clear=False), \
+                 patch("amp_arcanemp.compatible_runtime_info", return_value={"arcane_version": "1.15.1", "runtime_sha256": "cached"}), \
+                 patch("amp_arcanemp.resolve_foundations_version", side_effect=amp.IntegrationError("ArcaneMP host version is not supported")), \
+                 patch("amp_arcanemp.install_foundations") as install:
+                with self.assertRaisesRegex(amp.IntegrationError, "not supported"):
+                    amp.update_action(root, "update-foundations")
+                install.assert_not_called()
+
+    def test_foundations_interrupted_swap_recovers_previous_resource_tree(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.populate_foundations(root, "0.11.0")
+            original = (root / "resources" / "hmp-core" / "package.json").read_bytes()
+            backup = root / "backups" / "interrupted-foundations"
+            backup.mkdir(parents=True)
+            shutil = __import__("shutil")
+            shutil.copytree(root / "resources" / "hmp-core", backup / "hmp-core")
+            (root / "resources" / "hmp-core" / "package.json").write_text("half-written")
+            state = {"managed_resources": ["hmp-core"], "foundations_version": "v0.11.0"}
+            amp.write_state(root, state)
+            amp.atomic_json(amp.update_journal_path(root), {"kind": "foundations", "phase": "applying", "backup": str(backup.relative_to(root)),
+                "entries": [{"name": "hmp-core", "location": "resources", "had_old": True}], "created_configs": [], "state_before": state})
+            amp.recover_interrupted_update(root)
+            self.assertEqual(original, (root / "resources" / "hmp-core" / "package.json").read_bytes())
+            self.assertEqual("v0.11.0", amp.read_state(root)["foundations_version"])
+            self.assertFalse(amp.update_journal_path(root).exists())
 
 
 class TemplateTests(unittest.TestCase):
@@ -481,6 +742,7 @@ class TemplateTests(unittest.TestCase):
         ports = json.loads(Path("arcanempports.json").read_text(encoding="utf-8"))
         update_sources = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))
         self.assertIn("HMP_MYSQL_PASSWORD", environment)
+        self.assertIn("HMP_AMP_IMPORT_ARCHIVE_SHA256", environment)
         self.assertEqual(4, len(update_sources))
         self.assertEqual("FetchURL", update_sources[0]["UpdateSource"])
         self.assertEqual("Both", ports[0]["Protocol"])
@@ -494,8 +756,27 @@ class TemplateTests(unittest.TestCase):
         update_args = update_sources[3]["UpdateSourceArgs"]
         self.assertIn("HMP_AMP_FOUNDATIONS_MODE", update_args)
         self.assertIn("HMP_AMP_RESOURCE_HMP_CORE_ENABLED", update_args)
+        self.assertIn("HMP_AMP_IMPORT_ARCHIVE_SHA256={{$ImportArchiveSHA256}}", update_args)
         self.assertNotIn("HMP_MYSQL_PASSWORD", update_args)
         self.assertNotIn("HMP_ADMIN_BOOTSTRAP_SECRET", update_args)
+
+    def test_update_management_uses_supported_amp_update_task(self):
+        config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
+        action = next(setting for setting in config if setting["FieldName"] == "UpdateAction")
+        self.assertEqual("Server & Framework Updates", action["Category"])
+        self.assertEqual("reconcile", action["DefaultValue"])
+        self.assertEqual({"check-updates", "reconcile", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations"}, set(action["EnumValues"].values()))
+        self.assertIn("Status > Update", action["Description"])
+        self.assertTrue(any(setting["FieldName"] == "ImportArchivePath" and setting["Category"] == action["Category"] for setting in config))
+        self.assertTrue(any(setting["FieldName"] == "ImportArchiveSHA256" and setting["Category"] == action["Category"] for setting in config))
+        self.assertTrue(any(setting["FieldName"] == "FoundationsVersion" and setting["Category"] == action["Category"] for setting in config))
+        update_sources = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))
+        executable = update_sources[-1]
+        self.assertEqual("Executable", executable["UpdateSource"])
+        self.assertIn(" update --root ", executable["UpdateSourceArgs"])
+        self.assertIn('--action "{{$UpdateAction}}"', executable["UpdateSourceArgs"])
+        self.assertIn("HMP_AMP_IMPORT_ARCHIVE={{$ImportArchivePath}}", executable["UpdateSourceArgs"])
+        self.assertNotIn("HMP_MYSQL_PASSWORD", executable["UpdateSourceArgs"])
 
     def test_server_config_port_update_preserves_other_schema(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import ipaddress
 import json
@@ -19,11 +20,14 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 import zipfile
 from pathlib import Path, PurePosixPath
 
 FOUNDATIONS_REPO = "arcane-mp/foundations"
 STATE_FILE = ".arcanemp-amp-state.json"
+UPDATE_LOCK_FILE = ".arcanemp-update.lock"
+UPDATE_JOURNAL_FILE = ".arcanemp-update-journal.json"
 MAX_SERVER_ZIP = 500 * 1024 * 1024
 MAX_FOUNDATIONS_ZIP = 500 * 1024 * 1024
 SERVER_FILES = {"ArcaneMPServer", "crashpad_handler"}
@@ -100,7 +104,7 @@ def update_setting_allowlist() -> set[str]:
     safe = {
         "HMP_AMP_ENABLE_FOUNDATIONS", "HMP_AMP_AUTO_INSTALL_FOUNDATIONS", "HMP_AMP_AUTO_UPDATE_FOUNDATIONS",
         "HMP_AMP_FOUNDATIONS_MODE", "HMP_AMP_FOUNDATIONS_VERSION", "HMP_AMP_ENABLE_CUSTOM_RESOURCES",
-        "HMP_AMP_IMPORT_ARCHIVE", "HMP_AMP_BACKUP_DATABASE", "HMP_AMP_SERVER_PORT",
+        "HMP_AMP_IMPORT_ARCHIVE", "HMP_AMP_IMPORT_ARCHIVE_SHA256", "HMP_AMP_BACKUP_DATABASE", "HMP_AMP_SERVER_PORT",
     }
     for name in foundation_resource_map():
         safe.add(selection_env_name(name))
@@ -387,6 +391,198 @@ def state_path(root: Path) -> Path:
     return root / STATE_FILE
 
 
+def atomic_json(path: Path, value: dict, mode: int = 0o600) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(value, stream, indent=2)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+
+
+def process_is_alive(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+@contextmanager
+def operation_lock(root: Path):
+    """Serialize the server lifetime and all mutating update operations per instance."""
+    root.mkdir(parents=True, exist_ok=True)
+    path = root / UPDATE_LOCK_FILE
+    token = uuid.uuid4().hex
+    payload = {"pid": os.getpid(), "host": socket.gethostname(), "token": token, "started": int(time.time())}
+    descriptor, temporary_name = tempfile.mkstemp(prefix=".arcanemp-lock-", dir=root)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            json.dump(payload, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary_name, 0o600)
+        try:
+            # Publish a complete lock atomically; O_EXCL alone exposes an empty
+            # file briefly and could be mistaken for a stale lock by a racer.
+            os.link(temporary_name, path)
+        except FileExistsError as exc:
+            try:
+                existing = json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(existing, dict) or not isinstance(existing.get("pid"), int) or not isinstance(existing.get("token"), str):
+                    raise ValueError("malformed lock")
+                stale = existing.get("host") == socket.gethostname() and not process_is_alive(existing["pid"])
+            except (OSError, ValueError, json.JSONDecodeError):
+                stale = False
+                existing = {}
+            if not stale:
+                reason = f"PID {existing['pid']}" if isinstance(existing.get("pid"), int) else "another or unknown process"
+                raise IntegrationError(f"Another ArcaneMP start/update operation is active ({reason}); malformed locks must be inspected manually") from exc
+            try:
+                latest = json.loads(path.read_text(encoding="utf-8"))
+                if latest.get("token") != existing["token"]:
+                    raise IntegrationError("Instance lock changed while stale-lock recovery was in progress; retry after the active operation finishes") from exc
+                path.unlink()
+                os.link(temporary_name, path)
+            except (OSError, FileExistsError) as stale_exc:
+                raise IntegrationError("Could not safely reclaim a stale instance lock; inspect it and confirm no server/update process is active") from stale_exc
+    finally:
+        Path(temporary_name).unlink(missing_ok=True)
+    try:
+        yield
+    finally:
+        try:
+            current = json.loads(path.read_text(encoding="utf-8"))
+            if current.get("token") == token:
+                path.unlink(missing_ok=True)
+        except (OSError, json.JSONDecodeError):
+            pass
+
+
+def require_server_stopped(root: Path) -> None:
+    binary = root / "ArcaneMPServer"
+    if not Path("/proc").is_dir():
+        return
+    target = str(binary.resolve(strict=False))
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            executable = os.readlink(entry / "exe").removesuffix(" (deleted)")
+            if executable == target:
+                raise IntegrationError(f"ArcaneMP is still running as PID {entry.name}; stop the AMP instance before installing or rolling back server/framework files")
+        except (FileNotFoundError, PermissionError, ProcessLookupError, OSError):
+            continue
+
+
+def update_journal_path(root: Path) -> Path:
+    return root / UPDATE_JOURNAL_FILE
+
+
+def recover_interrupted_update(root: Path) -> None:
+    """Restore a runtime transaction interrupted before its committed marker."""
+    path = update_journal_path(root)
+    if not path.exists():
+        return
+    try:
+        journal = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise IntegrationError(f"Update recovery journal is unreadable: {exc}; no automated cleanup was attempted") from exc
+    if not isinstance(journal, dict):
+        raise IntegrationError("Update recovery journal must contain a JSON object; no automated cleanup was attempted")
+    if journal.get("kind") == "foundations":
+        if journal.get("phase") == "committed":
+            path.unlink(missing_ok=True)
+            print("Recovered completed Foundations update transaction marker.")
+            return
+        relative = Path(str(journal.get("backup", "")))
+        candidate = root / relative
+        backup = candidate.resolve()
+        if relative.is_absolute() or ".." in relative.parts or candidate.is_symlink() or root.resolve() not in backup.parents or not backup.is_dir():
+            raise IntegrationError("Foundations update was interrupted, but its rollback directory is missing or unsafe")
+        entries = journal.get("entries", [])
+        if not isinstance(entries, list) or not isinstance(journal.get("state_before", {}), dict):
+            raise IntegrationError("Foundations recovery journal has invalid transaction data")
+        for location in (root / "resources", root / "foundations-disabled"):
+            if location.is_symlink():
+                raise IntegrationError(f"Refusing recovery through a symlinked resource directory: {location}")
+        for entry in reversed(entries):
+            if not isinstance(entry, dict):
+                raise IntegrationError("Foundations recovery journal contains an invalid resource entry")
+            name, location = entry.get("name"), entry.get("location")
+            if not isinstance(name, str) or name not in FOUNDATION_RESOURCES or location not in {"resources", "foundations-disabled"} or not isinstance(entry.get("had_old"), bool):
+                raise IntegrationError("Foundations recovery journal contains an invalid resource path")
+            destination = root / location / name
+            if destination.is_symlink():
+                raise IntegrationError(f"Refusing to replace symlink during Foundations recovery: {destination}")
+            if destination.exists():
+                shutil.rmtree(destination)
+            saved = backup / name
+            if entry.get("had_old"):
+                if not saved.is_dir() or saved.is_symlink():
+                    raise IntegrationError(f"Foundations rollback copy for {name} is missing")
+                temporary = destination.with_name(f".{name}.recovery-{uuid.uuid4().hex}")
+                shutil.copytree(saved, temporary)
+                os.replace(temporary, destination)
+        created_configs = journal.get("created_configs", [])
+        if not isinstance(created_configs, list):
+            raise IntegrationError("Foundations recovery journal contains an invalid configuration list")
+        if (root / "data").is_symlink():
+            raise IntegrationError("Refusing recovery through a symlinked instance data directory")
+        for name in created_configs:
+            if isinstance(name, str) and re.fullmatch(r"hmp-[a-z0-9-]+\.json", name):
+                (root / "data" / name).unlink(missing_ok=True)
+        write_state(root, journal.get("state_before", {}))
+        path.unlink(missing_ok=True)
+        shutil.rmtree(backup, ignore_errors=True)
+        print("Recovered interrupted Foundations update; previous resources, selection state, and configs were restored.")
+        return
+    if journal.get("kind") != "arcane-runtime":
+        raise IntegrationError(f"Unsupported interrupted transaction kind {journal.get('kind')!r}; preserve the journal and instance files for recovery")
+    if journal.get("phase") == "committed":
+        path.unlink(missing_ok=True)
+        print("Recovered completed ArcaneMP runtime update transaction marker.")
+        return
+    relative = Path(str(journal.get("backup", "")))
+    candidate = root / relative
+    backup = candidate.resolve()
+    if relative.is_absolute() or ".." in relative.parts or candidate.is_symlink() or root.resolve() not in backup.parents or not backup.is_dir():
+        raise IntegrationError("ArcaneMP runtime update was interrupted, but its rollback directory is missing or unsafe")
+    new_names = journal.get("new_files", [])
+    old_names = journal.get("old_files", [])
+    if not isinstance(new_names, list) or not isinstance(old_names, list) or not isinstance(journal.get("state_before", {}), dict) or any(not isinstance(name, str) or name not in SERVER_FILES and not re.fullmatch(r"libnode\.so\.\d+(?:\.\d+)*", name) for name in new_names + old_names):
+        raise IntegrationError("ArcaneMP runtime update journal contains invalid file names")
+    for name in new_names:
+        (root / name).unlink(missing_ok=True)
+    for name in old_names:
+        source = backup / name
+        if not source.is_file() or source.is_symlink():
+            raise IntegrationError(f"ArcaneMP runtime rollback file {name} is missing")
+        temporary = root / f".{name}.recovery-{uuid.uuid4().hex}"
+        shutil.copy2(source, temporary)
+        os.replace(temporary, root / name)
+    write_state(root, journal.get("state_before", {}))
+    path.unlink(missing_ok=True)
+    print("Recovered interrupted ArcaneMP runtime update by restoring its previous executable and libraries.")
+
+
+def check_disk_space(root: Path, required_bytes: int, purpose: str) -> None:
+    free = shutil.disk_usage(root).free
+    if required_bytes < 0 or free < required_bytes:
+        raise IntegrationError(f"Insufficient free disk space for {purpose}: need about {max(required_bytes, 0) // (1024 * 1024)} MiB, have {free // (1024 * 1024)} MiB")
+
+
 def read_state(root: Path) -> dict:
     path = state_path(root)
     if not path.exists():
@@ -419,7 +615,12 @@ def write_state(root: Path, state: dict) -> None:
 def prepare_directories(root: Path) -> None:
     root.mkdir(parents=True, exist_ok=True)
     for name in ("resources", "data", "logs", "backups"):
-        (root / name).mkdir(exist_ok=True)
+        directory = root / name
+        if directory.is_symlink():
+            raise IntegrationError(f"Refusing to use a symlinked instance directory: {directory}")
+        directory.mkdir(exist_ok=True)
+        if not directory.is_dir():
+            raise IntegrationError(f"Instance path is not a directory: {directory}")
 
 
 def safe_zip_members(archive: zipfile.ZipFile, max_total: int) -> list[zipfile.ZipInfo]:
@@ -433,10 +634,12 @@ def safe_zip_members(archive: zipfile.ZipFile, max_total: int) -> list[zipfile.Z
         if raw in seen:
             raise IntegrationError(f"Duplicate ZIP member: {raw!r}")
         seen.add(raw)
-        if "\\" in raw or raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
+        if "\x00" in raw or "\\" in raw or raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
             raise IntegrationError(f"Unsafe ZIP path: {raw!r}")
-        parts = PurePosixPath(raw).parts
-        if any(part in ("..", ".") for part in parts):
+        raw_parts = raw.split("/")
+        if info.is_dir() and raw_parts[-1] == "":
+            raw_parts.pop()
+        if not raw_parts or any(part in ("", "..", ".") for part in raw_parts):
             raise IntegrationError(f"Unsafe ZIP path: {raw!r}")
         mode = info.external_attr >> 16
         if stat.S_ISLNK(mode):
@@ -457,16 +660,22 @@ def server_archive_members(archive: zipfile.ZipFile) -> dict[str, zipfile.ZipInf
         if info.is_dir():
             continue
         parts = PurePosixPath(info.filename).parts
+        mode = info.external_attr >> 16
+        executable = bool(mode & 0o111)
         if len(parts) == 2 and parts[0] == "server-linux":
             name = parts[1]
         elif len(parts) == 1:
             name = parts[0]
         else:
+            if executable:
+                raise IntegrationError(f"Unexpected executable path in ArcaneMP runtime ZIP: {info.filename!r}")
             continue
         if name in SERVER_FILES or re.fullmatch(r"libnode\.so(?:\.\d+)+", name):
             if name in found:
                 raise IntegrationError(f"The ZIP contains duplicate runtime file {name}")
             found[name] = info
+        elif executable or re.fullmatch(r".*\.(?:so(?:\.\d+)*|dll|exe|bin)", name, re.IGNORECASE):
+            raise IntegrationError(f"Unexpected executable or runtime library in ArcaneMP ZIP: {info.filename!r}")
     libraries = [name for name in found if name.startswith("libnode.so.")]
     if set(found) != SERVER_FILES | set(libraries) or len(libraries) != 1:
         raise IntegrationError("Expected exactly ArcaneMPServer, crashpad_handler, and one versioned libnode.so library (at archive root or under server-linux/)")
@@ -477,8 +686,13 @@ def server_archive_members(archive: zipfile.ZipFile) -> dict[str, zipfile.ZipInf
 
 
 def install_server_archive(root: Path, archive_path: Path) -> None:
+    root = root.resolve(strict=True)
     if not archive_path.is_file() or archive_path.is_symlink():
         raise IntegrationError(f"Manual server archive is missing or is a symlink: {archive_path}")
+    try:
+        archive_path.resolve(strict=True).relative_to(root)
+    except ValueError as exc:
+        raise IntegrationError("Manual server archive must be inside this AMP instance directory") from exc
     if archive_path.stat().st_size > MAX_SERVER_ZIP:
         raise IntegrationError("Manual server archive exceeds the 500 MiB limit")
     hasher = hashlib.sha256()
@@ -486,15 +700,26 @@ def install_server_archive(root: Path, archive_path: Path) -> None:
         for block in iter(lambda: archive_stream.read(1024 * 1024), b""):
             hasher.update(block)
     digest = hasher.hexdigest()
+    expected_digest = os.environ.get("HMP_AMP_IMPORT_ARCHIVE_SHA256", "").strip().lower()
+    if expected_digest and not re.fullmatch(r"[0-9a-f]{64}", expected_digest):
+        raise IntegrationError("Uploaded ArcaneMP ZIP SHA-256 must be 64 hexadecimal characters")
+    if expected_digest and digest != expected_digest:
+        raise IntegrationError(f"Uploaded ArcaneMP ZIP SHA-256 mismatch (expected {expected_digest}, received {digest}); no runtime files were changed")
+    if not expected_digest:
+        print("No official ArcaneMP ZIP checksum was supplied; archive integrity checks passed, but publisher authenticity could not be independently verified.")
     state = read_state(root)
+    previous_archive_digest = state.get("server_archive_sha256")
     if state.get("server_archive_sha256") == digest and (root / "ArcaneMPServer").exists():
-        print("ArcaneMP server archive already imported; no files changed.")
-        return
+        try:
+            detected = detect_arcane_runtime(root)
+            print(f"ArcaneMP archive already installed and runtime files validate ({', '.join(detected['runtime_version_candidates'])}; Node.js {detected['node_version']}); no files changed.")
+            return
+        except IntegrationError:
+            print("Stored runtime checksum matches the uploaded ZIP but installed files fail validation; reinstalling from the uploaded archive.")
     prepare_directories(root)
     stage = Path(tempfile.mkdtemp(prefix=".arcanemp-server-stage-", dir=root))
-    rollback = Path(tempfile.mkdtemp(prefix=".arcanemp-server-old-", dir=root))
-    moved: list[str] = []
-    installed: list[str] = []
+    rollback: Path | None = None
+    journal = update_journal_path(root)
     try:
         with zipfile.ZipFile(archive_path) as archive:
             members = server_archive_members(archive)
@@ -508,29 +733,119 @@ def install_server_archive(root: Path, archive_path: Path) -> None:
                     destination.chmod(0o700)
                 else:
                     destination.chmod(0o600)
+        staged_info = detect_arcane_runtime(stage)
+        staged_bytes = sum((stage / name).stat().st_size for name in members)
+        old_names = [path.name for path in root.iterdir() if path.name in SERVER_FILES or re.fullmatch(r"libnode\.so\.\d+(?:\.\d+)*", path.name)]
+        old_bytes = sum((root / name).stat().st_size for name in old_names if (root / name).is_file())
+        if any((root / name).is_symlink() or not (root / name).is_file() for name in old_names):
+            raise IntegrationError("An existing ArcaneMP runtime path is not a regular file; resolve it before updating")
+        needed = staged_bytes + old_bytes + 16 * 1024 * 1024
+        if shutil.disk_usage(root).free < needed:
+            raise IntegrationError(f"Insufficient free space for a staged runtime install and rollback copy: need about {needed // (1024 * 1024)} MiB")
+        backups = root / "backups" / "arcanemp-runtime"
+        backups.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if os.name != "nt":
+            backups.chmod(0o700)
+        rollback = backups / f"runtime-{time.time_ns()}-{digest[:12]}"
+        rollback.mkdir(mode=0o700)
+        for name in old_names:
+            shutil.copy2(root / name, rollback / name)
+        atomic_json(rollback / "runtime.json", {"archive_sha256": previous_archive_digest, "runtime_info": state.get("runtime_info"), "runtime_files": old_names, "state": state})
+        transaction = {"kind": "arcane-runtime", "phase": "applying", "backup": str(rollback.relative_to(root)),
+                       "new_files": sorted(members), "old_files": old_names, "state_before": state}
+        atomic_json(journal, transaction)
+        for name in old_names:
+            (root / name).unlink()
         for name in members:
-            existing = root / name
-            if existing.exists():
-                os.replace(existing, rollback / name)
-                moved.append(name)
             os.replace(stage / name, root / name)
-            installed.append(name)
         state["server_archive_sha256"] = digest
         state["server_runtime_files"] = sorted(members)
+        if old_names:
+            state["server_runtime_history"] = (state.get("server_runtime_history", []) + [{
+                "backup": str(rollback.relative_to(root)), "archive_sha256": previous_archive_digest,
+                "runtime_info": state.get("runtime_info"), "runtime_files": old_names,
+            }])[-5:]
+        state.pop("runtime_info", None)
+        state.pop("compatibility_runtime_sha256", None)
         write_state(root, state)
-        print(f"Imported official Linux runtime files: {', '.join(sorted(members))}")
+        transaction["phase"] = "committed"
+        atomic_json(journal, transaction)
+        journal.unlink(missing_ok=True)
+        retained = f"; previous executable/libraries retained at {rollback.relative_to(root)}" if old_names else ""
+        print(f"Installed ArcaneMP runtime candidate {staged_info.get('arcane_version') or ', '.join(staged_info['runtime_version_candidates'])}; embedded Node.js {staged_info['node_version']}{retained}")
     except Exception:
-        for name in installed:
-            installed_path = root / name
-            if installed_path.exists():
-                installed_path.unlink()
-        for name in moved:
-            if (rollback / name).exists():
-                os.replace(rollback / name, root / name)
+        if journal.exists():
+            recover_interrupted_update(root)
+        elif rollback and rollback.exists():
+            shutil.rmtree(rollback, ignore_errors=True)
         raise
     finally:
         shutil.rmtree(stage, ignore_errors=True)
-        shutil.rmtree(rollback, ignore_errors=True)
+
+
+def rollback_server_runtime(root: Path) -> None:
+    state = read_state(root)
+    history = list(state.get("server_runtime_history", []))
+    if not history:
+        raise IntegrationError("No previous ArcaneMP executable/library backup is available")
+    entry = history[-1]
+    backup = (root / str(entry.get("backup", ""))).resolve()
+    if root.resolve() not in backup.parents or not backup.is_dir() or backup.is_symlink():
+        raise IntegrationError("The retained ArcaneMP runtime rollback directory is missing or unsafe")
+    try:
+        metadata = json.loads((backup / "runtime.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise IntegrationError(f"The ArcaneMP runtime rollback manifest is unreadable: {exc}") from exc
+    old_names = metadata.get("runtime_files", [])
+    if not old_names or any(name not in SERVER_FILES and not re.fullmatch(r"libnode\.so\.\d+(?:\.\d+)*", str(name)) for name in old_names):
+        raise IntegrationError("The retained ArcaneMP runtime backup has no valid executable/library set")
+    stage = Path(tempfile.mkdtemp(prefix=".arcanemp-runtime-rollback-stage-", dir=root))
+    journal = update_journal_path(root)
+    current_backup: Path | None = None
+    try:
+        for name in old_names:
+            source = backup / name
+            if not source.is_file() or source.is_symlink():
+                raise IntegrationError(f"The retained ArcaneMP runtime backup is missing {name}")
+            shutil.copy2(source, stage / name)
+        detected = detect_arcane_runtime(stage)
+        current_names = [path.name for path in root.iterdir() if path.name in SERVER_FILES or re.fullmatch(r"libnode\.so\.\d+(?:\.\d+)*", path.name)]
+        current_backup = root / "backups" / "arcanemp-runtime" / f"rollback-{time.time_ns()}-{uuid.uuid4().hex[:8]}"
+        current_backup.mkdir(parents=True, mode=0o700)
+        for name in current_names:
+            if (root / name).is_symlink() or not (root / name).is_file():
+                raise IntegrationError(f"Cannot roll back while current runtime path {name} is not a regular file")
+            shutil.copy2(root / name, current_backup / name)
+        current_meta = {"archive_sha256": state.get("server_archive_sha256"), "runtime_info": state.get("runtime_info"), "runtime_files": current_names, "state": state}
+        atomic_json(current_backup / "runtime.json", current_meta)
+        transaction = {"kind": "arcane-runtime", "phase": "applying", "backup": str(current_backup.relative_to(root)),
+                       "new_files": old_names, "old_files": current_names, "state_before": state}
+        atomic_json(journal, transaction)
+        for name in current_names:
+            (root / name).unlink()
+        for name in old_names:
+            os.replace(stage / name, root / name)
+        restored_state = metadata.get("state")
+        if not isinstance(restored_state, dict):
+            restored_state = dict(state)
+            restored_state["server_archive_sha256"] = metadata.get("archive_sha256")
+            restored_state["runtime_info"] = metadata.get("runtime_info")
+        restored_history = list(state.get("server_runtime_history", []))[:-1]
+        restored_history.append({"backup": str(current_backup.relative_to(root)), "archive_sha256": state.get("server_archive_sha256"), "runtime_info": state.get("runtime_info"), "runtime_files": current_names})
+        restored_state["server_runtime_history"] = restored_history[-5:]
+        write_state(root, restored_state)
+        transaction["phase"] = "committed"
+        atomic_json(journal, transaction)
+        journal.unlink(missing_ok=True)
+        print(f"Restored ArcaneMP runtime candidate {', '.join(detected['runtime_version_candidates'])}, embedded Node.js {detected['node_version']}; the replaced runtime was retained for another rollback.")
+    except Exception:
+        if journal.exists():
+            recover_interrupted_update(root)
+        elif current_backup and current_backup.exists():
+            shutil.rmtree(current_backup, ignore_errors=True)
+        raise
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
 
 
 def resolve_db_host(host: str) -> None:
@@ -949,10 +1264,15 @@ def detect_arcane_runtime(root: Path) -> dict[str, str]:
         raise IntegrationError("Cannot detect embedded Node.js version: expected exactly one regular libnode.so.* runtime library")
     try:
         binary_data = binary.read_bytes()
+        def validate_elf(data: bytes, filename: str) -> None:
+            if len(data) < 20 or data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1 or int.from_bytes(data[18:20], "little") != 62:
+                raise IntegrationError(f"{filename} is not a little-endian Linux x86-64 ELF binary")
+        validate_elf(binary_data, "ArcaneMPServer")
         runtime_matches = list(RUNTIME_BUILD_MARKER.finditer(binary_data))
         if not runtime_matches:
             raise IntegrationError("ArcaneMPServer does not contain an embedded version/build marker; Foundations compatibility cannot be verified safely")
         node_data = library_matches[0].read_bytes()
+        validate_elf(node_data, library_matches[0].name)
         node_versions = sorted({match.group("version").decode("ascii") for match in EMBEDDED_NODE_VERSION.finditer(node_data)
                                  if int(match.group("version").split(b".", 1)[0]) >= 22})
     except OSError as exc:
@@ -1183,6 +1503,11 @@ def install_gamemodes(root: Path, tag: str, selected: set[str], update: bool) ->
             raise IntegrationError(f"Refusing to replace unowned gamemode {name}; move or back it up first")
         if (live / name).exists() and (parked / name).exists():
             raise IntegrationError(f"Both active and parked copies exist for {name}; resolve the collision before updating")
+    if update and all(((live / name).is_dir() or (parked / name).is_dir())
+                      and load_manifest(live / name if (live / name).is_dir() else parked / name).get("version") == version
+                      for name in selected):
+        print(f"Selected official Foundations gamemodes already match pinned {normalized}; no files changed.")
+        return
     # Reject unsafe ownership/collision states before making a network request.
     # This keeps recovery actionable even when GitHub is unavailable or rate-limited.
     release, _core_asset = foundations_release(normalized)
@@ -1308,12 +1633,20 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
     release, asset = foundations_release(normalized_tag)
     if (installed or parked_existing) and flag("HMP_AMP_BACKUP_DATABASE", True) and not shutil.which("mysqldump"):
         raise IntegrationError("Database backup is enabled but mysqldump is unavailable; install mysql-client or disable the backup option before replacing the resource pack")
+    current_bytes = sum(file.stat().st_size for resource in (installed | parked_existing)
+                        for file in ((root / "resources" / resource) if (root / "resources" / resource).exists() else (parked / resource)).rglob("*")
+                        if file.is_file() and not file.is_symlink())
+    archive_size = int(asset.get("size", 0))
+    check_disk_space(root, archive_size * 4 + current_bytes + 32 * 1024 * 1024, "staging and retaining the Foundations resource pack")
     temp = Path(tempfile.mkdtemp(prefix=".arcanemp-foundations-download-", dir=root))
     stage = Path(tempfile.mkdtemp(prefix=".arcanemp-foundations-stage-", dir=root))
-    old = Path(tempfile.mkdtemp(prefix=".arcanemp-foundations-old-", dir=root))
-    committed: list[str] = []
-    seeded_configs: list[Path] = []
-    parked_before: set[str] = set()
+    backup_root = root / "backups"
+    backup_root.mkdir(mode=0o700, exist_ok=True)
+    old = backup_root / f"foundations-code-{time.time_ns()}-{uuid.uuid4().hex[:8]}"
+    old.mkdir(mode=0o700)
+    journal = update_journal_path(root)
+    transaction_started = False
+    retained = None
     try:
         archive_path = temp / "foundations.zip"
         download(asset["browser_download_url"], archive_path, MAX_FOUNDATIONS_ZIP)
@@ -1330,27 +1663,42 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
             existing = root / "resources" / name
             if existing.exists() and name not in managed:
                 raise IntegrationError(f"Refusing to replace unowned resource {name}; move or back it up, then retry")
-        for name in names:
-            existing = root / "resources" / name
-            parked_resource = parked / name
-            if parked_resource.exists():
-                os.replace(parked_resource, old / name)
-                parked_before.add(name)
+        # Back up the database and all operator resource config before mutating
+        # the code pack. The migration may run at next server start.
+        if installed or parked_existing:
+            if flag("HMP_AMP_BACKUP_DATABASE", True):
+                cfg = check_database()
+                backup_before_update(root, cfg)
+        custom_names = {name for name, variant in state.get("resource_modes", {}).items() if variant.get("mode") == "custom"}
+        entries = []
+        for name in sorted(names):
+            active, parked_resource = root / "resources" / name, parked / name
+            if active.exists() and parked_resource.exists():
+                raise IntegrationError(f"Both active and parked copies exist for {name}; resolve the collision before updating")
+            if name in custom_names:
+                # Keep the operator's selected replacement byte-for-byte. The
+                # complete official update remains pinned and is validated on
+                # next AMP Update; never replace custom code with upstream code.
+                continue
+            location = "foundations-disabled" if parked_resource.exists() else "resources"
+            existing = parked_resource if location == "foundations-disabled" else active
+            entries.append({"name": name, "location": location, "had_old": existing.exists()})
+        locations = {name: ("foundations-disabled" if (parked / name).exists() else "resources") for name in names}
+        if any(item["had_old"] for item in entries):
+            atomic_json(old / "adapter-state.json", {"state": state, "locations": locations})
+        created_configs = sorted(example.name for example in (stage / ".amp-config-seed").glob("hmp-*.json")
+                                 if not (root / "data" / example.name).exists())
+        transaction = {"kind": "foundations", "phase": "applying", "backup": str(old.relative_to(root)),
+                       "entries": entries, "created_configs": created_configs, "state_before": state}
+        atomic_json(journal, transaction)
+        transaction_started = True
+        for entry in entries:
+            name, location = entry["name"], entry["location"]
+            existing = root / location / name
+            destination = root / location / name
             if existing.exists():
                 os.replace(existing, old / name)
-            os.replace(stage / name, existing)
-            committed.append(name)
-        previous = set(state.get("managed_resources", []))
-        for stale in previous - names:
-            stale_path = root / "resources" / stale
-            if stale_path.exists():
-                os.replace(stale_path, old / stale)
-        retained = None
-        if any(old.iterdir()):
-            backup_root = root / "backups"
-            backup_root.mkdir(exist_ok=True)
-            retained = backup_root / f"foundations-code-{time.time_ns()}-{os.getpid()}"
-            os.replace(old, retained)
+            os.replace(stage / name, destination)
         state["managed_resources"] = sorted(names)
         state["foundations_version"] = target_tag
         state["foundations_release_url"] = release.get("html_url")
@@ -1359,8 +1707,6 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
         state["compatibility_arcane_version"] = runtime["arcane_version"]
         state["compatibility_framework_version"] = runtime["mafiahub_framework_version"]
         state["compatibility_node_version"] = runtime["node_version"]
-        if (installed or parked_existing) and flag("HMP_AMP_BACKUP_DATABASE", True):
-            state["database_backup_pending"] = {"from": previous_version, "to": target_tag}
         seed_data = stage / ".amp-config-seed"
         target_data = root / "data"
         target_data.mkdir(exist_ok=True)
@@ -1370,80 +1716,120 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
                 with example.open("rb") as source, destination.open("xb") as target:
                     shutil.copyfileobj(source, target)
                 os.chmod(destination, 0o600)
-                seeded_configs.append(destination)
-        if retained:
+        if any(old.iterdir()):
+            retained = old
             history = state.get("foundations_code_backups", [])
             history.append({"version": previous_version, "path": str(retained.relative_to(root))})
             state["foundations_code_backups"] = history[-5:]
+        else:
+            shutil.rmtree(old, ignore_errors=True)
         write_state(root, state)
+        transaction["phase"] = "committed"
+        atomic_json(journal, transaction)
+        journal.unlink(missing_ok=True)
         print(f"Installed official Foundations {target_tag} ({len(names)} resources). Previous code retained at {retained or 'not applicable'}; custom resources were preserved.")
     except Exception:
-        for path in seeded_configs:
-            path.unlink(missing_ok=True)
-        for name in committed:
-            active = root / "resources" / name
-            if active.exists():
-                shutil.rmtree(active)
-        for backup_dir in (old, retained if "retained" in locals() and retained else None):
-            if backup_dir and backup_dir.exists():
-                for backup in list(backup_dir.iterdir()):
-                    destination_root = parked if backup.name in parked_before else root / "resources"
-                    destination_root.mkdir(exist_ok=True)
-                    os.replace(backup, destination_root / backup.name)
+        if transaction_started and journal.exists():
+            recover_interrupted_update(root)
+        elif old.exists():
+            shutil.rmtree(old, ignore_errors=True)
         raise
     finally:
         shutil.rmtree(temp, ignore_errors=True)
         shutil.rmtree(stage, ignore_errors=True)
-        shutil.rmtree(old, ignore_errors=True)
 
 
 def rollback_foundations_code(root: Path) -> None:
     state = read_state(root)
-    history = state.get("foundations_code_backups", [])
+    history = list(state.get("foundations_code_backups", []))
     if not history:
         raise IntegrationError("No retained Foundations code backup is available")
     entry = history[-1]
     relative = Path(str(entry.get("path", "")))
     backup = (root / relative).resolve()
-    if root.resolve() not in backup.parents or not backup.is_dir():
+    if root.resolve() not in backup.parents or not backup.is_dir() or backup.is_symlink():
         raise IntegrationError("The retained Foundations code backup path is missing or outside this instance")
-    restored = {path.name for path in backup.iterdir() if path.is_dir() and path.name.startswith("hmp-")}
+    restored = {path.name for path in backup.iterdir() if path.is_dir() and path.name in FOUNDATION_RESOURCES}
     if not restored:
         raise IntegrationError("The retained Foundations code backup contains no resource directories")
-    live = root / "resources"
-    current_names = set(state.get("managed_resources", []))
-    current_version = state.get("foundations_version")
-    current = root / "backups" / f"foundations-code-before-rollback-{__import__('datetime').datetime.now().strftime('%Y%m%d-%H%M%S')}"
-    current.mkdir(parents=True, mode=0o700)
-    for name in sorted(current_names):
-        path = live / name
-        if path.exists():
-            os.replace(path, current / name)
     try:
-        for name in sorted(restored):
-            destination = live / name
+        metadata = json.loads((backup / "adapter-state.json").read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        metadata = {}
+    except (OSError, json.JSONDecodeError) as exc:
+        raise IntegrationError(f"Foundations rollback metadata is invalid: {exc}") from exc
+    previous_state = metadata.get("state", {}) if isinstance(metadata, dict) else {}
+    previous_locations = metadata.get("locations", {}) if isinstance(metadata, dict) else {}
+    live, parked = root / "resources", root / "foundations-disabled"
+    current_locations = {}
+    for name in FOUNDATION_RESOURCES:
+        active, inactive = live / name, parked / name
+        if active.exists() and inactive.exists():
+            raise IntegrationError(f"Cannot roll back Foundations while both active and parked copies of {name} exist")
+        if active.exists():
+            current_locations[name] = "resources"
+        elif inactive.exists():
+            current_locations[name] = "foundations-disabled"
+    custom_names = {name for name, variant in state.get("resource_modes", {}).items() if variant.get("mode") == "custom"}
+    touched = (restored | set(current_locations)) - custom_names
+    current_version = state.get("foundations_version")
+    current = root / "backups" / f"foundations-code-before-rollback-{time.time_ns()}"
+    current.mkdir(parents=True, mode=0o700)
+    journal = update_journal_path(root)
+    entries = []
+    for name in sorted(touched):
+        location = current_locations.get(name, previous_locations.get(name, "resources"))
+        if location not in {"resources", "foundations-disabled"}:
+            raise IntegrationError(f"Rollback metadata has an unsafe resource location for {name}")
+        entries.append({"name": name, "location": location, "had_old": name in current_locations})
+        if name in current_locations:
+            source = root / location / name
+            if source.is_symlink():
+                raise IntegrationError(f"Refusing to roll back a symlinked resource: {name}")
+            shutil.copytree(source, current / name)
+    state_before = state
+    atomic_json(current / "adapter-state.json", {"state": state_before, "locations": current_locations})
+    transaction = {"kind": "foundations", "phase": "applying", "backup": str(current.relative_to(root)),
+                   "entries": entries, "created_configs": [], "state_before": state_before}
+    atomic_json(journal, transaction)
+    try:
+        for name in sorted(touched):
+            location = current_locations.get(name, previous_locations.get(name, "resources"))
+            destination = root / location / name
             if destination.exists():
-                raise IntegrationError(f"Cannot roll back because resource {name} already exists")
-            os.replace(backup / name, destination)
-        history.pop()
-        # Keep the code being replaced as the next rollback entry, so rollback
-        # remains reversible and state continues to identify the active pack.
-        history.append({"version": current_version, "path": str(current.relative_to(root))})
-        state["foundations_code_backups"] = history[-5:]
-        state["foundations_version"] = entry.get("version")
-        state["managed_resources"] = sorted(restored)
-        write_state(root, state)
+                shutil.rmtree(destination)
+            if name in restored:
+                staged_parent = Path(tempfile.mkdtemp(prefix=f".amp-{name}-restore-", dir=root))
+                staged = staged_parent / name
+                try:
+                    shutil.copytree(backup / name, staged)
+                    validate_manifest_runtime_files(name, staged, load_manifest(staged))
+                    destination.parent.mkdir(exist_ok=True)
+                    os.replace(staged, destination)
+                finally:
+                    shutil.rmtree(staged_parent, ignore_errors=True)
+        restored_state = dict(previous_state) if isinstance(previous_state, dict) else dict(state)
+        for key in ("selected_resources", "framework_mode", "resource_modes", "selected_gamemodes", "managed_gamemodes"):
+            if key in state:
+                restored_state[key] = state[key]
+        restored_state["managed_resources"] = sorted(set(state.get("managed_resources", [])))
+        for key in ("runtime_info", "compatibility_runtime_sha256", "compatibility_arcane_version", "compatibility_framework_version", "compatibility_node_version"):
+            if key in state:
+                restored_state[key] = state[key]
+        restored_state["foundations_version"] = entry.get("version")
+        restored_state["foundations_code_backups"] = history[:-1] + [{"version": current_version, "path": str(current.relative_to(root)), "locations": current_locations}]
+        atomic_json(current / "adapter-state.json", {"state": state, "locations": current_locations})
+        write_state(root, restored_state)
+        transaction["phase"] = "committed"
+        atomic_json(journal, transaction)
+        journal.unlink(missing_ok=True)
     except Exception:
-        for name in restored:
-            active = live / name
-            if active.exists():
-                os.replace(active, backup / name)
-        for name in current_names:
-            old = current / name
-            if old.exists():
-                os.replace(old, live / name)
+        if journal.exists():
+            recover_interrupted_update(root)
+        else:
+            shutil.rmtree(current, ignore_errors=True)
         raise
-    print(f"Restored Foundations code {state['foundations_version'] or '(previous version unknown)'}. Code rollback does not reverse database migrations; restore the matching SQL backup if needed.")
+    print(f"Restored Foundations code {restored_state['foundations_version'] or '(previous version unknown)'}. Resource selections/custom replacements were retained. Code rollback does not reverse database migrations; restore the matching SQL backup if needed.")
 
 
 def update_server_config(root: Path) -> None:
@@ -1483,10 +1869,107 @@ def update_server_config(root: Path) -> None:
     os.replace(temp, config_path)
 
 
+UPDATE_ACTIONS = {"reconcile", "check-updates", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations"}
+
+
+def uploaded_server_archive(root: Path) -> Path:
+    raw = os.environ.get("HMP_AMP_IMPORT_ARCHIVE", "").strip()
+    if not raw:
+        raise IntegrationError("Upload the official server-linux ZIP through this AMP instance's File Manager, then set Uploaded ArcaneMP ZIP path before choosing Install / Update ArcaneMP.")
+    path = Path(raw).expanduser()
+    if not path.is_absolute():
+        path = root / path
+    if path.is_symlink():
+        raise IntegrationError("Uploaded ArcaneMP ZIP path must not be a symlink")
+    resolved = path.resolve(strict=True)
+    try:
+        resolved.relative_to(root.resolve())
+    except ValueError as exc:
+        raise IntegrationError("Uploaded ArcaneMP ZIP must be inside this AMP instance directory") from exc
+    if not resolved.is_file():
+        raise IntegrationError("Uploaded ArcaneMP ZIP path is not a regular file")
+    return resolved
+
+
+def report_update_status(root: Path) -> None:
+    state = read_state(root)
+    try:
+        runtime = detect_arcane_runtime(root)
+        detected = state.get("runtime_info", {})
+        version = detected.get("arcane_version") if detected.get("runtime_sha256") == runtime["runtime_sha256"] else None
+        print(f"ArcaneMP installed runtime: {version or ', '.join(runtime['runtime_version_candidates'])}; embedded Node.js {runtime['node_version']}; build SHA-256 {runtime['runtime_sha256']}.")
+    except IntegrationError as exc:
+        print(f"ArcaneMP installed runtime status: not detected ({exc}).")
+    installed_foundations = state.get("foundations_version") or "not installed"
+    print(f"Foundations installed version: {installed_foundations}.")
+    catalog_version = foundations_catalog()["foundationsVersion"]
+    try:
+        release_list = api_json(f"https://api.github.com/repos/{FOUNDATIONS_REPO}/releases?per_page=100")
+        released = {item.get("tag_name") for item in release_list if isinstance(item, dict) and not item.get("draft") and not item.get("prerelease")}
+        supported = "v" + catalog_version
+        if supported in released:
+            foundations_release(supported)
+            runtime_info = compatible_runtime_info(root)
+            validate_foundations_compatibility(supported, runtime_info)
+            print(f"Available verified Foundations release: {supported} (catalog and runtime checks pass; live API behavior remains unverified).")
+        else:
+            print(f"Available verified Foundations releases: none; the pinned catalog supports {supported}, which is not currently published as a stable release.")
+        unsupported = sorted(tag for tag in released if isinstance(tag, str) and tag.startswith("v") and tag != supported)
+        if unsupported:
+            print("Other upstream tags are not offered because this template has no verified catalog for them: " + ", ".join(unsupported[:10]))
+    except IntegrationError as exc:
+        print(f"Foundations release status unavailable or incompatible: {exc}")
+    print("ArcaneMP binaries are distributed by the official ArcaneMP Discord; this template does not download or redistribute them. Upload the official ZIP through AMP to install/update.")
+
+
+def update_action(root: Path, action: str) -> None:
+    if action not in UPDATE_ACTIONS:
+        raise IntegrationError(f"Unknown update operation {action!r}")
+    prepare_directories(root)
+    with operation_lock(root):
+        recover_interrupted_update(root)
+        require_server_stopped(root)
+        if action == "reconcile":
+            reconcile(root)
+        elif action == "check-updates":
+            report_update_status(root)
+        elif action == "install-update-server":
+            if flag("HMP_AMP_ENABLE_FOUNDATIONS"):
+                raise IntegrationError("Disable Foundations before replacing ArcaneMP. After import, start vanilla once to refresh the runtime/API version, then re-enable Foundations so compatibility is checked against the new binary.")
+            archive = uploaded_server_archive(root)
+            install_server_archive(root, archive)
+        elif action == "rollback-server":
+            if flag("HMP_AMP_ENABLE_FOUNDATIONS"):
+                raise IntegrationError("Disable Foundations before rolling back ArcaneMP; start vanilla once after rollback to refresh detected compatibility metadata.")
+            rollback_server_runtime(root)
+        elif action == "update-foundations":
+            if not flag("HMP_AMP_ENABLE_FOUNDATIONS"):
+                raise IntegrationError("Enable Foundations before choosing Update Foundations; the default vanilla mode has no framework update or database requirement.")
+            runtime = compatible_runtime_info(root)
+            tag = resolve_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), runtime)
+            old_version = read_state(root).get("foundations_version")
+            install_foundations(root, tag, update=True)
+            gamemodes = requested_gamemode_resources()
+            if gamemodes:
+                install_gamemodes(root, tag, set(gamemodes), update=True)
+            mode, selected = requested_foundation_resources()
+            reconcile_resource_selection(root, mode, selected)
+            reconcile_gamemode_selection(root, gamemodes)
+            validate_resources(root, True, flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True))
+            print(f"Foundations update action completed: {old_version or 'unrecorded'} -> {tag}; resource selections and custom replacements were revalidated.")
+        elif action == "rollback-foundations":
+            rollback_foundations_code(root)
+            validate_resources(root, True, flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True))
+            print("Foundations code rollback completed. Database migrations were not reversed; restore the matching SQL backup if required.")
+
+
 def reconcile(root: Path) -> None:
     prepare_directories(root)
+    foundations_enabled = flag("HMP_AMP_ENABLE_FOUNDATIONS")
     archive = os.environ.get("HMP_AMP_IMPORT_ARCHIVE", "").strip()
     if archive:
+        if foundations_enabled:
+            raise IntegrationError("Disable Foundations before replacing ArcaneMP. After import, start vanilla once to refresh detected compatibility metadata, then re-enable Foundations.")
         archive_path = Path(archive).expanduser()
         if not archive_path.is_absolute():
             archive_path = root / archive_path
@@ -1500,7 +1983,6 @@ def reconcile(root: Path) -> None:
         install_server_archive(root, resolved_archive)
     elif not (root / "ArcaneMPServer").is_file():
         raise IntegrationError("ArcaneMP Linux server is not installed. Upload the official server-linux ZIP, set Manual ArcaneMP Linux archive path, then run AMP Update.")
-    foundations_enabled = flag("HMP_AMP_ENABLE_FOUNDATIONS")
     mode, selection = requested_foundation_resources()
     gamemodes = requested_gamemode_resources()
     if foundations_enabled:
@@ -1551,7 +2033,7 @@ def reconcile(root: Path) -> None:
     print("AMP ArcaneMP update reconciliation complete.")
 
 
-def run_server(root: Path) -> None:
+def _run_server_process(root: Path) -> None:
     prepare_directories(root)
     binary = root / "ArcaneMPServer"
     if not binary.is_file() or binary.is_symlink():
@@ -1642,6 +2124,13 @@ def run_server(root: Path) -> None:
         raise IntegrationError(f"ArcaneMP exited with status {return_code}")
 
 
+def run_server(root: Path) -> None:
+    prepare_directories(root)
+    with operation_lock(root):
+        recover_interrupted_update(root)
+        _run_server_process(root)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="ArcaneMP AMP Generic Module helper")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -1650,6 +2139,11 @@ def main() -> int:
         sub.add_argument("--root", required=True, type=Path)
         sub.add_argument("--setting", action="append", default=[], metavar="NAME=VALUE",
                          help="AMP update-time non-secret setting; only an explicit allowlist is accepted")
+    update = subparsers.add_parser("update")
+    update.add_argument("--root", required=True, type=Path)
+    update.add_argument("--action", required=True, choices=sorted(UPDATE_ACTIONS))
+    update.add_argument("--setting", action="append", default=[], metavar="NAME=VALUE",
+                        help="AMP update-time non-secret setting; only an explicit allowlist is accepted")
     args = parser.parse_args()
     try:
         allowed = update_setting_allowlist()
@@ -1662,9 +2156,14 @@ def main() -> int:
             os.environ[name] = value
         root = args.root.expanduser().resolve(strict=False)
         if args.command == "reconcile":
-            reconcile(root)
+            update_action(root, "reconcile")
         elif args.command == "rollback":
-            rollback_foundations_code(root)
+            with operation_lock(root):
+                recover_interrupted_update(root)
+                require_server_stopped(root)
+                rollback_foundations_code(root)
+        elif args.command == "update":
+            update_action(root, args.action)
         else:
             run_server(root)
     except IntegrationError as exc:

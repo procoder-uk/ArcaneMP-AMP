@@ -10,10 +10,20 @@ Use the AMP instance console and Update output first. Do not paste server tokens
 
 ## Update cannot find/import `server-linux.zip`
 
-- The path is relative to the instance root unless absolute. Use `uploads/server-linux.zip` and verify the file is in this instance's `uploads` directory.
-- The helper rejects archive paths outside the instance, symlinks, traversal paths, special members, duplicate files, incomplete runtime layouts, empty runtimes, and archives/extractions above 500 MiB.
+- In **Configuration → Server & Framework Updates**, set **Uploaded ArcaneMP Linux ZIP path** to an instance-relative path such as `uploads/server-linux.zip`, select **Install / Update ArcaneMP from uploaded ZIP**, save, then click **Status → Update**. AMP Generic Module does not document custom per-template action buttons; use its built-in Update action.
+- Confirm the archive was uploaded into this instance's own File Manager path. The helper rejects paths outside the instance, symlinks, traversal paths, special members, duplicate files, incomplete runtime layouts, empty runtimes, and archives/extractions above 500 MiB.
+- If you entered **Uploaded ArcaneMP ZIP SHA-256**, compare all 64 characters with the digest in the official announcement. The helper will not change files if it differs. If no official checksum/signature exists, the helper can validate archive structure and runtime architecture but cannot independently verify publisher authenticity.
 - The official archive must contain `ArcaneMPServer`, `crashpad_handler`, and exactly one versioned `libnode.so.*` at ZIP root or under `server-linux/`.
-- Make sure AMP's instance user can read the ZIP and write the instance root. Run Update again after a failed transfer; failed imports restore the prior runtime files.
+- Make sure AMP's instance user can read the ZIP and write the instance root. Failed imports restore the prior runtime files from `backups/arcanemp-runtime/`; choose **Rollback ArcaneMP runtime** for an explicit prior-version rollback.
+
+## Update action is refused or no version information appears
+
+- Stop the ArcaneMP instance before installing or rolling back runtime/framework files. Starts and updates are serialized per AMP instance.
+- For **Update Foundations**, keep Foundations enabled and first start the imported ArcaneMP runtime in vanilla mode so its local information API can identify the exact binary/API versions. The action refuses unsupported API/runtime combinations.
+- Only releases with a checked-in complete resource catalog and digest are offered. A newly published upstream GitHub tag is not automatically treated as compatible.
+- For an interrupted update, AMP start/update automatically attempts journal recovery. If the journal or backup is missing or unsafe, the helper stops without deleting files; preserve the instance and inspect `.arcanemp-update-journal.json` and the referenced `backups/` folder before manual recovery.
+- The selector must be saved before clicking the built-in **Status → Update** action. Check AMP update output and the instance console for each step and error.
+- If an operation reports a stale/malformed `.arcanemp-update.lock`, confirm the instance is stopped and no ArcaneMP/helper process is running before removing the stale lock as the instance owner. Never delete an active lock.
 
 ## Start exits before ArcaneMP starts
 
@@ -61,7 +71,7 @@ Use the AMP instance console and Update output first. Do not paste server tokens
 
 - Stop the instance before changing framework resources. Disabling parks active `hmp-*` directories in `foundations-disabled/`; it should not remove player data, database contents, custom resources, or config files.
 - If re-enable reports both active and parked copies of a resource, stop and compare the copies before moving either. Do not delete the only copy. Disabled per-resource modules stay under `foundations-disabled/` outside loader discovery.
-- Rollback restores code only. It does not reverse database migrations. Restore the matching pre-update SQL backup when schema rollback is required.
+- Select **Rollback Foundations code** in **Server & Framework Updates**, save, and click **Status → Update**. Rollback restores code only. It does not reverse database migrations. Restore the matching pre-update SQL backup when schema rollback is required.
 - Keep automatic updates off while using an older code version, select the matching version, then run AMP Update to record fresh compatibility validation.
 
 ## AMP console does not accept commands or stop gracefully

@@ -1,5 +1,21 @@
 [
   {
+    "DisplayName": "Update operation",
+    "Description": "Select an operation, save settings, then use AMP's normal Status > Update action. AMP Generic Module templates do not expose supported custom per-template action buttons. Check console output for detected versions and results.",
+    "FieldName": "UpdateAction",
+    "InputType": "enum",
+    "Category": "Server & Framework Updates",
+    "EnumValues": {
+      "Check versions and compatibility": "check-updates",
+      "Validate / reconcile settings": "reconcile",
+      "Install / Update ArcaneMP from uploaded ZIP": "install-update-server",
+      "Rollback ArcaneMP runtime": "rollback-server",
+      "Update Foundations": "update-foundations",
+      "Rollback Foundations code": "rollback-foundations"
+    },
+    "DefaultValue": "reconcile"
+  },
+  {
     "DisplayName": "Enable Foundations",
     "Description": "Off by default. When off, no database settings are required and vanilla ArcaneMP or standalone custom resources can run.",
     "FieldName": "EnableFoundations",
@@ -28,7 +44,7 @@
     "Description": "On AMP Update, update the installed pack to the selected pinned release. Database migrations are forward-only; take and retain backups.",
     "FieldName": "AutoUpdateFoundations",
     "InputType": "checkbox",
-    "Category": "Framework Settings",
+    "Category": "Server & Framework Updates",
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -91,7 +107,7 @@
     "Description": "Create a local mysqldump backup before an automatic Foundations pack update. Requires mysqldump on the AMP host and sufficient free disk space.",
     "FieldName": "BackupDatabaseBeforeUpdates",
     "InputType": "checkbox",
-    "Category": "Framework Settings",
+    "Category": "Server & Framework Updates",
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -99,11 +115,19 @@
     "DefaultValue": "1"
   },
   {
-    "DisplayName": "Manual ArcaneMP Linux archive path",
-    "Description": "Optional path to an operator-uploaded official Linux server ZIP. The helper validates contents and imports atomically on AMP Update. Clear this after import. The archive is never downloaded by this template.",
+    "DisplayName": "Uploaded ArcaneMP Linux ZIP path",
+    "Description": "Path inside this AMP instance to the official server-linux ZIP uploaded with AMP File Manager. Select Install / Update ArcaneMP above, save, then click Status > Update. The uploaded archive is never executed or downloaded by this template.",
     "FieldName": "ImportArchivePath",
     "InputType": "text",
-    "Category": "Installation",
+    "Category": "Server & Framework Updates",
+    "DefaultValue": ""
+  },
+  {
+    "DisplayName": "Uploaded ArcaneMP ZIP SHA-256",
+    "Description": "Optional checksum copied from an official ArcaneMP announcement. When supplied, the import is rejected unless all 64 hexadecimal characters match.",
+    "FieldName": "ImportArchiveSHA256",
+    "InputType": "text",
+    "Category": "Server & Framework Updates",
     "DefaultValue": ""
   },
   {
@@ -159,7 +183,7 @@
     "Description": "Automatic chooses only a release with a pinned manifest catalog and verified compatibility metadata. Currently v0.12.0 is the only supported catalog entry.",
     "FieldName": "FoundationsVersion",
     "InputType": "enum",
-    "Category": "Framework Settings",
+    "Category": "Server & Framework Updates",
     "EnumValues": {
       "Automatic": "auto",
       "v0.12.0": "v0.12.0"

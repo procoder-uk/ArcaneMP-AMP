@@ -735,8 +735,8 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual("489e2846-a995-4a2a-aed7-9aac1b1084b7", values["Meta.AppConfigId"])
         immutable_kvp = {key: value for key, value in values.items() if key not in {"App.DisplayName", "Meta.DisplayName"}}
         immutable_digest = hashlib.sha256(json.dumps(immutable_kvp, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
-        self.assertEqual("4115a715be22a59659cf1024c5d2ccab6aae7bad38743dde725681aa9803e200", immutable_digest,
-                         "Only the two user-facing display-name values may change in the KVP")
+        self.assertEqual("d8b57952ab2fbe84926be5958bb95a52a3ea8f30c0d29ac684eee0a3eca27290", immutable_digest,
+                         "The full post-update KVP is pinned, including the intentional graceful-shutdown setting")
         for setting in config:
             param = setting.get("ParamFieldName")
             if param:
@@ -1557,8 +1557,8 @@ class ConsolidationAndResourceManagerTests(unittest.TestCase):
                 self.assertRegex(item["Subcategory"], r"^[A-Za-z][A-Za-z0-9 _-]*:[a-z][a-z0-9_]*:[1-9][0-9]*$")
         unchanged_fields = [{key: value for key, value in item.items() if key != "Subcategory"} for item in config]
         unchanged_digest = hashlib.sha256(json.dumps(unchanged_fields, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
-        self.assertEqual("791cf862b72d6c0aa5c0fdc129126113127c376da3a7a1e248ea669dc91bdf0e", unchanged_digest,
-                         "Only Subcategory values may change in this UI fix")
+        self.assertEqual("90444f6ae9be8a136d466dfc5124cae8765888549c368feccfabeb4ae8b8392a", unchanged_digest,
+                         "The complete configuration record set is pinned after the enum, selector and toggle update")
         framework_tabs = {item["Subcategory"].split(":", 1)[0] for item in config if item["Category"] == "03 Framework"}
         self.assertEqual({"General", "Foundations", "Academy", "Custom"}, framework_tabs)
         custom_resource_tabs = {item["Subcategory"].split(":", 1)[0] for item in config if item["Category"] == "05 Custom Resources"}

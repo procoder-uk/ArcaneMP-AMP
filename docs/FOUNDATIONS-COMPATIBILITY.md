@@ -123,3 +123,7 @@ Automated tests validate configuration rendering, dependency and cycle rules, cu
 
 
 
+
+## Applying Foundations settings
+
+Enable Foundations, keep its verified version pin, save, choose **Apply Configuration** and run AMP Status → Update. New configurations have Auto Install enabled; the master Foundations toggle remains off by default. Turning Foundations off parks manager-owned code and preserves its files/configuration/data. Mixed activation with Academy remains blocked pending compatibility review.

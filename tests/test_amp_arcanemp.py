@@ -726,9 +726,16 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual("01 Getting Started", next(setting["Category"] for setting in config))
         self.assertEqual("server.json", meta[0]["ConfigFile"])
         self.assertEqual("", repository["prefix"])
+        self.assertEqual("f98d7fc7-0124-41b3-9884-04cdab15ad29", repository["id"])
         kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
         values = dict(line.split("=", 1) for line in kvp.splitlines() if "=" in line and not line.startswith("#"))
-        self.assertEqual("ArcaneMP - Hogwarts Legacy Multiplayer", values["Meta.DisplayName"])
+        self.assertEqual("Hogwarts Legacy MP", values["App.DisplayName"])
+        self.assertEqual("Hogwarts Legacy MP", values["Meta.DisplayName"])
+        self.assertEqual("489e2846-a995-4a2a-aed7-9aac1b1084b7", values["Meta.AppConfigId"])
+        immutable_kvp = {key: value for key, value in values.items() if key not in {"App.DisplayName", "Meta.DisplayName"}}
+        immutable_digest = hashlib.sha256(json.dumps(immutable_kvp, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+        self.assertEqual("4115a715be22a59659cf1024c5d2ccab6aae7bad38743dde725681aa9803e200", immutable_digest,
+                         "Only the two user-facing display-name values may change in the KVP")
         for setting in config:
             param = setting.get("ParamFieldName")
             if param:

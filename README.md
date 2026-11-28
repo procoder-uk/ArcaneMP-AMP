@@ -1,6 +1,6 @@
-# ArcaneMP AMP Generic Module
+# Hogwarts Legacy MP AMP Generic Module
 
-A custom [CubeCoders AMP](https://cubecoders.com/AMP) Generic Module template for running the official ArcaneMP dedicated server on Linux, with optional HMP Foundations, audited Eternal Academy RP source support, and an instance-local manager for reviewed custom resources.
+A custom [CubeCoders AMP](https://cubecoders.com/AMP) Generic Module template for **Hogwarts Legacy MP**, powered by the official ArcaneMP dedicated server on Linux. It includes optional HMP Foundations, audited Eternal Academy RP source support, and an instance-local manager for reviewed custom resources.
 
 > **Support boundary:** Linux x86-64 is the only platform configured by this template. ArcaneMP 1.15.1 has previously been installed and started on AMP 2.8.0.10 Proteus; this repository's automated tests do not replace repeatable live AMP/ArcaneMP compatibility testing. Windows is not supported by this template. Mixture mode is intentionally blocked. No ArcaneMP server binaries are included or downloaded here.
 

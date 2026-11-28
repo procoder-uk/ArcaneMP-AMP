@@ -1,4 +1,4 @@
-App.DisplayName=ArcaneMP (Hogwarts Legacy)
+App.DisplayName=Hogwarts Legacy MP
 App.RootDir=./GenericApplication/
 App.BaseDirectory=./GenericApplication/
 App.WorkingDir=.
@@ -17,7 +17,7 @@ App.MaxUsers=128
 App.AdminMethod=STDIO
 App.UpdateSources=@IncludeJson[arcanempupdates.json]
 Console.AppReadyRegex=^.*Server successfully started.*$
-Meta.DisplayName=ArcaneMP - Hogwarts Legacy Multiplayer
+Meta.DisplayName=Hogwarts Legacy MP
 Meta.Description=Linux x86-64 Generic Module for the ArcaneMP Hogwarts Legacy multiplayer server, with optional HMP Foundations and standalone custom resource support.
 Meta.OS=Linux
 Meta.AarchSupport=NotSupported

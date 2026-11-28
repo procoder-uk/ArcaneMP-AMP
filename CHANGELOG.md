@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Rename the user-facing AMP application and Create Instance template to **Hogwarts Legacy MP** while retaining ArcaneMP as the underlying server software.
 - Populate AMP-supported subcategories for Getting Started, Database and Arcane Admin so their single-tab settings render. Use verified Material icon identifiers and numeric subcategory ordering; preserve all 160 field records and runtime metadata.
 - Follow Academy's upstream rename to `Reissmc/ArcaneMP-Academy`. Verified the existing pinned commit is present, updated the immutable archive URL/root, and added update discovery against the renamed repository. Compared the reviewed pin with the observed head: seven new resource manifests, existing package manifests unchanged, but source/data changes remain unreviewed. No license was found at either tree; authorization and the `academy-management` block remain.
 - Complete the next custom-resource manager phase: discover multiple real ArcaneMP resources in public GitHub repositories; register one exact module at a time; inspect and explicitly approve a source pinned to a full commit and archive SHA-256; install/update with backup, dependency validation and journaled rollback; safely remove code into backups; and validate/apply only metadata-declared custom configuration while preserving unknown keys and redacting sensitive values.
@@ -65,7 +66,7 @@
 - Verify embedded Node.js in the imported Linux runtime and validate official Foundations resource manifests and client assets before startup.
 - Seed missing upstream resource configuration examples without overwriting existing files; retain configs/player data/database tables when disabling resources.
 - Add staged compatibility, resource dependency, replacement, data preservation, and pinned archive integrity tests and expand the OVH deployment/troubleshooting docs.
-- Clear the repository display prefix so AMP shows **ArcaneMP - Hogwarts Legacy Multiplayer** without the extra `ArcaneMP /` label; add a regression check for the manifest prefix and display name.
+- Clear the repository display prefix so AMP shows one template name without a duplicate repository label; add a regression check for the manifest prefix and display name.
 - Add the mandatory AMP Generic Module description and display-image metadata, complete the current metadata defaults, and use the current `Linux` OS value.
 - Complete the ArcaneMP `server.json` seed with the required `map` field and repair older instance configs by adding missing required defaults without overwriting existing values.
 - Replace the legacy single-port declaration with AMP's current `Ports` manifest using a configurable `ServerPort` reserved for TCP and UDP.

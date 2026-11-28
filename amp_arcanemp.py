@@ -163,24 +163,30 @@ def academy_replacement_sources(root: Path, selected: set[str]) -> dict[str, Pat
 
 
 def validate_framework_selection() -> str:
-    selected = os.environ.get("HMP_AMP_FRAMEWORK_SELECTION", "vanilla").strip().lower()
-    if selected not in {"vanilla", "foundations", "academy", "custom", "mixture"}:
-        raise IntegrationError("Framework selection must be Vanilla, HMP Foundations, Eternal Academy RP, Custom Resources, or Mixture (Experimental)")
-    if selected == "mixture":
-        raise IntegrationError("Mixture mode is experimental and blocked: no cross-framework resource combination has passed dependency, client-asset, API, and live compatibility review")
+    """Derive the active mode from independent component toggles.
+
+    FrameworkSelection remains mapped for existing instances but is no longer an
+    independently editable source of truth. Old selector values are intentionally
+    not allowed to silently re-enable a component that an operator disabled.
+    """
+    legacy = os.environ.get("HMP_AMP_FRAMEWORK_SELECTION", "").strip().lower()
+    custom = flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", False)
+    if legacy in {"mixture", "mixture (experimental)"} and not (
+        foundations_enabled() or academy_enabled() or custom
+    ):
+        raise IntegrationError("Legacy Mixture mode remains blocked: no cross-framework resource combination has passed compatibility review")
     hmp, academy = foundations_enabled(), academy_enabled()
     if hmp and academy:
-        raise IntegrationError("HMP Foundations and Eternal Academy RP cannot be active at the same time; no resources were changed")
-    if hmp and selected != "foundations":
-        raise IntegrationError("Enable Foundations is on but the new framework selector is not HMP Foundations. For an existing installation, select HMP Foundations before Update; no files or data were changed.")
-    if academy and selected != "academy":
-        raise IntegrationError("Enable Eternal Academy RP is on but the framework selector is not Eternal Academy RP; no resources were changed")
+        raise IntegrationError("HMP Foundations and ArcaneMP Academy cannot both be active: no mixed resource set has passed compatibility review; disable one component before applying settings")
     if academy and not flag("HMP_AMP_ACADEMY_SOURCE_AUTHORIZED"):
         raise IntegrationError("Academy installation is blocked until you confirm separate authorization for its unlicensed upstream source")
-    if selected == "custom" and not flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True):
-        raise IntegrationError("Custom Resources is selected but Enable standalone custom resources is off")
-    return selected
-
+    if hmp:
+        return "foundations"
+    if academy:
+        return "academy"
+    if custom:
+        return "custom"
+    return "vanilla"
 
 def foundation_resource_map() -> dict[str, dict]:
     return {item["name"]: item for item in foundations_catalog()["resources"]}
@@ -1505,7 +1511,7 @@ def install_academy(root: Path) -> None:
             sync_academy_state(root, True, selected)
             validate_academy_resources(root, selected)
             transaction.unlink(missing_ok=True)
-            validate_resources(root, False, flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True))
+            validate_resources(root, False, flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", False))
             print(f"Installed selected Academy source resources from immutable commit {catalog['sourceCommit']}. Personal data and resource data from the source archive were excluded; current instance JSON/data was preserved. Runtime API compatibility remains unverified.")
         except Exception:
             transaction = update_journal_path(root)
@@ -2688,6 +2694,75 @@ def update_server_config(root: Path) -> None:
 
 
 UPDATE_ACTIONS = {"reconcile", "check-updates", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations", "check-database", "backup-database", "check-academy", "install-academy", "rollback-academy", "check-custom-resources", "install-uploaded-resources", "reconcile-custom-resources", "register-custom-resource", "inspect-custom-repository", "inspect-custom-resource", "approve-custom-resource", "install-custom-resource", "update-custom-resource", "rollback-custom-resource", "remove-custom-resource-code", "remove-custom-resource-registration", "discover-custom-config", "validate-custom-config", "apply-custom-config"}
+
+LEGACY_UPDATE_ACTION_LABELS = {
+    "Check versions and compatibility": "check-updates",
+    "Validate / reconcile settings": "reconcile",
+    "Install / Update ArcaneMP from uploaded ZIP": "install-update-server",
+    "Rollback ArcaneMP runtime": "rollback-server",
+    "Update Foundations": "update-foundations",
+    "Rollback Foundations code": "rollback-foundations",
+    "Validate database connection": "check-database",
+    "Back up database now": "backup-database",
+    "Install / Update Eternal Academy RP": "install-academy",
+    "Rollback Eternal Academy RP": "rollback-academy",
+    "Validate Academy selection": "check-academy",
+    "Check custom resource registry": "check-custom-resources",
+    "Install approved uploaded resources": "install-uploaded-resources",
+    "Reconcile custom resource enablement": "reconcile-custom-resources",
+    "Register custom resource": "register-custom-resource",
+    "Inspect GitHub repository resources": "inspect-custom-repository",
+    "Inspect registered source": "inspect-custom-resource",
+    "Approve reviewed source": "approve-custom-resource",
+    "Install approved custom resource": "install-custom-resource",
+    "Update approved custom resource": "update-custom-resource",
+    "Rollback custom resource code": "rollback-custom-resource",
+    "Remove custom resource code to backup": "remove-custom-resource-code",
+    "Remove custom resource registration": "remove-custom-resource-registration",
+    "Discover custom configuration": "discover-custom-config",
+    "Validate custom configuration": "validate-custom-config",
+    "Apply custom configuration": "apply-custom-config"
+}
+UPDATE_ACTION_LABELS = {
+    "Check for Updates": "check-updates",
+    "Apply Configuration": "reconcile",
+    "Install or Update ArcaneMP": "install-update-server",
+    "Rollback ArcaneMP runtime": "rollback-server",
+    "Update Foundations": "update-foundations",
+    "Rollback Foundations code": "rollback-foundations",
+    "Validate database connection": "check-database",
+    "Back up database now": "backup-database",
+    "Install / Update Eternal Academy RP": "install-academy",
+    "Rollback Eternal Academy RP": "rollback-academy",
+    "Validate Academy selection": "check-academy",
+    "Check custom resource registry": "check-custom-resources",
+    "Install approved uploaded resources": "install-uploaded-resources",
+    "Reconcile custom resource enablement": "reconcile-custom-resources",
+    "Register custom resource": "register-custom-resource",
+    "Inspect GitHub repository resources": "inspect-custom-repository",
+    "Inspect registered source": "inspect-custom-resource",
+    "Approve reviewed source": "approve-custom-resource",
+    "Install approved custom resource": "install-custom-resource",
+    "Update approved custom resource": "update-custom-resource",
+    "Rollback custom resource code": "rollback-custom-resource",
+    "Remove custom resource code to backup": "remove-custom-resource-code",
+    "Remove custom resource registration": "remove-custom-resource-registration",
+    "Discover custom configuration": "discover-custom-config",
+    "Validate custom configuration": "validate-custom-config",
+    "Apply custom configuration": "apply-custom-config"
+}
+
+
+def normalize_update_action(action: str) -> str:
+    """Accept canonical IDs and exact labels persisted by the earlier reversed AMP enum."""
+    if action in UPDATE_ACTIONS:
+        return action
+    legacy = LEGACY_UPDATE_ACTION_LABELS.get(action) or UPDATE_ACTION_LABELS.get(action)
+    if legacy in UPDATE_ACTIONS:
+        print(f"[ArcaneMP AMP] Normalized known UpdateAction label {action!r} to {legacy!r}.", flush=True)
+        return legacy
+    raise IntegrationError(f"Unknown update operation {action!r}; select a supported operation in AMP and save before retrying")
+
 
 
 def uploaded_server_archive(root: Path) -> Path:
@@ -4064,6 +4139,7 @@ def report_update_status(root: Path) -> None:
 
 def update_action(root: Path, action: str) -> None:
 
+    action = normalize_update_action(action)
     if action not in UPDATE_ACTIONS:
         raise IntegrationError(f"Unknown update operation {action!r}")
     prepare_directories(root)
@@ -4264,6 +4340,18 @@ def reconcile(root: Path) -> None:
         print("Foundations status: Disabled (vanilla ArcaneMP mode); no database configuration is required.")
     if academy_is_enabled:
         selected_academy = requested_academy_resources()
+        academy_state = read_state(root)
+        academy_owned = set(academy_state.get("academy_managed_resources", [])) & set(academy_resource_map())
+        preexisting_unowned = {
+            name for name in selected_academy - academy_owned
+            if (root / "resources" / name).exists() or (root / "academy-disabled" / name).exists()
+        }
+        if preexisting_unowned:
+            raise IntegrationError("Apply Configuration will not overwrite unowned Academy resource directories: " + ", ".join(sorted(preexisting_unowned)))
+        missing_academy = selected_academy - academy_owned
+        if missing_academy:
+            print("Academy resources are not installed; installing only the selected resources from the reviewed immutable commit.", flush=True)
+            install_academy(root)
         sync_academy_state(root, True, selected_academy)
         validate_academy_resources(root, selected_academy)
         print(f"Academy status: {len(selected_academy)} selected module(s) from pinned commit {academy_catalog()['sourceCommit']}; static dependencies checked, ArcaneMP runtime compatibility remains unverified.")
@@ -4273,6 +4361,31 @@ def reconcile(root: Path) -> None:
             print("Academy selected but disabled; no Academy resources are activated. Enable Eternal Academy RP only after installation and validation.")
     validate_resources(root, foundations_enabled, flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True))
     print("AMP ArcaneMP update reconciliation complete.")
+
+
+def _signal_arcane_process(child: subprocess.Popen, signum: int) -> None:
+    """Forward AMP shutdown signals to the isolated ArcaneMP process group."""
+    if child.poll() is not None:
+        return
+    try:
+        if os.name == "posix" and child.pid:
+            os.killpg(child.pid, signum)
+        else:
+            child.send_signal(signum)
+    except ProcessLookupError:
+        pass
+
+
+def validate_arcane_exit(return_code: int, forced_kill: bool = False) -> None:
+    """Accept only normal exits or ArcaneMP's documented graceful signal exits."""
+    if forced_kill or return_code == -signal.SIGKILL:
+        raise IntegrationError("ArcaneMP required SIGKILL after its graceful shutdown window; this is a forced termination, not a successful stop")
+    if return_code == 0:
+        return
+    if return_code in {-signal.SIGTERM, -signal.SIGINT}:
+        print(f"[ArcaneMP AMP] ArcaneMP handled graceful shutdown signal {-return_code}.", flush=True)
+        return
+    raise IntegrationError(f"ArcaneMP exited unexpectedly with status {return_code}")
 
 
 def _run_server_process(root: Path) -> None:
@@ -4331,10 +4444,18 @@ def _run_server_process(root: Path) -> None:
     # Generic Module console. Pass stdin through for server console commands.
     child = subprocess.Popen([str(binary)], cwd=root, env=env, stdin=sys.stdin,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                             text=True, encoding="utf-8", errors="replace", bufsize=1)
+                             text=True, encoding="utf-8", errors="replace", bufsize=1,
+                             start_new_session=(os.name == "posix"))
     ready = False
-    previous_sigterm = signal.getsignal(signal.SIGTERM)
-    signal.signal(signal.SIGTERM, lambda _signum, _frame: child.terminate() if child.poll() is None else None)
+    forced_kill = False
+    return_code: int | None = None
+    previous_handlers = {sig: signal.getsignal(sig) for sig in (signal.SIGTERM, signal.SIGINT)}
+
+    def forward_shutdown(signum, _frame):
+        _signal_arcane_process(child, signum)
+
+    for sig in previous_handlers:
+        signal.signal(sig, forward_shutdown)
     try:
         assert child.stdout is not None
         for line in child.stdout:
@@ -4363,21 +4484,20 @@ def _run_server_process(root: Path) -> None:
                     else:
                         print(f"[ArcaneMP AMP] WARNING: runtime API detection failed: {exc}", file=sys.stderr, flush=True)
         return_code = child.wait()
-    except KeyboardInterrupt:
-        child.terminate()
-        return_code = child.wait(timeout=15)
     finally:
-        signal.signal(signal.SIGTERM, previous_sigterm)
+        for sig, previous in previous_handlers.items():
+            signal.signal(sig, previous)
         if child.poll() is None:
-            child.terminate()
+            _signal_arcane_process(child, signal.SIGTERM)
             try:
-                child.wait(timeout=15)
+                child.wait(timeout=30)
             except subprocess.TimeoutExpired:
-
-                child.kill()
+                forced_kill = True
+                _signal_arcane_process(child, signal.SIGKILL)
                 child.wait()
-    if return_code:
-        raise IntegrationError(f"ArcaneMP exited with status {return_code}")
+    if return_code is None:
+        return_code = child.wait()
+    validate_arcane_exit(return_code, forced_kill)
 
 
 def run_server(root: Path) -> None:

@@ -1343,6 +1343,49 @@ class TemplateTests(unittest.TestCase):
                     amp.update_server_config(root)
             self.assertEqual(original, json.loads(path.read_text()))
 
+    def test_server_identity_apply_preserves_existing_name_metadata_without_claiming_support(self):
+        manifest = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
+        getting_started = [item for item in manifest if item["Category"] == "01 Getting Started"]
+        self.assertNotIn("ServerName", {item["FieldName"] for item in getting_started})
+        kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
+        settings = dict(line.split("=", 1) for line in kvp.splitlines() if "=" in line and not line.startswith("#"))
+        environment = json.loads(settings["App.EnvironmentVariables"])
+        self.assertNotIn("HMP_AMP_SERVER_NAME", environment)
+
+        original = {
+            "host": "0.0.0.0", "port": 27015, "map": "", "maxplayers": 32,
+            "server-token": "existing-token", "password": "",
+            "package-secret": "existing-package-secret",
+            "name": "Operator-maintained metadata",
+            "server-name": "Legacy custom field",
+            "description": "Keep this unrelated value",
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / "server.json"
+            path.write_text(json.dumps(original), encoding="utf-8")
+            values = {
+                "HMP_AMP_APPLY_SERVER_SETTINGS": "1",
+                "HMP_AMP_SERVER_HOST": "127.0.0.1",
+                "HMP_AMP_MAX_PLAYERS": "40",
+                "HMP_AMP_SERVER_TOKEN": "new-private-token",
+                "HMP_AMP_JOIN_PASSWORD": "",
+                "HMP_AMP_SERVER_PORT": "28015",
+            }
+            with patch.dict(os.environ, values, clear=False):
+                amp.update_server_config(root)
+            updated = json.loads(path.read_text(encoding="utf-8"))
+
+        self.assertEqual("Operator-maintained metadata", updated["name"])
+        self.assertEqual("Legacy custom field", updated["server-name"])
+        self.assertEqual("Keep this unrelated value", updated["description"])
+        self.assertEqual("existing-package-secret", updated["package-secret"])
+        self.assertEqual("127.0.0.1", updated["host"])
+        self.assertEqual(28015, updated["port"])
+        self.assertEqual(40, updated["maxplayers"])
+        self.assertEqual("new-private-token", updated["server-token"])
+        self.assertNotIn("new-private-token", str(updated))
+
     def test_vanilla_launch_does_not_check_database(self):
 
         with tempfile.TemporaryDirectory() as temp:

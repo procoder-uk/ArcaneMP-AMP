@@ -31,6 +31,12 @@ The same one-page **01 Getting Started** category contains bind address, player 
 
 To list publicly, register the server from the [MafiaHub website](https://mafiahub.dev/) dashboard, create its server entry, and use the issued key as **MafiaHub Masterlist / Server Push Key**. Leave it blank for an unlisted direct-connect server. The masterlist key maps to `server.json → server-token`; `package-secret` derives a client resource package key and is separate. No separate heartbeat process is needed.
 
+### Server name and listing metadata
+
+ArcaneMP's [official configuration reference](https://docs.arcane.mp/guides/hosting-a-server/configuration/) says it lists every supported `server.json` key and command-line flag. It defines no server-name property, name override flag, description, tags, language, website, Discord invite, icon/banner, or visibility key. The [official masterlist guide](https://github.com/arcane-mp/hosting/blob/main/MASTERLIST.md) says the running server announces a name, address, port, and player count, but does not document how an operator changes that announced name. The server's information API exposes `mod_name` and `mod_slug`; these are not documented as writable server identity settings.
+
+Therefore AMP currently has no supported control for the public-facing server name, including the requested new-instance default. Do not add a guessed `server-name` or `name` property: ArcaneMP documents that unknown top-level keys are ignored. Existing manually maintained JSON keys remain preserved by the helper, but their presence does not establish that ArcaneMP uses them. For listing visibility, the supported behavior is a registered `server-token` for public announcements or an empty token for an unlisted server. MafiaHub marketing references region in public listings, but no documented configuration key or write API for setting region was found.
+
 ## Connect and validate
 
 Read the server port from AMP's allocation and `server.json`. For public play, ArcaneMP requires that game port reachable over both UDP and TCP (TCP serves resource packages and the information API). Only open that port in UFW/OVH when you deliberately want public player access. Do not expose database or AMP administration ports as part of this guide. Test from an external player client using a matching ArcaneMP release; validate server start/ready output and a real join. AMP unit tests cannot verify player connectivity.

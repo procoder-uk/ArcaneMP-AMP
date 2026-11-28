@@ -39,6 +39,10 @@ The AMP Generic Module manifest has no documented shared field bindings, generat
 6. In **01 Getting Started**, set the archive path if needed, optionally set the official SHA-256, select **Install / Update ArcaneMP from uploaded ZIP**, save, and click **Status → Update**.
 7. Select **Validate / reconcile settings**, save, and click **Status → Update**. Inspect output, then start the instance.
 
+## ArcaneMP Server Identity
+
+The AMP identity controls map only to documented ArcaneMP settings: `host`, `port`, `maxplayers`, `server-token`, and `password`. The allocated AMP port is synchronized; existing `package-secret` and unrelated `server.json` properties are preserved. The official ArcaneMP configuration reference does not define a server-name property or command-line override, so this integration does not expose a misleading Server Name field or write an unsupported key. ArcaneMP announces a runtime-derived name to MafiaHub, but its documented hosting flow provides no supported name override. Description, tags, language, website, Discord invite, icon/banner, region controls, and a separate visibility property are likewise not configurable through the documented server schema. An empty `server-token` leaves a server unlisted; registering a key enables public masterlist announcements.
+
 See [Getting Started and runtime install](docs/GETTING-STARTED.md) and [controlled deployment](docs/DEPLOYMENT-OVH.md).
 
 ## Frameworks

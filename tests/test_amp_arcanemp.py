@@ -721,7 +721,7 @@ class TemplateTests(unittest.TestCase):
         self.assertTrue(framework)
         self.assertEqual("0", framework[0]["DefaultValue"])
         self.assertEqual("03 Framework", framework[0]["Category"])
-        self.assertEqual("Foundations:extension:2", framework[0]["Subcategory"])
+        self.assertEqual("Foundation:extension:2", framework[0]["Subcategory"])
         categories = {setting.get("Category") for setting in config}
         self.assertEqual({"01 Getting Started", "02 Database", "03 Framework", "04 Arcane Admin", "05 Custom Resources"}, categories)
         self.assertEqual("01 Getting Started", next(setting["Category"] for setting in config))
@@ -744,11 +744,11 @@ class TemplateTests(unittest.TestCase):
     def test_foundations_settings_use_one_framework_tab_and_preserve_controls(self):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
         catalog = amp.foundations_catalog()
-        foundation_settings = [setting for setting in config if setting["Category"] == "03 Framework" and setting.get("Subcategory", "").startswith("Foundations:")]
+        foundation_settings = [setting for setting in config if setting["Category"] == "03 Framework" and setting.get("Subcategory", "").startswith("Foundation:")]
         self.assertTrue(foundation_settings)
-        self.assertEqual({"Foundations:extension:2"}, {setting["Subcategory"] for setting in foundation_settings})
+        self.assertEqual({"Foundation:extension:2"}, {setting["Subcategory"] for setting in foundation_settings})
         master_toggle = next(setting for setting in foundation_settings if setting["FieldName"] == "EnableFoundations")
-        self.assertEqual("Foundations:extension:2", master_toggle["Subcategory"])
+        self.assertEqual("Foundation:extension:2", master_toggle["Subcategory"])
         self.assertIs(master_toggle["Hidden"], True)
         self.assertEqual("0", master_toggle["DefaultValue"])
 
@@ -778,8 +778,8 @@ class TemplateTests(unittest.TestCase):
         }
         for field_name, default_value in expected_defaults.items():
             self.assertEqual(default_value, by_name[field_name]["DefaultValue"], field_name)
-        self.assertEqual("Foundations:extension:2", by_name["AutoUpdateFoundations"]["Subcategory"])
-        self.assertEqual("Foundations:extension:2", by_name["FoundationsVersion"]["Subcategory"])
+        self.assertEqual("Foundation:extension:2", by_name["AutoUpdateFoundations"]["Subcategory"])
+        self.assertEqual("Foundation:extension:2", by_name["FoundationsVersion"]["Subcategory"])
         by_all_names = {setting["FieldName"]: setting for setting in config}
         self.assertEqual("03 Framework", by_all_names["EnableCustomResources"]["Category"])
         self.assertEqual("0", by_all_names["EnableCustomResources"]["DefaultValue"])
@@ -967,7 +967,7 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual("1", by_name["BackupDatabaseBeforeUpdates"]["DefaultValue"])
         self.assertEqual("0", by_name["EnableDatabaseForCustomResources"]["DefaultValue"])
         self.assertEqual("03 Framework", by_name["Resource_hmp_mysql_Enabled"]["Category"])
-        self.assertEqual("Foundations:extension:2", by_name["Resource_hmp_mysql_Enabled"]["Subcategory"])
+        self.assertEqual("Foundation:extension:2", by_name["Resource_hmp_mysql_Enabled"]["Subcategory"])
 
     def test_database_setup_controls_are_mapped_and_update_operation_is_available(self):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
@@ -1113,7 +1113,7 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual("reconcile", action["DefaultValue"])
         self.assertEqual(amp.UPDATE_ACTIONS, set(action["EnumValues"]))
         self.assertEqual("General — Apply Configuration", next(iter(action["EnumValues"].values())))
-        groups = ["General", "ArcaneMP", "Frameworks", "Foundations", "Academy", "Custom Resources", "Database", "Recovery"]
+        groups = ["General", "ArcaneMP", "Frameworks", "Foundation", "Academy", "Custom Resources", "Database", "Recovery"]
         displayed_groups = [next(group for group in groups if label.startswith(group + " — ")) for label in action["EnumValues"].values()]
         self.assertEqual(sorted(displayed_groups, key=groups.index), displayed_groups)
         helper_source = Path("amp_arcanemp.py").read_text(encoding="utf-8").split("def _update_action_impl", 1)[1]
@@ -1518,7 +1518,7 @@ class ConsolidationAndResourceManagerTests(unittest.TestCase):
         unchanged_digest = hashlib.sha256(json.dumps(unchanged_fields, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
         self.assertEqual("vanilla", next(item["DefaultValue"] for item in config if item["FieldName"] == "FrameworkSelection"))
         framework_tabs = {item["Subcategory"].split(":", 1)[0] for item in config if item["Category"] == "03 Framework"}
-        self.assertEqual({"Install", "Foundations", "Academy", "Custom"}, framework_tabs)
+        self.assertEqual({"Install", "Foundation", "Academy", "Custom"}, framework_tabs)
         custom_resource_tabs = {item["Subcategory"].split(":", 1)[0] for item in config if item["Category"] == "05 Custom Resources"}
         self.assertEqual({"General", "Registration", "Source"}, custom_resource_tabs)
         self.assertEqual("05 Custom Resources", next(item["Category"] for item in config if item["FieldName"] == "ReviewCustomResourceCode"))
@@ -1817,10 +1817,12 @@ class ConsolidationAndResourceManagerTests(unittest.TestCase):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
         framework = [field for field in config if field["Category"] == "03 Framework"]
         tabs = {field["Subcategory"].split(":", 1)[0] for field in framework}
-        self.assertEqual({"Install", "Foundations", "Academy", "Custom"}, tabs)
+        self.assertEqual({"Install", "Foundation", "Academy", "Custom"}, tabs)
         mode = next(field for field in framework if field["FieldName"] == "FrameworkSelection")
         self.assertEqual("Install:settings:1", mode["Subcategory"])
         self.assertEqual("vanilla", mode["DefaultValue"])
+        self.assertEqual("Foundation", mode["EnumValues"]["foundations"])
+        self.assertEqual("Academy", mode["EnumValues"]["academy"])
         self.assertEqual({"vanilla", "foundations", "academy", "custom", "mixed"}, set(mode["EnumValues"]))
         for legacy in ("EnableFoundations", "EnableAcademy", "EnableCustomResources"):
             self.assertIs(next(field for field in config if field["FieldName"] == legacy)["Hidden"], True)

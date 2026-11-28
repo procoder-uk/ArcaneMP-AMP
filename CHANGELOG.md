@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+- Standardize AMP labels, maintenance operations, console output and documentation on Academy and Foundation. Advance the template configuration version to 3 for existing instances.
+
 - Complete the framework lifecycle in **Framework → Install**: a single Vanilla-default mode selector, explicit upgrade migration from hidden legacy toggles, Mixed component choices, automatic installation of missing approved packages, independent installed/active states, categorized maintenance operations, update-all, removals, Reset to Vanilla, server backups, and recoverable Factory Reset.
 - Add pairwise Mixed resource conflict checks for known duplicate character, inventory, interface/chat, administration, economy, world, progression and sorting providers. Document that passing the static matrix is not live multiplayer compatibility proof; retain the Academy security exclusion and unlicensed-source authorization.
-- Add operational recovery walkthroughs for Vanilla, Foundations, Academy, Custom, Mixed, installing both frameworks, switching, updating, removing, resetting and restoring. Status remains a snapshot in `resource-manager/status.json` and `resource-manager/STATUS.md` because AMP Generic Module does not document dynamic read-only fields.
+- Add operational recovery walkthroughs for Vanilla, Foundation, Academy, Custom, Mixed, installing both frameworks, switching, updating, removing, resetting and restoring. Status remains a snapshot in `resource-manager/status.json` and `resource-manager/STATUS.md` because AMP Generic Module does not document dynamic read-only fields.
 - Preserve existing database defaults, AMP instance identity and runtime integration. Add focused lifecycle regression coverage and retain the 97-test baseline before extending it.
 - Rename the user-facing AMP application and Create Instance template to **Hogwarts Legacy MP** while retaining ArcaneMP as the underlying server software.
 - Populate AMP-supported subcategories for Getting Started, Database, Framework and Arcane Admin so the requested tabs render. Use verified Material icon identifiers and numeric subcategory ordering; preserve existing field IDs and runtime metadata.
@@ -12,7 +14,7 @@
 - Complete the next custom-resource manager phase: discover multiple real ArcaneMP resources in public GitHub repositories; register one exact module at a time; inspect and explicitly approve a source pinned to a full commit and archive SHA-256; install/update with backup, dependency validation and journaled rollback; safely remove code into backups; and validate/apply only metadata-declared custom configuration while preserving unknown keys and redacting sensitive values.
 - Keep third-party source updates manual. GitHub checks report available refs but never install code; each commit/digest needs fresh review. Preserve existing registry selections, migrate schema v1 with a private backup, and clear old unbound approvals.
 - Add tests for GitHub archive inspection/install/update/rollback, multiple manifests, upload and registry migration, dependency safety, backup/data preservation, interrupted operations, custom configuration, AMP field/setting propagation, and the renamed Academy source.
-- Consolidate AMP configuration into five ordered, selector-safe categories with one-page Getting Started/Database pages and Framework tabs. Preserve existing field identifiers/defaults; add optional `PackageSecret` and move the existing Foundations admin bootstrap secret under Arcane Admin.
+- Consolidate AMP configuration into five ordered, selector-safe categories with one-page Getting Started/Database pages and Framework tabs. Preserve existing field identifiers/defaults; add optional `PackageSecret` and move the existing Foundation admin bootstrap secret under Arcane Admin.
 - Prepare instance directories and upload instructions safely on first Update. New Linux instances default to `uploads/server-linux.zip`; refreshing existing values does not replace an operator-configured path.
 - Accept the full official ArcaneMP release ZIP as well as a prepared Linux server ZIP, selecting only the Linux runtime subtree.
 - Add the initial per-instance custom-resource registry/status snapshots and uploaded archive support (superseded by the reviewed GitHub/upload manager above).
@@ -22,24 +24,24 @@
 - Increment `Meta.ConfigVersion` to 2 for the refreshed template config.
 - Repin all AMP FetchURL sources to the immutable commit containing this implementation, so refreshed instances receive the reviewed helper and catalogs.
 
-- Add first-position **Getting Started** settings for manual official runtime upload, bind/player/join values, MafiaHub listing key and a default-Vanilla framework selector; preserve existing setting identifiers and add a fail-closed migration message for existing Foundations instances.
+- Add first-position **Getting Started** settings for manual official runtime upload, bind/player/join values, MafiaHub listing key and a default-Vanilla framework selector; preserve existing setting identifiers and add a fail-closed migration message for existing Foundation instances.
 - Map token and join-password settings through the per-instance environment, write server identity only when the AMP setting is enabled, retain the `package-secret` and unrelated JSON values, and document that `server-name` is not an official ArcaneMP 1.15.1 key.
-- Add optional Eternal Academy RP support pinned to upstream commit `1b8043d52ce7eb81a5568ab0241c260a25970756`: 30 catalogued modular resources, default-off per-resource controls, inferred dependency validation, safe pinned archive extraction, custom replacement paths, per-instance code snapshots, non-destructive parking, rollback and console status.
+- Add optional Academy support pinned to upstream commit `1b8043d52ce7eb81a5568ab0241c260a25970756`: 30 catalogued modular resources, default-off per-resource controls, inferred dependency validation, safe pinned archive extraction, custom replacement paths, per-instance code snapshots, non-destructive parking, rollback and console status.
 - Exclude Academy legacy monolith `hogwarts-rp`, private/server data, resource data, backups and secret-like paths from source extraction. Preserve existing resource `data/` and JSON configuration on code update/rollback. Block `academy-management` because the audited source grants a hard-coded administrator, reads a host-specific secret file and refers to absent whitelist modules.
 - Gate Academy installation on explicit operator authorization because no source LICENSE or published releases were present. State clearly that static audit and manifest checks do not establish ArcaneMP API or live runtime compatibility; no Academy source or proprietary server binary is redistributed.
 - Add a pinned Academy catalog FetchURL stage, AMP update operations for Academy install/update, validation and rollback, and regression tests for framework exclusion, source pin/catalog, dependencies, unsafe archive paths/data exclusion, data preservation, setting mappings and server token/package-secret behavior.
-- Pin all four AMP update-source downloads to tested implementation commit `21014b670df17187da05a65e88937a421d32e2df`, so AMP retrieves the matching helper, server config seed, Foundations catalog and Academy catalog.
+- Pin all four AMP update-source downloads to tested implementation commit `21014b670df17187da05a65e88937a421d32e2df`, so AMP retrieves the matching helper, server config seed, Foundation catalog and Academy catalog.
 - Document supported AMP Generic Module field descriptions/subcategory tabs and the lack of a documented display-only panel/live readiness checklist; link setup and static launch-checklist guides from README and troubleshooting.
-- Add a separate **Database Setup** AMP category while retaining all original database field identifiers and defaults. Keep the `hmp-mysql` framework resource toggle in the Foundations page and preserve its internal Database Settings tab.
+- Add a separate **Database Setup** AMP category while retaining all original database field identifiers and defaults. Keep the `hmp-mysql` framework resource toggle in the Foundation page and preserve its internal Database Settings tab.
 - Add explicit database connection validation (`SELECT 1`) and manual private database/config backups through AMP's existing Update operation selector; retain automatic pre-update backups before framework code migrations.
-- Add a default-off database access opt-in for standalone custom resources in vanilla mode. The helper validates private endpoints, only passes MySQL environment settings when Foundations or the explicit opt-in is enabled, and does not require a DB in default vanilla mode.
+- Add a default-off database access opt-in for standalone custom resources in vanilla mode. The helper validates private endpoints, only passes MySQL environment settings when Foundation or the explicit opt-in is enabled, and does not require a DB in default vanilla mode.
 - Document that AMP does not natively provision databases/schemas/users, explain the separate official AMP MariaDB service template boundary, and provide private-service/container deployment, backup, restore and migration guidance without opening database ports publicly.
 - Add regression coverage for the single Database Setup category, stable field IDs/defaults, `hmp-mysql` category placement, validation/backup actions, least-exposure password handling, database opt-in propagation and unchanged vanilla DB-free launch.
-- Keep all Foundations database, resource, gamemode, and custom replacement controls under one **03 Framework → Foundations** tab, with the authoritative mode selector under **Install**. Preserve setting identifiers and document AMP's unsupported conditional visibility and collapsible groups.
+- Keep all Foundation database, resource, gamemode, and custom replacement controls under one **03 Framework → Foundation** tab, with the authoritative mode selector under **Install**. Preserve setting identifiers and document AMP's unsupported conditional visibility and collapsible groups.
 - Document the AMP 2.8 Generic Module `DeploymentTemplates/--main` refresh failure, preserve the repository and application identifiers, and add a metadata-consistency test. No template-side fix or `Meta.ConfigVersion` increment was made because public AMP documentation and the matching support report do not establish a safe cause or repair.
 - Rename the AMP settings category to **Server and Framework Updates** and add selector-safety tests for every category and field identifier.
 - Fix AMP custom-setting interpolation: use `{{SettingName}}` for Generic Module `AppSettings` in environment variables and update executable arguments, retain `$` only for built-in AMP values, and fail clearly when AMP passes unresolved placeholders or invalid booleans.
-- Add regression coverage for update-action selection, all Foundations toggles/replacements, empty optional fields, paths containing spaces, special-character database passwords, unresolved tokens, and launch/update setting propagation.
+- Add regression coverage for update-action selection, all Foundation toggles/replacements, empty optional fields, paths containing spaces, special-character database passwords, unresolved tokens, and launch/update setting propagation.
 - Fix Academy rollback status reporting and correct CI assertions for the migrated Custom Resources setting, ordered Getting Started tabs, source-license wording, and failed-update test environment.
 - Repin the three AMP FetchURL source files to the immutable commit containing the corrected helper and configuration.
 - Fix the underlying AMP directory composition by using literal instance-relative `./GenericApplication/` for `App.RootDir` and `App.BaseDirectory`, and omitting `UpdateSourceTarget` so FetchURL writes directly to RootDir. Remove redundant slashes from `FullBaseDir` script arguments and model AMP's root + target + URL basename behavior in regression tests.
@@ -47,27 +49,27 @@
 ## 0.1.0-beta.1 - 2026-11-27
 
 - Add operator installation, custom resource development, and server update/rollback guides and clarify the actual AMP configuration categories.
-- Reject helper operations when invoked as root and require a successful database connectivity preflight before any Foundations update, even if database backups are disabled.
+- Reject helper operations when invoked as root and require a successful database connectivity preflight before any Foundation update, even if database backups are disabled.
 - Expand local ignore rules for uploaded archives, credentials, SQL dumps, backups, runtime data and logs.
 - Add regression tests for root refusal and Foundation update database preflight.
-- Add a **Server and Framework Updates** AMP category with a version/compatibility check and selectable ArcaneMP install/rollback plus Foundations update/rollback workflows, all executed through AMP's documented built-in **Status → Update** task.
+- Add a **Server and Framework Updates** AMP category with a version/compatibility check and selectable ArcaneMP install/rollback plus Foundation update/rollback workflows, all executed through AMP's documented built-in **Status → Update** task.
 - Import manually uploaded official ArcaneMP ZIP files with x86-64 ELF validation, archive safety checks, runtime staging, retained executable/library backups, rollback, interrupted-update recovery, and per-instance operation serialization.
 - Accept an optional official ArcaneMP ZIP SHA-256 and reject mismatches; report when no official digest/signature is available to verify publisher authenticity.
-- Add controlled Foundations update preflight for runtime compatibility, pinned release/catalog digest, disk space, stopped server, database backup, and resource/configuration backup; retain module selections and custom replacements and restore prior code after failed/interrupted transactions.
-- Extend automated coverage for update actions and workflow wiring, repeated updates, runtime and Foundations rollback/recovery, lock contention, DB backup failures, disabled-resource selection and custom-replacement preservation.
+- Add controlled Foundation update preflight for runtime compatibility, pinned release/catalog digest, disk space, stopped server, database backup, and resource/configuration backup; retain module selections and custom replacements and restore prior code after failed/interrupted transactions.
+- Extend automated coverage for update actions and workflow wiring, repeated updates, runtime and Foundation rollback/recovery, lock contention, DB backup failures, disabled-resource selection and custom-replacement preservation.
 - Update deployment and troubleshooting guides with the exact AMP File Manager upload, settings selector, and **Status → Update** steps, including the documented Generic Module limitation on custom buttons and dynamic version fields.
-- Audit ArcaneMP 1.15.1 against the official HMP Foundations v0.12.0 matrix and source manifests; document the HogwartsMP-to-ArcaneMP lineage, Framework/Node requirements, asset loading, legacy overlaps, and unverified live behavior.
+- Audit ArcaneMP 1.15.1 against the official HMP Foundation v0.12.0 matrix and source manifests; document the HogwartsMP-to-ArcaneMP lineage, Framework/Node requirements, asset loading, legacy overlaps, and unverified live behavior.
 - Preserve separate ownership records for the official core pack and optional gamemode pack during resource reconciliation, preventing unrelated updates from misclassifying resources.
 - Refuse to take ownership of pre-existing optional gamemode directories during install/reconciliation; keep unowned resource content intact and require a deliberate move before official adoption.
 - Check gamemode ownership and active/parked collisions before requesting release metadata, so safe local refusals remain clear during GitHub outages or rate limits.
 - Add a pinned 30-resource catalog with categories, descriptions, dependencies, priorities, exports, scripts, client files, and the official release archive digest; reject unsupported mixed-version upgrades.
 - Catalog the two actual v0.12.0 separately packaged gamemodes (`hmp-gauntlet`, `hmp-quidditch`), add default-off AMP toggles, exact pack/manifest/digest checks, dependency closure, safe parking, and startup status output.
-- Clarify that ArcaneMP 1.15.1 meets the Foundations v0.12.0 published HogwartsMP 1.11+ numeric floor by product-lineage inference; no exact ArcaneMP 1.15.1 matrix row or live runtime confirmation is claimed.
+- Clarify that ArcaneMP 1.15.1 meets the Foundation v0.12.0 published HogwartsMP 1.11+ numeric floor by product-lineage inference; no exact ArcaneMP 1.15.1 matrix row or live runtime confirmation is claimed.
 - Document the official Ubuntu runtime package list and the supplied archive's `libnode.so.147` versus the currently documented `.141` library name.
 - Fix CI test fixtures for resource parking, executable startup mocking and official manifest validation after the first modular-mode run identified six stale/incorrect test assumptions.
 - Add Disabled, Full, and Custom framework modes with per-resource AMP toggles, dependency/cycle/load-order checks, isolated replacement sources, code snapshots, and non-destructive parking.
 - Detect ArcaneMP and MafiaHub Framework versions from the local server information API and cross-check the ArcaneMP version against binary markers and SHA-256; remove the manually entered server version setting.
-- Verify embedded Node.js in the imported Linux runtime and validate official Foundations resource manifests and client assets before startup.
+- Verify embedded Node.js in the imported Linux runtime and validate official Foundation resource manifests and client assets before startup.
 - Seed missing upstream resource configuration examples without overwriting existing files; retain configs/player data/database tables when disabling resources.
 - Add staged compatibility, resource dependency, replacement, data preservation, and pinned archive integrity tests and expand the OVH deployment/troubleshooting docs.
 - Clear the repository display prefix so AMP shows one template name without a duplicate repository label; add a regression check for the manifest prefix and display name.
@@ -84,7 +86,7 @@
 
 - Add AMP Generic Module template for Linux ArcaneMP dedicated servers.
 - Add safe manual archive import, AMP-managed port configuration, and live stdio integration.
-- Add optional Foundations installation, pinned releases, dependency checks, database validation, backups, and reversible disable behavior.
+- Add optional Foundation installation, pinned releases, dependency checks, database validation, backups, and reversible disable behavior.
 - Add CI and integration helper tests.
 
 

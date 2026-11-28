@@ -1,8 +1,8 @@
 # Mixed resource compatibility
 
-Mixed is a supported selection mode. Choose it on **03 Framework → Install**, then select Foundations, Academy, and/or Custom Resources. The adapter installs and retains packages independently from activation, validates declared resource dependencies, and blocks the known duplicate-provider pairs below before activation.
+Mixed is a supported selection mode. Choose it on **03 Framework → Install**, then select Foundation, Academy, and/or Custom Resources. The adapter installs and retains packages independently from activation, validates declared resource dependencies, and blocks the known duplicate-provider pairs below before activation.
 
-| Academy resource | Conflicting Foundations resource(s) | Reason in the static model |
+| Academy resource | Conflicting Foundation resource(s) | Reason in the static model |
 | --- | --- | --- |
 | `academy-characters` | `hmp-core`, `hmp-characters` | Duplicate character/player provider |
 | `academy-inventory` | `hmp-inventory` | Duplicate inventory provider |

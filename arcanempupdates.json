@@ -16,7 +16,7 @@
     "SkipOnFailure": false
   },
   {
-    "UpdateStageName": "Fetch pinned Foundations manifest catalog",
+    "UpdateStageName": "Fetch pinned Foundation manifest catalog",
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
     "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/a3312edd37b03376e53627cbb5453c871f0ecfd3/foundations-resources.json",
@@ -32,7 +32,7 @@
     "SkipOnFailure": false
   },
   {
-    "UpdateStageName": "Import runtime and reconcile Foundations",
+    "UpdateStageName": "Import runtime and reconcile Foundation",
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "Executable",
     "UpdateSourceData": "/usr/bin/python3",

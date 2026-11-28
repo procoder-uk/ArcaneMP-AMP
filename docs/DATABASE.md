@@ -1,10 +1,10 @@
 # Database and AMP MariaDB
 
-Vanilla ArcaneMP does not need a database. HMP Foundations v0.12.0 requires MySQL 8.x or MariaDB 10.6+. Its resources create and migrate their tables at startup; the operator creates an empty schema and a dedicated schema-scoped user. See the [official Foundations database guide](https://github.com/arcane-mp/foundations/blob/v0.12.0/DATABASE.md).
+Vanilla ArcaneMP does not need a database. HMP Foundation v0.12.0 requires MySQL 8.x or MariaDB 10.6+. Its resources create and migrate their tables at startup; the operator creates an empty schema and a dedicated schema-scoped user. See the [official Foundation database guide](https://github.com/arcane-mp/foundations/blob/v0.12.0/DATABASE.md).
 
 ## AMP database settings
 
-All connection values are in **02 Database**. These existing AMP identifiers are unchanged: `DatabaseHost`, `DatabasePort`, `DatabaseName`, `DatabaseUsername`, `DatabasePassword`, `BackupDatabaseBeforeUpdates`, and `EnableDatabaseForCustomResources`. The `hmp-mysql` toggle remains in **Framework → Foundations** because it is a framework resource. It does not start a database server.
+All connection values are in **02 Database**. These existing AMP identifiers are unchanged: `DatabaseHost`, `DatabasePort`, `DatabaseName`, `DatabaseUsername`, `DatabasePassword`, `BackupDatabaseBeforeUpdates`, and `EnableDatabaseForCustomResources`. The `hmp-mysql` toggle remains in **Framework → Foundation** because it is a framework resource. It does not start a database server.
 
 Select **Database — Validate Connection**, save, then run the instance **Status → Update**. The helper uses a MySQL client to make an authenticated `SELECT 1`. To make a protected SQL backup, select **Database — Back Up**. Before framework update/start migration, automatic backup is governed by the database checkbox. The backup uses `MYSQL_PWD` in the process environment, not command-line arguments, and writes mode-restricted SQL under the instance `backups/` directory. A failed requested backup blocks the associated update/start.
 
@@ -18,7 +18,7 @@ The official [AMPTemplates MariaDB Generic Module](https://github.com/CubeCoders
 4. Start MariaDB through AMP and complete its initial administrator setup in the MariaDB instance console. The upstream AMP template manages the MariaDB process; it does not provision this game's schema or least-privilege user.
 5. Use the MariaDB console or a trusted database client over the private route to create the schema and account below. Substitute unique passwords locally; never commit them or paste them into public logs.
 6. In ArcaneMP's **02 Database**, enter the database host address reachable from the ArcaneMP instance, port, schema, user and password. Save and run **Database — Validate Connection** with **Status → Update**.
-7. Keep the framework mode set to Vanilla while validating the DB. Then select Foundations in **03 Framework → Install** and use **General — Apply Configuration**. Check the console for resource-driven schema initialization. The integration does not provision or migrate a database itself.
+7. Keep the framework mode set to Vanilla while validating the DB. Then select Foundation in **03 Framework → Install** and use **General — Apply Configuration**. Check the console for resource-driven schema initialization. The integration does not provision or migrate a database itself.
 
 Example SQL from the upstream Foundation setup pattern:
 

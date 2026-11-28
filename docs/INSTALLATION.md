@@ -37,7 +37,7 @@ Refresh the repository/template configuration in AMP and retain the existing ins
 ## Optional setup
 
 - [Database and MariaDB](DATABASE.md)
-- [Foundations](FOUNDATIONS-COMPATIBILITY.md)
+- [Foundation](FOUNDATIONS-COMPATIBILITY.md)
 - [Academy](ACADEMY.md)
 - [Custom resources](CUSTOM-RESOURCES.md)
 - [Troubleshooting](TROUBLESHOOTING.md)

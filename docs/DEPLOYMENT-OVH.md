@@ -83,9 +83,9 @@ Do not run `ufw enable`, `ufw reset`, or broad `allow` rules as part of these ex
 
 Join with a Hogwarts Legacy client that has the matching ArcaneMP client/mod version, using the host's public address only when public access is intended, or its Tailscale address for private testing. Use the port displayed by AMP. Confirm both the server log and the client's connection result. A listening socket alone does not confirm end-to-end game connectivity.
 
-## 6. Add a private database for Foundations
+## 6. Add a private database for Foundation
 
-Do this only after vanilla startup and connectivity work. Foundations supports MySQL 8.x or MariaDB 10.6+ according to its installation/database docs. Use a separate database and account for each ArcaneMP instance.
+Do this only after vanilla startup and connectivity work. Foundation supports MySQL 8.x or MariaDB 10.6+ according to its installation/database docs. Use a separate database and account for each ArcaneMP instance.
 
 1. Prefer an existing private database or a separately administered MariaDB/MySQL container, using the existing Docker/Coolify management setup where appropriate. The ArcaneMP Generic Module does not provision schemas/users or administer the database; AMP can run a separate MariaDB service instance via its service template. Do not start a database service from an unprivileged ArcaneMP instance.
 2. If a Docker-managed database is used, confirm its private route from the AMP game instance. Host loopback may not be reachable from another container. Do not bind/publish publicly or add 3306 to UFW, OVH firewall, Tailscale Serve or a public reverse proxy. See [the database networking guide](DATABASE.md) for isolated AMP instances, containers and private routes.
@@ -105,38 +105,38 @@ Do this only after vanilla startup and connectivity work. Foundations supports M
    sudo apt install default-mysql-client
    ```
 
-5. In AMP **02 Database**, enter the endpoint, schema, username and password. Select **Database — Validate Connection** in the **Maintenance operation** field in **01 Getting Started**, save, and use **Status → Update**. This authenticates and runs `SELECT 1`; it does not create the service, schema, user or grants. Foundations remains inactive until selected in Framework → Install. With it disabled, credentials are not passed to vanilla/custom resources unless **Enable database for standalone custom resources** is deliberately enabled.
+5. In AMP **02 Database**, enter the endpoint, schema, username and password. Select **Database — Validate Connection** in the **Maintenance operation** field in **01 Getting Started**, save, and use **Status → Update**. This authenticates and runs `SELECT 1`; it does not create the service, schema, user or grants. Foundation remains inactive until selected in Framework → Install. With it disabled, credentials are not passed to vanilla/custom resources unless **Enable database for standalone custom resources** is deliberately enabled.
 
 ## 7. Install and activate a framework
 
-After the vanilla instance has passed a real client join, follow the selected walkthrough in [Framework installation and recovery](FRAMEWORK-INSTALLATION.md). In summary, choose Foundations on **03 Framework → Install**, select the required resource set on the Foundations tab, confirm the private database is reachable, choose **General — Apply Configuration**, save, and run **AMP Status → Update** while stopped. Missing approved packages are installed automatically; already installed packages are reconciled without an unnecessary download. Foundations v0.12.0 remains the approved release. Inspect the output and `resource-manager/status.json` before starting. Test from a private client; manifest validation and unit tests do not prove live API/client compatibility.
+After the vanilla instance has passed a real client join, follow the selected walkthrough in [Framework installation and recovery](FRAMEWORK-INSTALLATION.md). In summary, choose Foundation on **03 Framework → Install**, select the required resource set on the Foundation tab, confirm the private database is reachable, choose **General — Apply Configuration**, save, and run **AMP Status → Update** while stopped. Missing approved packages are installed automatically; already installed packages are reconciled without an unnecessary download. Foundation v0.12.0 remains the approved release. Inspect the output and `resource-manager/status.json` before starting. Test from a private client; manifest validation and unit tests do not prove live API/client compatibility.
 
 ## 8. Switch, update or reset frameworks
 
-To switch to Vanilla or another framework, change the single mode selector on **Framework → Install** and run Apply Configuration. The helper parks managed code and retains its data. Use **Frameworks — Update All Installed** to check installed Foundations and Academy packages, including inactive ones; updates do not activate a framework. Mixed mode supports only resource combinations that pass the specific provider conflict checks; the source audit is not live compatibility evidence. For component removal, **Recovery — Reset to Vanilla**, Factory Reset, and restore steps, follow the [framework installation and recovery guide](FRAMEWORK-INSTALLATION.md).
+To switch to Vanilla or another framework, change the single mode selector on **Framework → Install** and run Apply Configuration. The helper parks managed code and retains its data. Use **Frameworks — Update All Installed** to check installed Foundation and Academy packages, including inactive ones; updates do not activate a framework. Mixed mode supports only resource combinations that pass the specific provider conflict checks; the source audit is not live compatibility evidence. For component removal, **Recovery — Reset to Vanilla**, Factory Reset, and restore steps, follow the [framework installation and recovery guide](FRAMEWORK-INSTALLATION.md).
 
 ## 9. Restart schedule and multiple instances
 
 - Configure restart schedule, retry/recovery policy, CPU/RAM graphs, and console actions in AMP's own instance scheduling/monitoring pages.
-- Create a distinct AMP instance for each server. AMP allocates each instance's port; do not reuse a port. Use separate local data directories (AMP already does this) and separate database/schema/user credentials for each Foundations server.
+- Create a distinct AMP instance for each server. AMP allocates each instance's port; do not reuse a port. Use separate local data directories (AMP already does this) and separate database/schema/user credentials for each Foundation server.
 - If running two public servers, open only each selected game port over TCP and UDP. Keep AMP, ADS/API, and database administration private to the tailnet.
 
 ## 10. Rollback
 
-Foundations updates retain prior resource code under the instance's `backups/` folder and keep a bounded history in `.arcanemp-amp-state.json`. With the instance stopped, select **Rollback Foundations code** in **Configuration → 01 Getting Started**, save, then click **Status → Update**. The helper restores the previous code while preserving current resource selection and custom replacements. Code rollback cannot reverse forward-only database migrations. Restore the SQL backup taken at the same upgrade point if the database schema also needs rollback. Keep external backups before production changes.
+Foundation updates retain prior resource code under the instance's `backups/` folder and keep a bounded history in `.arcanemp-amp-state.json`. With the instance stopped, select **Rollback Foundation code** in **Configuration → 01 Getting Started**, save, then click **Status → Update**. The helper restores the previous code while preserving current resource selection and custom replacements. Code rollback cannot reverse forward-only database migrations. Restore the SQL backup taken at the same upgrade point if the database schema also needs rollback. Keep external backups before production changes.
 
-To roll back the ArcaneMP executable and supporting libraries, first disable Foundations, choose **Rollback ArcaneMP runtime**, save, and click **Status → Update**. Start vanilla once afterward so the helper detects the restored runtime before Foundations is enabled again.
+To roll back the ArcaneMP executable and supporting libraries, first disable Foundation, choose **Rollback ArcaneMP runtime**, save, and click **Status → Update**. Start vanilla once afterward so the helper detects the restored runtime before Foundation is enabled again.
 
 ## First deployment acceptance checklist
 
 - [ ] AMP panel reachable only through the intended private administration path.
 - [ ] Template appears from `procoder-uk/ArcaneMP-AMP:main`.
 - [ ] Manual ZIP import reports expected files and no extraction error.
-- [ ] Server starts vanilla with Foundations off and no DB configured.
+- [ ] Server starts vanilla with Foundation off and no DB configured.
 - [ ] Console `help`, `status`, and graceful `stop` work.
 - [ ] AMP restart, monitoring, scheduled restart, and crash recovery policy behave as expected.
 - [ ] One private client joins successfully over the selected route.
-- [ ] If enabling Foundations: private database, compatibility, backup, pack validation, and resource start all pass.
+- [ ] If enabling Foundation: private database, compatibility, backup, pack validation, and resource start all pass.
 - [ ] Disable/re-enable cycle preserves database, player data, configuration, and custom resource sentinel files.
 - [ ] A second instance uses a distinct port and isolated data/database.
 

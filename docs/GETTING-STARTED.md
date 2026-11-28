@@ -3,7 +3,7 @@
 ## First instance
 
 1. Add `procoder-uk/ArcaneMP-AMP:main` through AMP **Configuration → Instance Deployment → Configuration Repositories**, fetch the repository, and refresh the template list.
-2. Create a **Hogwarts Legacy MP** instance. Keep Foundations, Academy and custom resources disabled for the first vanilla boot. ArcaneMP is the dedicated server software it runs.
+2. Create a **Hogwarts Legacy MP** instance. Keep Foundation, Academy and custom resources disabled for the first vanilla boot. ArcaneMP is the dedicated server software it runs.
 3. Run AMP **Status → Update** once. Before the runtime is installed this operation now prepares `uploads/`, `resources/`, `data/`, `logs/`, `backups/`, `configuration/`, `resource-manager/`, `uploads/resources/`, and non-overwriting instructions/registry files. A missing binary is an upload prompt, not a destructive failure.
 
 ## Get the official ArcaneMP Linux server ZIP
@@ -39,7 +39,7 @@ Read the server port from AMP's allocation and `server.json`. For public play, A
 
 Keep Vanilla selected while first booting. Only after that succeeds should you read:
 
-- [Foundations compatibility](FOUNDATIONS-COMPATIBILITY.md) and [Database setup](DATABASE.md).
+- [Foundation compatibility](FOUNDATIONS-COMPATIBILITY.md) and [Database setup](DATABASE.md).
 - [Academy source audit](ACADEMY.md). Its upstream source has no license and install requires operator permission.
 - [Custom resource manager](CUSTOM-RESOURCES.md).
 - [Arcane Admin limitations](ARCANE-ADMIN.md).

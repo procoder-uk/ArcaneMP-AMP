@@ -9,12 +9,12 @@ Status checks write `resource-manager/status.json` and `resource-manager/STATUS.
 ## What checks report
 
 - ArcaneMP runtime: installed build markers, embedded Node version and checksum. Server releases are distributed through the official Discord; this integration does not scrape private channels or claim a public version API. It reports that the manual release check is required.
-- Foundations: compares the installed state with the resource catalog's verified v0.12.0 pin and checks the official GitHub release/API compatibility when reachable. Newer upstream tags are not offered for installation without a reviewed catalog/pin.
+- Foundation: compares the installed state with the resource catalog's verified v0.12.0 pin and checks the official GitHub release/API compatibility when reachable. Newer upstream tags are not offered for installation without a reviewed catalog/pin.
 - Academy: shows the approved immutable source pin and installed commit; no GitHub release metadata was present at the last audit. Its source permission and runtime compatibility remain the operator's responsibility.
 - GitHub registry entries: public repo, latest release or selected branch commit can be observed from `api.github.com`; this is discovery only. It does not download or install a third-party archive. Rate limits, private repositories, deleted sources and API/network failure are reported as failed checks.
 - Uploaded resources: show the installed version when available; manual update review is required.
 
-Automatic update installation is not enabled. Foundations has its existing opt-in automatic pinned update behavior, default off and guarded by compatibility checks/database backup. Custom-resource auto-update is only registry metadata and does not activate an automatic updater.
+Automatic update installation is not enabled. Foundation has its existing opt-in automatic pinned update behavior, default off and guarded by compatibility checks/database backup. Custom-resource auto-update is only registry metadata and does not activate an automatic updater.
 
 ## ArcaneMP runtime install/update
 
@@ -27,9 +27,9 @@ Automatic update installation is not enabled. Foundations has its existing opt-i
 
 The helper never downloads, executes, or redistributes proprietary ArcaneMP binaries. No official checksum/signature is assumed. Provide SHA-256 only when published by ArcaneMP.
 
-## Foundations
+## Foundation
 
-Check versions without mutation. **Foundations — Update** updates the pinned stack, while **Frameworks — Update All Installed** checks every installed framework, whether active or inactive. Save and run **Status → Update** while stopped. Database connectivity and the pinned release catalog are verified before code changes. Existing resource selections/replacements are reconciled; code snapshots are retained. Rollback restores resource code only, not database migrations. Restore a matching SQL dump manually if schema compatibility requires it.
+Check versions without mutation. **Foundation — Update** updates the pinned stack, while **Frameworks — Update All Installed** checks every installed framework, whether active or inactive. Save and run **Status → Update** while stopped. Database connectivity and the pinned release catalog are verified before code changes. Existing resource selections/replacements are reconciled; code snapshots are retained. Rollback restores resource code only, not database migrations. Restore a matching SQL dump manually if schema compatibility requires it.
 
 ## Academy and custom resource updates
 
@@ -39,5 +39,5 @@ Custom resources can be installed from a reviewed uploaded ZIP or a public GitHu
 
 ## Transaction recovery
 
-Do not kill AMP during a runtime/Foundations transaction. The helper uses its instance-local operation lock and journal to recover runtime/framework swaps on the next operation. An interrupted custom resource ZIP extraction remains in a hidden `.amp-custom-stage-*` directory and is not activated; inspect it while the server is stopped before manually removing it. The uploaded source archive, player data, configurations and existing backups are not erased by preparation or disablement.
+Do not kill AMP during a runtime/Foundation transaction. The helper uses its instance-local operation lock and journal to recover runtime/framework swaps on the next operation. An interrupted custom resource ZIP extraction remains in a hidden `.amp-custom-stage-*` directory and is not activated; inspect it while the server is stopped before manually removing it. The uploaded source archive, player data, configurations and existing backups are not erased by preparation or disablement.
 

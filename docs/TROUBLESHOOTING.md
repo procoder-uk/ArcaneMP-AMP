@@ -19,9 +19,9 @@
 
 ## Framework/database
 
-- **Foundations refuses startup:** validate ArcaneMP runtime metadata, Foundations v0.12.0 pack versions and all selected-resource dependencies. The pack is version-cohesive; do not mix resource versions. Current official compatibility docs use HogwartsMP naming, so ArcaneMP host continuity still requires live verification.
+- **Foundation refuses startup:** validate ArcaneMP runtime metadata, Foundation v0.12.0 pack versions and all selected-resource dependencies. The pack is version-cohesive; do not mix resource versions. Current official compatibility docs use HogwartsMP naming, so ArcaneMP host continuity still requires live verification.
 - **Database connection refused:** start the separate private database first; confirm route/port from the game instance. Container loopback is local to that container. Do not expose 3306 publicly.
-- **Database access denied:** check database, username, password and SQL account host. Foundations schema changes require database-scoped privileges as documented upstream.
+- **Database access denied:** check database, username, password and SQL account host. Foundation schema changes require database-scoped privileges as documented upstream.
 - **mysqldump missing or fails:** install/configure the system database client through host administration. The unprivileged ArcaneMP helper does not install packages. A requested backup failure blocks the related operation.
 - **Code rollback leaves migration error:** framework rollback does not reverse database migrations. Stop the server and restore the SQL backup matching the prior code, if appropriate.
 - **Academy is blocked:** source installation requires explicit permission confirmation; there is no upstream license or release pin; runtime API compatibility is unverified. `academy-management` remains explicitly excluded.

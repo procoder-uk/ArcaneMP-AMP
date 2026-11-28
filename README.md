@@ -1,6 +1,6 @@
 # Hogwarts Legacy MP AMP Generic Module
 
-This repository provides a CubeCoders AMP Generic Module template for **Hogwarts Legacy MP**, powered by the ArcaneMP Linux dedicated server. It supports Vanilla, Foundations, Academy, Custom Resources, and reviewed Mixed selections.
+This repository provides a CubeCoders AMP Generic Module template for **Hogwarts Legacy MP**, powered by the ArcaneMP Linux dedicated server. It supports Vanilla, Foundation, Academy, Custom Resources, and reviewed Mixed selections.
 
 > Linux x86-64 is the supported template platform. No ArcaneMP server binaries are included. Automated tests do not replace live AMP and multiplayer validation.
 
@@ -13,14 +13,14 @@ The Install tab also contains Mixed component checkboxes. They apply only in Mix
 | Mode | Behavior |
 | --- | --- |
 | Vanilla | Standard ArcaneMP multiplayer server without additional frameworks. No database is required. |
-| Foundations | Official Foundations resource framework, pinned to v0.12.0. |
+| Foundation | Official Foundation resource framework, pinned to v0.12.0. |
 | Academy | Academy modules from the reviewed immutable source pin. Separate operator authorization is required because the source has no published license. |
-| Custom | Independently managed resources without requiring Foundations or Academy. Every source remains explicitly reviewed and approved. |
-| Mixed | Selected components from Foundations, Academy, and Custom Resources. Known duplicate providers are rejected with a resource-specific message; passing static validation is not proof of live compatibility. |
+| Custom | Independently managed resources without requiring Foundation or Academy. Every source remains explicitly reviewed and approved. |
+| Mixed | Selected components from Foundation, Academy, and Custom Resources. Known duplicate providers are rejected with a resource-specific message; passing static validation is not proof of live compatibility. |
 
 Existing independent framework toggles are hidden legacy migration fields. If one was enabled before upgrade, the helper requires the new mode to match it for the first Apply Configuration. This avoids silently changing an existing active selection. After the migration marker is written, the new mode is authoritative.
 
-See the [framework installation and recovery guide](docs/FRAMEWORK-INSTALLATION.md), [Foundations audit](docs/FOUNDATIONS-COMPATIBILITY.md), [Academy source audit](docs/ACADEMY.md), and [Mixed compatibility model](docs/MIXED-FRAMEWORKS.md).
+See the [framework installation and recovery guide](docs/FRAMEWORK-INSTALLATION.md), [Foundation audit](docs/FOUNDATIONS-COMPATIBILITY.md), [Academy source audit](docs/ACADEMY.md), and [Mixed compatibility model](docs/MIXED-FRAMEWORKS.md).
 
 ## Runtime installation
 
@@ -34,7 +34,7 @@ The helper imports the runtime only when the runtime is missing and a valid arch
 
 ## Maintenance and safety
 
-The **01 Getting Started → General** maintenance enum includes General, ArcaneMP, Frameworks, Foundations, Academy, Custom Resources, Database, and Recovery operations. Stable operation identifiers are the enum keys; the categorized operator labels are values. Recognized older labels are normalized by the helper. Results are saved under `resource-manager/`.
+The **01 Getting Started → General** maintenance enum includes General, ArcaneMP, Frameworks, Foundation, Academy, Custom Resources, Database, and Recovery operations. Stable operation identifiers are the enum keys; the categorized operator labels are values. Recognized older labels are normalized by the helper. Results are saved under `resource-manager/`.
 
 Framework packages can coexist on disk; activation and installation are separate. Switching modes parks or activates managed code without deleting data. Updates target selected or installed components and never activate an inactive framework. New upstream versions remain blocked until a reviewed immutable pin is published. Removal archives managed code. Reset to Vanilla archives managed resources and requires the operator to save Vanilla before the next reconciliation. Factory Reset archives managed framework/runtime code and retains instance identity, settings, databases, player data, credentials, uploads, backups, and unrelated files.
 
@@ -45,7 +45,7 @@ Custom Resources supports GitHub repository registration, uploaded archives, sou
 ## Project references
 
 - [ArcaneMP](https://docs.arcane.mp/)
-- [Foundations](https://github.com/arcane-mp/foundations)
+- [Foundation](https://github.com/arcane-mp/foundations)
 - [Academy](https://github.com/Reissmc/ArcaneMP-Academy)
 - [AMP Generic Module configuration](https://github.com/CubeCoders/AMP/wiki/Configuring-the-'Generic'-AMP-module)
 - [Deployment guide](docs/DEPLOYMENT-OVH.md)

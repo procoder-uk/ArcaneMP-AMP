@@ -16,4 +16,4 @@ The existing reviewed commit remains pinned until a newer commit is separately a
 
 Use **Academy — Validate**, **Academy — Rollback**, **Academy — Remove**, and the broader Frameworks operations from the maintenance enum. Removal archives managed module code and local data/configuration. To retain the source while deactivating it, switch modes and Apply Configuration; the package is parked without being deleted.
 
-The Academy package may coexist on disk with Foundations. Mixed activation is subject to the specific pairwise restrictions in [Mixed resource compatibility](MIXED-FRAMEWORKS.md); installation alone is not a compatibility claim.
+The Academy package may coexist on disk with Foundation. Mixed activation is subject to the specific pairwise restrictions in [Mixed resource compatibility](MIXED-FRAMEWORKS.md); installation alone is not a compatibility claim.

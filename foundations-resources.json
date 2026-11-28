@@ -459,7 +459,7 @@
     {
       "name": "hmp-duels",
       "category": "Gameplay",
-      "description": "Consensual, non-lethal wizard duels built on Foundations activities and composable PvP policy.",
+      "description": "Consensual, non-lethal wizard duels built on Foundation activities and composable PvP policy.",
       "version": "0.12.0",
       "priority": -380,
       "exports": [
@@ -1093,7 +1093,7 @@
     {
       "name": "hmp-webhooks",
       "category": "Communication",
-      "description": "Server-only queued outbound webhooks and optional event relays for HogwartsMP Foundations.",
+      "description": "Server-only queued outbound webhooks and optional event relays for HogwartsMP Foundation.",
       "version": "0.12.0",
       "priority": -250,
       "exports": [
@@ -1180,7 +1180,7 @@
     {
       "name": "hmp-gauntlet",
       "category": "Gameplay",
-      "description": "Cooperative randomized wave survival using Foundations activities, NPCs and interactions; includes its HUD and configuration UI.",
+      "description": "Cooperative randomized wave survival using Foundation activities, NPCs and interactions; includes its HUD and configuration UI.",
       "version": "0.12.0",
       "priority": -300,
       "exports": [],
@@ -1226,7 +1226,7 @@
     {
       "name": "hmp-quidditch",
       "category": "Gameplay",
-      "description": "Server-authoritative Quidditch matches, practice and Snitch hunts built on the Foundations stack.",
+      "description": "Server-authoritative Quidditch matches, practice and Snitch hunts built on the Foundation stack.",
       "version": "0.12.0",
       "priority": -300,
       "exports": [

@@ -1,8 +1,8 @@
 # Controlled first deployment: OVH dedicated server
 
-This guide prepares one **Hogwarts Legacy MP** AMP instance, powered by ArcaneMP, on the stated Ubuntu 24.04.5 host. It does not make any changes to the OVH server. Foundations stays disabled until the vanilla server has been checked.
+This guide prepares one **Hogwarts Legacy MP** AMP instance, powered by ArcaneMP, on the stated Ubuntu 24.04.5 host. It does not make any changes to the OVH server. Start with Vanilla, then choose a framework mode after the vanilla server has been checked.
 
-For the in-panel upload, identity, framework selector, static launch checklist and Foundation-to-selector migration steps, see [Getting Started](GETTING-STARTED.md). For the separate Academy source/security review and test boundary, see [Eternal Academy RP](ETERNAL-ACADEMY-RP.md).
+For in-panel upload and identity setup, see [Getting Started](GETTING-STARTED.md). Framework modes, package lifecycle, Mixed restrictions and recovery are covered in the [framework installation guide](FRAMEWORK-INSTALLATION.md). For Academy authorization and source review, see [Academy](ACADEMY.md).
 
 ## Network and host policy
 
@@ -31,7 +31,7 @@ For the in-panel upload, identity, framework selector, static launch checklist a
 1. Choose **Create Instance** and select **Hogwarts Legacy MP**.
 2. Give the new instance a distinct name, for example `HogwartsLegacyMP-Vanilla-01`.
 3. Assign an unused game port. Start with **27015** only after confirming it is unused in AMP and on the host. The AMP port definition reserves TCP and UDP for that same number.
-4. In **03 Framework → General**, leave **Vanilla** selected. Keep **Enable Foundations** and **Enable Eternal Academy RP** off. Keep the Foundations automatic install/update controls off.
+4. In **03 Framework → Install**, leave **Vanilla** selected for the first boot. Do not change the mode until the vanilla runtime has been checked.
 5. Leave the database settings empty/default. The vanilla path does not contact a database.
 6. Create the instance and ensure its AMP instance account owns its files. The runtime helper refuses to start as root.
 
@@ -54,12 +54,12 @@ For the in-panel upload, identity, framework selector, static launch checklist a
    ```
 
    This is the new-instance default; existing instance values are preserved. Relative paths are resolved inside the instance, and paths outside the instance are rejected. The complete ZIP can be used directly. If an official announcement publishes a SHA-256 digest, copy it into **Uploaded ArcaneMP ZIP SHA-256**. A mismatch refuses the import. If no official digest or signature is published, the helper reports that archive authenticity could not be independently verified.
-5. In **01 Getting Started**, choose **Install / Update ArcaneMP from uploaded ZIP** and save the configuration.
+5. In **01 Getting Started**, choose **ArcaneMP — Install** and save the configuration.
 6. Open **Status** and click AMP's built-in **Update** action. Read the update output. The helper validates the archive before changing files, checks the Linux x86-64 executable/library headers, saves the current executable and supporting libraries under `backups/arcanemp-runtime/`, then installs only the known runtime files. A successful import reports detected build and Node.js information. Repeating the same import validates and leaves the installed files unchanged.
 7. After success, clear the ZIP path and checksum, and remove the uploaded ZIP through AMP if you no longer need it. Keep a separately verified archival copy outside the instance if you need to import it again.
 8. If startup reports a missing shared library, inspect the runtime with `ldd ArcaneMPServer` as the instance owner. Install only the missing Ubuntu 24.04 runtime packages identified by `ldd`; do not copy libraries from unrelated hosts. The matching `libnode.so.*` must remain beside `ArcaneMPServer`.
 
-To inspect current runtime and compatible framework versions later, set **Update operation** to **Check versions and compatibility**, save, and click **Status → Update**. The results appear in the update/console output. There is no dedicated template action button or dynamically refreshed version field in the documented AMP Generic Module interface.
+To inspect current runtime and compatible framework versions later, set **Update operation** to **General — Check All Components for Updates**, save, and click **Status → Update**. The results appear in the update/console output. There is no dedicated template action button or dynamically refreshed version field in the documented AMP Generic Module interface.
 
 ## 4. Configure and start vanilla mode
 
@@ -105,24 +105,15 @@ Do this only after vanilla startup and connectivity work. Foundations supports M
    sudo apt install default-mysql-client
    ```
 
-5. In AMP **02 Database**, enter the endpoint, schema, username and password. Select **Validate database connection** in the **Runtime and resource maintenance operation** field in **01 Getting Started**, save, and use **Status → Update**. This authenticates and runs `SELECT 1`; it does not create the service, schema, user or grants. Foundations remains disabled until explicitly enabled. With it disabled, credentials are not passed to vanilla/custom resources unless **Enable database for standalone custom resources** is deliberately enabled.
+5. In AMP **02 Database**, enter the endpoint, schema, username and password. Select **Database — Validate Connection** in the **Maintenance operation** field in **01 Getting Started**, save, and use **Status → Update**. This authenticates and runs `SELECT 1`; it does not create the service, schema, user or grants. Foundations remains inactive until selected in Framework → Install. With it disabled, credentials are not passed to vanilla/custom resources unless **Enable database for standalone custom resources** is deliberately enabled.
 
-## 7. Enable Foundations in a controlled update
+## 7. Install and activate a framework
 
-1. Confirm the vanilla start logged the detected ArcaneMP version and MafiaHub Framework version. The helper obtains both from ArcaneMP's local information API and checks the result against the imported executable; there is no manual server-version field.
-2. Review the official Foundations [v0.12.0 compatibility matrix](https://github.com/arcane-mp/foundations/blob/v0.12.0/COMPATIBILITY.md), [installation guide](https://github.com/arcane-mp/foundations/blob/v0.12.0/INSTALL.md), and [database guide](https://github.com/arcane-mp/foundations/blob/v0.12.0/DATABASE.md). The adapter only selects a release with a pinned resource catalog; currently that is v0.12.0.
-3. Leave **Foundations release** on **Automatic** (it currently resolves to the verified v0.12.0 catalog), or explicitly select v0.12.0. The automatic selector does not guess future releases.
-4. Select **Full** for all 30 official core resources or **Custom** to select core modules individually. In Custom mode the `hmp-mysql`, `hmp-lib`, and `hmp-core` base resources are mandatory; AMP Update reports missing dependencies and cycles before startup. **03 Framework → Foundations** exposes `hmp-gauntlet` and `hmp-quidditch` toggles, both off by default. They may be enabled in Full or Custom mode, are fetched as the official matching-version archive, and are checked against the complete dependency graph. See [the resource catalog and replacement guide](FOUNDATIONS-COMPATIBILITY.md).
-5. Keep **Back up database before updates** enabled in **02 Database**. Ensure enough disk space and `mysqldump` is installed. The helper takes the SQL/config backup at the next server start after code replacement and before launching code that could migrate data; a backup failure prevents server startup. Use **Back up database now** under **Runtime and resource maintenance operation** in **01 Getting Started** for a manual pre-migration backup. Schema migrations are performed by framework resources, are forward-only, and are not initiated or reversed by this AMP integration; retain a matching SQL backup.
-6. Enable **Enable Foundations** and, when the pack is absent, **Automatically install Foundations**. For first install or a normal reconciliation, leave **Update operation** at **Validate / reconcile settings**; save and click **Status → Update**. Verify the output reports the pinned archive digest, resource validation and DB status. Start with the instance stopped during code replacement.
-7. On start, inspect each selected `hmp-*` resource's startup output and test gameplay/UI from a private Windows client. Do not treat the upstream compatibility matrix or helper tests as proof of live API/client compatibility.
-8. For a deliberate upgrade, set **Update operation** to **Update Foundations**, save, then click **Status → Update**. The code checks the installed ArcaneMP runtime and only accepts the release with a checked-in manifest catalog and digest; at present that is v0.12.0. A newer upstream tag is refused until this repository has a reviewed catalog and digest. Keep the full pack pinned together; do not mix official versions or update individual upstream resources separately.
+After the vanilla instance has passed a real client join, follow the selected walkthrough in [Framework installation and recovery](FRAMEWORK-INSTALLATION.md). In summary, choose Foundations on **03 Framework → Install**, select the required resource set on the Foundations tab, confirm the private database is reachable, choose **General — Apply Configuration**, save, and run **AMP Status → Update** while stopped. Missing approved packages are installed automatically; already installed packages are reconciled without an unnecessary download. Foundations v0.12.0 remains the approved release. Inspect the output and `resource-manager/status.json` before starting. Test from a private client; manifest validation and unit tests do not prove live API/client compatibility.
 
-## 8. Disable Foundations without deleting data
+## 8. Switch, update or reset frameworks
 
-1. Stop the instance and take an external backup of the AMP instance directory and database.
-2. Turn **Enable Foundations** off, set **Update operation** to **Validate / reconcile settings**, save, then click **Status → Update**. The helper moves every active `hmp-*` resource into `foundations-disabled/`, including a manually installed partial pack. It does not remove the resources, database, player data, custom resources, or configuration.
-3. Start in vanilla mode and confirm no database preflight is attempted when **Enable database for standalone custom resources** is also off. In that default state, database credentials are stripped from the ArcaneMP child environment. To re-enable Foundations, restore the prior Full/Custom selection and turn **Enable Foundations** on; the selected parked resources are restored. No DB, player data, resource config or custom source is deleted.
+To switch to Vanilla or another framework, change the single mode selector on **Framework → Install** and run Apply Configuration. The helper parks managed code and retains its data. Use **Frameworks — Update All Installed** to check installed Foundations and Academy packages, including inactive ones; updates do not activate a framework. Mixed mode supports only resource combinations that pass the specific provider conflict checks; the source audit is not live compatibility evidence. For component removal, **Recovery — Reset to Vanilla**, Factory Reset, and restore steps, follow the [framework installation and recovery guide](FRAMEWORK-INSTALLATION.md).
 
 ## 9. Restart schedule and multiple instances
 
@@ -150,7 +141,6 @@ To roll back the ArcaneMP executable and supporting libraries, first disable Fou
 - [ ] A second instance uses a distinct port and isolated data/database.
 
 Passing the repository's unit tests does not substitute for this live AMP acceptance run.
-
 
 
 

@@ -1,7 +1,7 @@
 [
   {
     "DisplayName": "Uploaded ArcaneMP Linux ZIP path",
-    "Description": "Instance-relative path inside GenericApplication. Obtain the official release from the ArcaneMP Discord Releases channel, then either ZIP the server-linux/ directory as uploads/server-linux.zip or upload the complete official release ZIP. Upload via this instance File Manager; save, select Install / Update ArcaneMP from uploaded ZIP, and run Status → Update. Only Linux server files are imported.",
+    "Description": "Instance-relative path inside GenericApplication. Obtain the official release from the ArcaneMP Discord Releases channel, then either ZIP the server-linux/ directory as uploads/server-linux.zip or upload the complete official release ZIP. Upload via this instance File Manager; save, select ArcaneMP — Install, and run Status → Update. Only Linux server files are imported.",
     "FieldName": "ImportArchivePath",
     "InputType": "text",
     "Category": "01 Getting Started",
@@ -60,22 +60,21 @@
     "Order": 6
   },
   {
-    "DisplayName": "Selected framework",
-    "Description": "Legacy field retained for existing AMP instance compatibility. Framework mode is derived from the independent Enable Foundations, Enable ArcaneMP Academy and Enable Custom Resources toggles below; no separate Vanilla state is needed.",
+    "DisplayName": "Framework mode",
+    "Description": "Choose one mode. Vanilla: Standard ArcaneMP multiplayer server without additional frameworks. Foundations: Install and use the official Foundations resource framework. Academy: Install and use the Academy resource framework. Custom: Use independently managed custom resources without requiring Foundations or Academy. Mixed: Combine compatible resources from Foundations, Academy and independently managed custom resources. Save, then run General — Apply Configuration. Requested approved packages are installed automatically; no live status is shown here. Status files: resource-manager/status.json and resource-manager/STATUS.md.",
     "FieldName": "FrameworkSelection",
     "InputType": "enum",
     "Category": "03 Framework",
     "DefaultValue": "vanilla",
-    "Subcategory": "General:settings:1",
+    "Subcategory": "Install:settings:1",
     "Order": 1,
     "EnumValues": {
       "vanilla": "Vanilla",
-      "foundations": "HMP Foundations",
-      "academy": "Eternal Academy RP",
-      "custom": "Custom Resources",
-      "mixture": "Mixture (Experimental)"
-    },
-    "Hidden": true
+      "foundations": "Foundations",
+      "academy": "Academy",
+      "custom": "Custom",
+      "mixed": "Mixed"
+    }
   },
   {
     "DisplayName": "Apply AMP identity settings to server.json",
@@ -92,46 +91,66 @@
     "Order": 8
   },
   {
-    "DisplayName": "Maintenance action",
-    "Description": "Choose the operation, save settings, then run AMP Status > Update. Apply Configuration is the default. AMP has one operation selector; detailed custom-resource operations remain available here.",
+    "DisplayName": "Maintenance operation",
+    "Description": "Select a categorized operation, save settings, then run AMP Status → Update. Operation keys are stable for persisted settings. Status: resource-manager/status.json and resource-manager/STATUS.md.",
     "FieldName": "UpdateAction",
     "InputType": "enum",
     "Category": "01 Getting Started",
     "EnumValues": {
-      "check-updates": "Check for Updates",
-      "reconcile": "Apply Configuration",
-      "install-update-server": "Install or Update ArcaneMP",
-      "rollback-server": "Rollback ArcaneMP runtime",
-      "update-foundations": "Update Foundations",
-      "rollback-foundations": "Rollback Foundations code",
-      "check-database": "Validate database connection",
-      "backup-database": "Back up database now",
-      "install-academy": "Install / Update Eternal Academy RP",
-      "rollback-academy": "Rollback Eternal Academy RP",
-      "check-academy": "Validate Academy selection",
-      "check-custom-resources": "Check custom resource registry",
-      "install-uploaded-resources": "Install approved uploaded resources",
-      "reconcile-custom-resources": "Reconcile custom resource enablement",
-      "register-custom-resource": "Register custom resource",
-      "inspect-custom-repository": "Inspect GitHub repository resources",
-      "inspect-custom-resource": "Inspect registered source",
-      "approve-custom-resource": "Approve reviewed source",
-      "install-custom-resource": "Install approved custom resource",
-      "update-custom-resource": "Update approved custom resource",
-      "rollback-custom-resource": "Rollback custom resource code",
-      "remove-custom-resource-code": "Remove custom resource code to backup",
-      "remove-custom-resource-registration": "Remove custom resource registration",
-      "discover-custom-config": "Discover custom configuration",
-      "validate-custom-config": "Validate custom configuration",
-      "apply-custom-config": "Apply custom configuration"
+      "reconcile": "General — Apply Configuration",
+      "check-updates": "General — Check All Components for Updates",
+      "validate-configuration": "General — Validate Configuration",
+      "install-update-server": "ArcaneMP — Install",
+      "update-server": "ArcaneMP — Update",
+      "rollback-server": "ArcaneMP — Rollback",
+      "frameworks-install-selected": "Frameworks — Install Selected",
+      "frameworks-update-selected": "Frameworks — Update Selected",
+      "frameworks-update-all": "Frameworks — Update All Installed",
+      "frameworks-validate-selected": "Frameworks — Validate Selected",
+      "frameworks-rollback-selected": "Frameworks — Rollback Selected",
+      "frameworks-remove-selected": "Frameworks — Remove Selected",
+      "install-foundations": "Foundations — Install",
+      "update-foundations": "Foundations — Update",
+      "check-foundations": "Foundations — Check for Updates",
+      "validate-foundations": "Foundations — Validate",
+      "rollback-foundations": "Foundations — Rollback",
+      "remove-foundations": "Foundations — Remove",
+      "install-academy": "Academy — Install",
+      "update-academy": "Academy — Update",
+      "check-academy": "Academy — Check for Updates",
+      "validate-academy": "Academy — Validate",
+      "rollback-academy": "Academy — Rollback",
+      "remove-academy": "Academy — Remove",
+      "register-custom-resource": "Custom Resources — Register Repository",
+      "discover-custom-repository": "Custom Resources — Discover Repository Resources",
+      "inspect-custom-repository": "Custom Resources — Inspect Source",
+      "inspect-custom-resource": "Custom Resources — Inspect Registered Source",
+      "approve-custom-resource": "Custom Resources — Approve Source",
+      "install-custom-resource": "Custom Resources — Install",
+      "install-uploaded-resources": "Custom Resources — Install Uploaded Resources",
+      "check-custom-resources": "Custom Resources — Check for Updates",
+      "update-custom-resource": "Custom Resources — Update Selected",
+      "update-all-custom-resources": "Custom Resources — Update All Installed",
+      "reconcile-custom-resources": "Custom Resources — Reconcile Enablement",
+      "discover-custom-config": "Custom Resources — Discover Configuration",
+      "validate-custom-config": "Custom Resources — Validate Configuration",
+      "apply-custom-config": "Custom Resources — Apply Configuration",
+      "rollback-custom-resource": "Custom Resources — Rollback",
+      "remove-custom-resource-code": "Custom Resources — Remove Code",
+      "remove-custom-resource-registration": "Custom Resources — Remove Registration",
+      "check-database": "Database — Validate Connection",
+      "backup-database": "Database — Back Up",
+      "backup-server": "Recovery — Back Up Server",
+      "reset-to-vanilla": "Recovery — Reset to Vanilla",
+      "factory-reset": "Recovery — Factory Reset"
     },
     "DefaultValue": "reconcile",
     "Subcategory": "General:settings:1",
-    "Order": 9
+    "Order": 20
   },
   {
     "DisplayName": "Database hostname",
-    "Description": "Vanilla ArcaneMP does not require a database. HMP Foundations requires an externally managed MySQL/MariaDB service. The pinned Academy source appears JSON-file based and no SQL usage was found in static audit. Custom resources may have their own requirements.",
+    "Description": "Vanilla ArcaneMP does not require a database. Foundations requires an externally managed MySQL/MariaDB service. The pinned Academy source appears JSON-file based and no SQL usage was found in static audit. Custom resources may have their own requirements.",
     "FieldName": "DatabaseHost",
     "InputType": "text",
     "Category": "02 Database",
@@ -201,8 +220,8 @@
     "Subcategory": "Database Settings:database:1"
   },
   {
-    "DisplayName": "Enable Foundations",
-    "Description": "Off by default. When off, no database settings are required and vanilla ArcaneMP or standalone custom resources can run.",
+    "DisplayName": "Legacy Foundations selection (migration only)",
+    "Description": "Hidden compatibility value retained to migrate existing AMP installations. Framework mode is the sole current selection.",
     "FieldName": "EnableFoundations",
     "InputType": "checkbox",
     "Category": "03 Framework",
@@ -212,7 +231,8 @@
     },
     "DefaultValue": "0",
     "Subcategory": "Foundations:extension:2",
-    "Order": 1
+    "Order": 90,
+    "Hidden": true
   },
   {
     "DisplayName": "hmp-activities — Gameplay",
@@ -352,7 +372,7 @@
   },
   {
     "DisplayName": "Automatically install Foundations",
-    "Description": "Install the selected official Foundations ZIP during AMP Update when the pack is missing. Requires a compatible manually installed server and database configuration.",
+    "Description": "Legacy compatibility value. Apply Configuration now installs the selected approved Foundations package automatically when missing.",
     "FieldName": "AutoInstallFoundations",
     "InputType": "checkbox",
     "Category": "03 Framework",
@@ -360,9 +380,10 @@
       "False": "0",
       "True": "1"
     },
-    "DefaultValue": "1",
+    "DefaultValue": "0",
     "Subcategory": "Foundations:extension:2",
-    "Order": 2
+    "Order": 2,
+    "Hidden": true
   },
   {
     "DisplayName": "hmp-admin custom replacement path",
@@ -484,7 +505,8 @@
     },
     "DefaultValue": "0",
     "Subcategory": "Foundations:extension:2",
-    "Order": 3
+    "Order": 3,
+    "Hidden": true
   },
   {
     "DisplayName": "hmp-audio custom replacement path",
@@ -606,13 +628,13 @@
   },
   {
     "DisplayName": "Foundations mode",
-    "Description": "Full enables all 30 official resources. Custom enables individually selected resources after dependency validation. Use Enable Foundations off for Disabled mode.",
+    "Description": "Full enables all 30 official resources. Custom enables individually selected resources after dependency validation. Select another framework mode to make Foundations inactive.",
     "FieldName": "FoundationsMode",
     "InputType": "enum",
     "Category": "03 Framework",
     "EnumValues": {
-      "full": "Full",
-      "custom": "Custom"
+      "Full": "full",
+      "Custom": "custom"
     },
     "DefaultValue": "full",
     "Subcategory": "Foundations:extension:2",
@@ -649,7 +671,7 @@
     "InputType": "enum",
     "Category": "03 Framework",
     "EnumValues": {
-      "auto": "Automatic",
+      "Automatic": "auto",
       "v0.12.0": "v0.12.0"
     },
     "DefaultValue": "auto",
@@ -1165,8 +1187,8 @@
     "Order": 100
   },
   {
-    "DisplayName": "Enable Eternal Academy RP",
-    "Description": "Off by default. Requires selected framework Eternal Academy RP, explicit authorization, a stopped server, compatible installation and passing dependency/security validation.",
+    "DisplayName": "Legacy Academy selection (migration only)",
+    "Description": "Hidden compatibility value retained to migrate existing AMP installations. Framework mode is the sole current selection.",
     "FieldName": "EnableAcademy",
     "InputType": "checkbox",
     "Category": "03 Framework",
@@ -1176,7 +1198,8 @@
     },
     "DefaultValue": "0",
     "Subcategory": "Academy:school:3",
-    "Order": 1
+    "Order": 91,
+    "Hidden": true
   },
   {
     "DisplayName": "academy-aurorflight — Travel and Magic",
@@ -1787,8 +1810,8 @@
     "Order": 100
   },
   {
-    "DisplayName": "Enable custom resources",
-    "Description": "Enable independently managed custom resources. When all component toggles are off, the server runs vanilla ArcaneMP.",
+    "DisplayName": "Legacy custom-resource enable setting (migration only)",
+    "Description": "Hidden compatibility value. Custom and Mixed mode now control Custom Resources from Framework → Install.",
     "FieldName": "EnableCustomResources",
     "InputType": "checkbox",
     "Category": "03 Framework",
@@ -1798,7 +1821,8 @@
     },
     "DefaultValue": "0",
     "Subcategory": "Custom:widgets:4",
-    "Order": 1
+    "Order": 1,
+    "Hidden": true
   },
   {
     "DisplayName": "ArcaneMP package secret",
@@ -1854,8 +1878,8 @@
     "Subcategory": "Registration:widgets:2",
     "Order": 153,
     "EnumValues": {
-      "github": "GitHub repository",
-      "uploaded": "Uploaded ZIP"
+      "GitHub repository": "github",
+      "Uploaded ZIP": "uploaded"
     }
   },
   {
@@ -1919,9 +1943,10 @@
     "Order": 159,
     "EnumValues": {
       "vanilla": "Vanilla",
-      "foundations": "HMP Foundations",
+      "foundations": "Foundations",
       "academy": "Academy",
-      "custom": "Custom"
+      "custom": "Custom",
+      "mixed": "Mixed"
     }
   },
   {
@@ -1937,5 +1962,57 @@
       "False": "0",
       "True": "1"
     }
+  },
+  {
+    "DisplayName": "Mixed mode — Include Foundations",
+    "Description": "Mixed mode component request. Applies only when Framework mode is Mixed; does not independently activate Foundations in other modes.",
+    "FieldName": "IncludeFoundationsMixed",
+    "InputType": "checkbox",
+    "Category": "03 Framework",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0",
+    "Subcategory": "Install:settings:1",
+    "Order": 10
+  },
+  {
+    "DisplayName": "Mixed mode — Include Academy",
+    "Description": "Mixed mode component request. Applies only when Framework mode is Mixed; requires source authorization.",
+    "FieldName": "IncludeAcademyMixed",
+    "InputType": "checkbox",
+    "Category": "03 Framework",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0",
+    "Subcategory": "Install:settings:1",
+    "Order": 11
+  },
+  {
+    "DisplayName": "Mixed mode — Include Custom Resources",
+    "Description": "Mixed mode component request. Applies only when Framework mode is Mixed.",
+    "FieldName": "IncludeCustomResourcesMixed",
+    "InputType": "checkbox",
+    "Category": "03 Framework",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0",
+    "Subcategory": "Install:settings:1",
+    "Order": 12
+  },
+  {
+    "DisplayName": "Factory Reset confirmation",
+    "Description": "For Recovery — Factory Reset only. Type FACTORY RESET exactly, save, then run the operation. A recoverable backup is created first. AMP settings, instance identity, database, credentials, player data, uploads and existing backups are preserved.",
+    "FieldName": "FactoryResetConfirmation",
+    "InputType": "text",
+    "Category": "01 Getting Started",
+    "DefaultValue": "",
+    "Subcategory": "General:settings:1",
+    "Order": 30
   }
 ]

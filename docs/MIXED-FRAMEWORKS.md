@@ -1,8 +1,20 @@
-# Mixed Framework Investigation
+# Mixed resource compatibility
 
-AMP exposes `Mixture (Experimental)` in **03 Framework → General** for an explicit selection, but the helper rejects it before changing files or starting the server. There is no reviewed combination that is safe to enable today.
+Mixed is a supported selection mode. Choose it on **03 Framework → Install**, then select Foundations, Academy, and/or Custom Resources. The adapter installs and retains packages independently from activation, validates declared resource dependencies, and blocks the known duplicate-provider pairs below before activation.
 
-The Foundations and Academy stacks both provide overlapping character/player systems, UI, inventory/economy, menus and administration. Static manifests and documentation are insufficient to prove that their event names, exports, client assets, data ownership, load behavior or SQL/JSON persistence can coexist. The runtime aborts on actual declared dependency cycles; inferred event integrations cannot safely be converted into loader order. There is no live mixed-mode test.
+| Academy resource | Conflicting Foundations resource(s) | Reason in the static model |
+| --- | --- | --- |
+| `academy-characters` | `hmp-core`, `hmp-characters` | Duplicate character/player provider |
+| `academy-inventory` | `hmp-inventory` | Duplicate inventory provider |
+| `academy-ui`, `academy-menu`, `academy-chat` | `hmp-ui` | Duplicate interface, menu, or chat provider |
+| `academy-admin` | `hmp-admin` | Duplicate administration provider |
+| `academy-galleons`, `academy-clothes` | `hmp-banking`, `hmp-shops` | Duplicate economy provider |
+| `academy-world` | `hmp-world` | Duplicate world provider |
+| `academy-xp` | `hmp-progression` | Duplicate progression provider |
+| `academy-sorting` | `hmp-houses` | Duplicate house sorting/provider |
 
-To unblock a future combination, record the exact ArcaneMP release and resource commits; inspect `resourceDependencies`, exports, client asset manifests, duplicated providers, event handlers and persistence; validate start order and player joins on an isolated instance; test each client UI and save/restart cycle; and add a named allow-list of the reviewed combination to tests. Do not enable two full frameworks at once. No framework files or player data are removed by selecting Mixture; validation fails closed.
+The matrix is deliberately conservative and narrow. It combines the pinned Foundation catalog's resource roles with the pinned Academy source audit's module descriptions and inferred references. The Academy upstream manifests do not declare all of their behavioral dependencies; those edges are retained as selection requirements, not loader order. The adapter also checks actual manifest `resourceDependencies`, required files, scripts, client assets, and declared custom-resource compatibility. A pass means only that no known duplicate pair or declared dependency problem was found.
 
+The helper does not establish that exports, events, player persistence, database schemas, spawn/progression flows, HUD behavior, client packaging, or simultaneous multiplayer sessions are compatible. Those areas require isolated live ArcaneMP/AMP testing with joins, saves, restarts, and each client UI. Until that evidence exists, the interface and status reports make no live-compatibility claim. Custom compatibility declarations are data supplied by source owners and do not constitute verification.
+
+Both framework packages may be installed at the same time and kept inactive independently. Installation never activates a package by itself. Do not enable duplicate providers or treat “both installed” as “both compatible.” The `academy-management` module remains blocked by the Academy source security audit.

@@ -6,5 +6,5 @@ The AMP category `04 Arcane Admin` is a shortcut for the one supported global ad
 
 The pinned Academy `academy-admin` module is upstream administration functionality, but the reviewed source does not provide a verified AMP-facing user/role management API. `academy-management` remains blocked due to unsafe hard-coded administrator behavior and missing whitelist dependencies. This project does not invent role commands, account tables, Discord integration, moderation controls, or administrator APIs. Use only documented resource console commands and test them with a non-admin account before production.
 
-No single cross-framework administration provider has been audited. Mixture mode remains blocked, so hmp-admin and academy-admin cannot be combined. Custom administration packages may be registered as custom resources only after source review, and registry metadata does not prove their permissions are safe.
+The mixed compatibility matrix blocks hmp-admin with academy-admin as duplicate administration providers. Custom administration packages may be registered as Custom Resources only after source review, and registry metadata does not prove their permissions are safe.
 

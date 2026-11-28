@@ -6,7 +6,7 @@ Vanilla ArcaneMP does not need a database. HMP Foundations v0.12.0 requires MySQ
 
 All connection values are in **02 Database**. These existing AMP identifiers are unchanged: `DatabaseHost`, `DatabasePort`, `DatabaseName`, `DatabaseUsername`, `DatabasePassword`, `BackupDatabaseBeforeUpdates`, and `EnableDatabaseForCustomResources`. The `hmp-mysql` toggle remains in **Framework → Foundations** because it is a framework resource. It does not start a database server.
 
-Select **Validate database connection**, save, then run the instance **Status → Update**. The helper uses a MySQL client to make an authenticated `SELECT 1`. To make a protected SQL backup, select **Back up database now**. Before framework update/start migration, automatic backup is governed by the database checkbox. The backup uses `MYSQL_PWD` in the process environment, not command-line arguments, and writes mode-restricted SQL under the instance `backups/` directory. A failed requested backup blocks the associated update/start.
+Select **Database — Validate Connection**, save, then run the instance **Status → Update**. The helper uses a MySQL client to make an authenticated `SELECT 1`. To make a protected SQL backup, select **Database — Back Up**. Before framework update/start migration, automatic backup is governed by the database checkbox. The backup uses `MYSQL_PWD` in the process environment, not command-line arguments, and writes mode-restricted SQL under the instance `backups/` directory. A failed requested backup blocks the associated update/start.
 
 ## Create a separate AMP MariaDB service
 
@@ -17,8 +17,8 @@ The official [AMPTemplates MariaDB Generic Module](https://github.com/CubeCoders
 3. Review the MariaDB instance's deployment/container configuration and address binding before starting. Restrict host firewall access to the ArcaneMP host or a private management/service network. Do not add a public UFW/OVH allow rule for 3306. Check that an AMP container's published port is not available on an unintended public interface.
 4. Start MariaDB through AMP and complete its initial administrator setup in the MariaDB instance console. The upstream AMP template manages the MariaDB process; it does not provision this game's schema or least-privilege user.
 5. Use the MariaDB console or a trusted database client over the private route to create the schema and account below. Substitute unique passwords locally; never commit them or paste them into public logs.
-6. In ArcaneMP's **02 Database**, enter the database host address reachable from the ArcaneMP instance, port, schema, user and password. Save and run **Validate database connection** with **Status → Update**.
-7. Keep Foundations disabled while validating the DB. Then select Foundations in **03 Framework → General**, enable the Foundations master toggle only after confirming compatibility, and install/start the pinned pack. Check the console for resource-driven schema initialization. The integration does not provision or migrate a database itself.
+6. In ArcaneMP's **02 Database**, enter the database host address reachable from the ArcaneMP instance, port, schema, user and password. Save and run **Database — Validate Connection** with **Status → Update**.
+7. Keep the framework mode set to Vanilla while validating the DB. Then select Foundations in **03 Framework → Install** and use **General — Apply Configuration**. Check the console for resource-driven schema initialization. The integration does not provision or migrate a database itself.
 
 Example SQL from the upstream Foundation setup pattern:
 
@@ -44,7 +44,7 @@ If the MariaDB template's network isolation/bind controls are unclear for the in
 
 ## Backup and restore
 
-Run **Back up database now** before a framework update. Code rollback does not reverse SQL schema migrations. To restore, stop ArcaneMP and import the matching SQL dump using an administrator-controlled MySQL client. Restore does not happen automatically because it can discard newer player state. Keep separate off-host backups for production data.
+Run **Database — Back Up** before a framework update. Code rollback does not reverse SQL schema migrations. To restore, stop ArcaneMP and import the matching SQL dump using an administrator-controlled MySQL client. Restore does not happen automatically because it can discard newer player state. Keep separate off-host backups for production data.
 
 ## Troubleshooting
 

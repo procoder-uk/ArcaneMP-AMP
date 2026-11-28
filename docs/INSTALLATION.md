@@ -24,9 +24,9 @@ The helper validates archive paths, file types, required runtime names, ELF arch
 
 ## First vanilla start
 
-1. Keep Framework selection `vanilla`, Foundations/Academy disabled, and custom resources disabled unless needed.
+1. Keep Framework selection `vanilla`, Vanilla selected; other resources are inactive unless selected later unless needed.
 2. Review **01 Getting Started** configuration. `ServerToken` is optional; blank keeps the server unlisted.
-3. Choose **Validate / reconcile settings** and run **Status → Update**.
+3. Choose **General — Apply Configuration** and run **Status → Update**.
 4. Start the AMP instance. Confirm its console reaches the server-ready message and that AMP reports a running process.
 5. Test a join from a compatible client. If public, allow only the allocated game port over UDP and TCP in UFW/OVH. AMP admin, SSH, database and management ports should stay private.
 
@@ -38,14 +38,7 @@ Refresh the repository/template configuration in AMP and retain the existing ins
 
 - [Database and MariaDB](DATABASE.md)
 - [Foundations](FOUNDATIONS-COMPATIBILITY.md)
-- [Academy](ETERNAL-ACADEMY-RP.md)
+- [Academy](ACADEMY.md)
 - [Custom resources](CUSTOM-RESOURCES.md)
 - [Troubleshooting](TROUBLESHOOTING.md)
 
-
-
-## Apply Configuration and component selection
-
-The Framework tab uses independent Foundations, Academy and Custom Resources enable toggles; Vanilla is derived when they are all off. Save, select **Apply Configuration** (the stored operation is `reconcile`) under 01 Getting Started, then run **Status → Update**. New installations keep Foundations disabled by default, while its Auto Install setting is enabled so that deliberately enabling Foundations installs the pinned pack. Academy installs only the selected modules from its reviewed commit after authorization.
-
-The old selector field is hidden but retained for instance compatibility. Review the new toggles before saving a refreshed template. AMP's Generic Module does not document installed-component-dependent visibility or separate custom action buttons, so settings remain in static categories and advanced operations remain in the operation selector. Foundations and Academy cannot both be active until their mixed compatibility is reviewed.

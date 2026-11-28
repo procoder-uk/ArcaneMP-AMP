@@ -29,8 +29,8 @@
 ## Custom resources
 
 - **Resource install refused:** check exact `package.json` name, the selected resource path, declared client/server scripts and client `files`, dependency versions, source approval SHA, license/permission, and the registry's instance-relative archive path. Only one resource installs per operation. Unknown executable-mode files, path traversal, symlinks and unmanaged name collisions are refused.
-- **GitHub source not updated:** move the selected branch/tag to the desired revision, choose **Inspect registered source**, review the new commit and archive SHA, reapprove, then use **Update approved custom resource**. A status check never installs code. Private GitHub repositories are unsupported.
-- **Resource update fails or is interrupted:** keep the server stopped and rerun **Check custom resource registry**; the next update/start attempts journal recovery. If reported paths conflict, preserve all copies and inspect the journal and `backups/custom-resources/<resource>/` before manual recovery.
+- **GitHub source not updated:** move the selected branch/tag to the desired revision, choose **Inspect registered source**, review the new commit and archive SHA, reapprove, then use **Custom Resources — Update Selected**. A status check never installs code. Private GitHub repositories are unsupported.
+- **Resource update fails or is interrupted:** keep the server stopped and rerun **Custom Resources — Check for Updates**; the next update/start attempts journal recovery. If reported paths conflict, preserve all copies and inspect the journal and `backups/custom-resources/<resource>/` before manual recovery.
 - **Custom configuration validation fails:** confirm `arcanemp-amp.json` declares the exact relative path and typed field names; remove undeclared keys from the submitted values JSON. Values for sensitive fields are intentionally omitted from console reports.
 - **Resource rollback does not restore database behavior:** rollback restores resource code and local files only. Database schema migrations are not reversed; restore the matching SQL backup using your database administrator's procedure.
 - **Dependency cycle/missing dependency:** check actual MafiaHub `resourceDependencies` and the registry dependency entries. A matching folder name alone does not satisfy requirements.
@@ -47,11 +47,3 @@
 
 When sharing logs, remove tokens, password values, database hosts/credentials, admin bootstrap secrets and player identifiers.
 
-
-
-## AMP update and shutdown errors
-
-- **Unknown update operation shows a readable label:** refresh the template and helper from the repository, save the maintenance selection, then run Status → Update again. The helper accepts only exact known legacy labels and canonical operation IDs; arbitrary values still fail closed.
-- **AMP stop ends with status -9:** this is a forced SIGKILL and is reported as a failed stop. The template now requests SIGTERM, which ArcaneMP documents as a graceful shutdown signal, and the wrapper forwards signals to the isolated server process group. Check the first ArcaneMP error in the console and `logs/hogwarts-mp.log`; do not treat SIGKILL as success.
-- **Framework selector no longer appears:** use the Foundations, Academy and Custom Resources enable toggles. Vanilla is derived when all are off. Existing selector state is retained but is not authoritative; review toggles before applying.
-- **Apply Configuration will not enable Foundations and Academy together:** mixed activation is blocked pending compatibility review. Disabling a framework parks its managed code; the installation itself remains on disk.

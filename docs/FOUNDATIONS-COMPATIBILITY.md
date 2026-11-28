@@ -1,4 +1,4 @@
-# ArcaneMP 1.15.1 and HMP Foundations compatibility
+# ArcaneMP 1.15.1 and Foundations compatibility
 
 ## Evidence status
 
@@ -74,11 +74,11 @@ These manifests are separate from the core pack's 30 resources but are cataloged
 
 ## Resource modes and dependency behavior
 
-- **Disabled**: turn off Enable Foundations. The helper parks every active top-level `hmp-*` directory under `foundations-disabled/`; it does not require a DB and does not erase files, player data, configs or database tables. Vanilla standalone resources outside the reserved `hmp-*` namespace remain available when Enable custom resources is on.
+- **Inactive**: choose another mode under **03 Framework → Install**. The helper parks active Foundations resources under `foundations-disabled/`; it does not erase files, player data, configs or database tables. Standalone Custom Resources are controlled by their mode and registry selections.
 - **Full**: activates all 30 official core resources from the one pinned v0.12.0 pack. Individual core toggles are ignored in this mode by design. Optional gamemodes remain independently selectable in **03 Framework → Foundations**.
 - **Custom**: each core resource has an enable toggle and optional replacement source path. The core trio `hmp-mysql`, `hmp-lib`, and `hmp-core` is mandatory. Optional core resources and gamemodes are accepted only when every transitive dependency is enabled and its version agrees. Missing resources, version mismatch, cycles or undeclared replacement requirements fail AMP Update/startup with a resource-specific message.
 
-AMP's settings manifest exposes all 30 core resources, optional gamemodes, version/mode controls and replacement paths in the single **03 Framework → Foundations** tab. Ordered field values put Enable Foundations first, then general controls and resource groups. AMP has no dependable dynamic control dependency UI here, so the helper enforces dependency closure and emits actionable errors. Settings remain visible when the master toggle is off; the helper enforces the disabled mode. Selection is stored in AMP settings and adapter state, and survives process restarts.
+AMP's settings manifest exposes all 30 core resources, optional gamemodes, version/mode controls and replacement paths in the single **03 Framework → Foundations** tab. The authoritative mode selector is on **Install**; the Foundations tab contains framework-specific configuration. AMP has no documented conditional visibility here, so settings remain visible and the helper enforces the selected mode and dependency closure with actionable errors. Selection is stored in AMP settings and adapter state, and survives process restarts.
 
 The [Generic Module guide](https://github.com/CubeCoders/AMP/wiki/Configuring-the-%27Generic%27-AMP-module) documents `Category` as the left-side tab and setting types, but no conditional-visibility, collapsible-section, live status field, or shared-binding property. There are no separate visual dividers inside the Foundations tab; field order and resource-purpose labels provide grouping. AMP's tab control therefore remains visible when Foundations is off, while helper validation enforces the mode and dependencies.
 
@@ -92,7 +92,7 @@ Manifest declarations only prove that a replacement claims the expected interfac
 
 Foundations requires an empty database, not a hand-imported schema. Upstream supports MySQL 8.x and MariaDB 10.6+. It supports `HMP_MYSQL_*` environment variables and states that it does not load `.env`; variables must be present in the server process. Connection fields are in **02 Database** and retain their original setting identifiers. The helper passes those values to ArcaneMP only when Foundations is enabled or when the operator explicitly enables database access for standalone custom resources. Vanilla remains database-free by default. The helper checks a private/loopback endpoint with the system MySQL CLI and expects a database-scoped account. It does not provision services, schemas, users or grants and does not publish a database port. Backups use `MYSQL_PWD` in a subprocess environment (never a command-line password), mode-restricted local SQL and config copies.
 
-AMP itself does not have native database provisioning/management. The official AMPTemplates repository includes a MariaDB service template for a separately managed AMP service instance, but that is not automatic schema/user provisioning for this game module. Prefer an existing private service or a separately administered/private-network container. Do not expose or firewall-open MySQL/MariaDB publicly. Use **Validate database connection** to run an authenticated `SELECT 1`; use **Back up database now** to create an explicit SQL/config backup in the owning instance's private `backups/` folder. The pre-update backup toggle protects automatic Foundations update/startup migration paths. Upstream resources perform any schema migration; this helper does not initiate or automatically reverse migrations. Keep the matching SQL dump for restoration by a database administrator if code rollback alone is insufficient.
+AMP itself does not have native database provisioning/management. The official AMPTemplates repository includes a MariaDB service template for a separately managed AMP service instance, but that is not automatic schema/user provisioning for this game module. Prefer an existing private service or a separately administered/private-network container. Do not expose or firewall-open MySQL/MariaDB publicly. Use **Database — Validate Connection** to run an authenticated `SELECT 1`; use **Database — Back Up** to create an explicit SQL/config backup in the owning instance's private `backups/` folder. The pre-update backup toggle protects automatic Foundations update/startup migration paths. Upstream resources perform any schema migration; this helper does not initiate or automatically reverse migrations. Keep the matching SQL dump for restoration by a database administrator if code rollback alone is insufficient.
 
 The official pack's `examples/config/data/hmp-*.json` files are copied only when the corresponding data file does not exist. Existing config is never overwritten. Disabling a resource parks only its code outside resource discovery; database tables and data remain untouched. Resource update backups preserve replaced code. Foundations schema migrations are not reversed by code rollback; restore a matching database backup when needed.
 
@@ -122,8 +122,3 @@ Automated tests validate configuration rendering, dependency and cycle rules, cu
 - [Foundations release v0.12.0](https://github.com/arcane-mp/foundations/releases/tag/v0.12.0)
 
 
-
-
-## Applying Foundations settings
-
-Enable Foundations, keep its verified version pin, save, choose **Apply Configuration** and run AMP Status → Update. New configurations have Auto Install enabled; the master Foundations toggle remains off by default. Turning Foundations off parks manager-owned code and preserves its files/configuration/data. Mixed activation with Academy remains blocked pending compatibility review.

@@ -99,7 +99,34 @@ def academy_env_name(resource: str, suffix: str = "ENABLED") -> str:
 
 
 def academy_enabled() -> bool:
-    return flag("HMP_AMP_ENABLE_ACADEMY")
+    mode = os.environ.get("HMP_AMP_FRAMEWORK_SELECTION", "vanilla").strip().lower()
+    if mode == "mixture":
+        mode = "mixed"
+    if "HMP_AMP_FRAMEWORK_SELECTION" not in os.environ:
+        return flag("HMP_AMP_ENABLE_ACADEMY")
+    return mode == "academy" or (mode == "mixed" and flag("HMP_AMP_INCLUDE_ACADEMY_MIXED"))
+
+
+def custom_resources_enabled() -> bool:
+    mode = os.environ.get("HMP_AMP_FRAMEWORK_SELECTION", "").strip().lower()
+    if mode == "mixture":
+        mode = "mixed"
+    if not mode:
+        return flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True)
+    return mode == "custom" or (mode == "mixed" and flag("HMP_AMP_INCLUDE_CUSTOM_RESOURCES_MIXED"))
+
+
+def provided_framework_modes() -> set[str]:
+    mode = os.environ.get("HMP_AMP_FRAMEWORK_SELECTION", "vanilla").strip().lower()
+    if mode == "mixture": mode = "mixed"
+    provided = {"vanilla"}
+    if mode in {"foundations", "academy", "custom"}: provided.add(mode)
+    if mode == "mixed":
+        provided.add("mixed")
+        if foundations_enabled(): provided.add("foundations")
+        if academy_enabled(): provided.add("academy")
+        if custom_resources_enabled(): provided.add("custom")
+    return provided
 
 
 def requested_academy_resources() -> set[str]:
@@ -162,31 +189,39 @@ def academy_replacement_sources(root: Path, selected: set[str]) -> dict[str, Pat
     return sources
 
 
-def validate_framework_selection() -> str:
-    """Derive the active mode from independent component toggles.
-
-    FrameworkSelection remains mapped for existing instances but is no longer an
-    independently editable source of truth. Old selector values are intentionally
-    not allowed to silently re-enable a component that an operator disabled.
-    """
-    legacy = os.environ.get("HMP_AMP_FRAMEWORK_SELECTION", "").strip().lower()
-    custom = flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", False)
-    if legacy in {"mixture", "mixture (experimental)"} and not (
-        foundations_enabled() or academy_enabled() or custom
-    ):
-        raise IntegrationError("Legacy Mixture mode remains blocked: no cross-framework resource combination has passed compatibility review")
-    hmp, academy = foundations_enabled(), academy_enabled()
-    if hmp and academy:
-        raise IntegrationError("HMP Foundations and ArcaneMP Academy cannot both be active: no mixed resource set has passed compatibility review; disable one component before applying settings")
+def validate_framework_selection(root: Path | None = None) -> str:
+    selected = os.environ.get("HMP_AMP_FRAMEWORK_SELECTION", "vanilla").strip().lower()
+    if selected == "mixture":
+        selected = "mixed"
+    if selected not in {"vanilla", "foundations", "academy", "custom", "mixed"}:
+        raise IntegrationError("Framework mode must be Vanilla, Foundations, Academy, Custom, or Mixed")
+    # Existing AMP instances may still carry the old independent enable
+    # settings. Require an explicit choice during migration rather than
+    # silently deactivating a previously selected framework.
+    legacy_foundations = flag("HMP_AMP_ENABLE_FOUNDATIONS")
+    legacy_academy = flag("HMP_AMP_ENABLE_ACADEMY")
+    legacy_custom = flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES")
+    requested_foundations = selected == "foundations" or (selected == "mixed" and flag("HMP_AMP_INCLUDE_FOUNDATIONS_MIXED"))
+    requested_academy = selected == "academy" or (selected == "mixed" and flag("HMP_AMP_INCLUDE_ACADEMY_MIXED"))
+    persisted = read_state(root) if root else {}
+    reset_pending = bool(persisted.get("framework_reset_pending"))
+    migration_pending = not persisted.get("framework_mode_migration_complete", False)
+    if migration_pending and not reset_pending:
+        foundations_match = selected == "foundations" or (selected == "mixed" and flag("HMP_AMP_INCLUDE_FOUNDATIONS_MIXED"))
+        academy_match = selected == "academy" or (selected == "mixed" and flag("HMP_AMP_INCLUDE_ACADEMY_MIXED"))
+        custom_match = selected == "custom" or (selected == "mixed" and flag("HMP_AMP_INCLUDE_CUSTOM_RESOURCES_MIXED"))
+        mismatch = (legacy_foundations and not foundations_match) or (legacy_academy and not academy_match) or (legacy_custom and not custom_match)
+        if mismatch:
+            old_components = [name for name, enabled in (("Foundations", legacy_foundations), ("Academy", legacy_academy), ("Custom Resources", legacy_custom)) if enabled]
+            old = ", ".join(old_components)
+            raise IntegrationError(f"Migration required: the previous {old} enable setting is still on. Select that same framework in Framework → Install, then Apply Configuration before switching modes. No files or data were changed.")
+    hmp, academy = requested_foundations, requested_academy
     if academy and not flag("HMP_AMP_ACADEMY_SOURCE_AUTHORIZED"):
         raise IntegrationError("Academy installation is blocked until you confirm separate authorization for its unlicensed upstream source")
-    if hmp:
-        return "foundations"
-    if academy:
-        return "academy"
-    if custom:
-        return "custom"
-    return "vanilla"
+    if selected == "mixed" and not (hmp or academy or flag("HMP_AMP_INCLUDE_CUSTOM_RESOURCES_MIXED")):
+        raise IntegrationError("Mixed mode requires at least one included component")
+    return selected
+
 
 def foundation_resource_map() -> dict[str, dict]:
     return {item["name"]: item for item in foundations_catalog()["resources"]}
@@ -207,7 +242,12 @@ FOUNDATION_GAMEMODES = set(gamemode_resource_map())
 
 
 def foundations_enabled() -> bool:
-    return flag("HMP_AMP_ENABLE_FOUNDATIONS")
+    mode = os.environ.get("HMP_AMP_FRAMEWORK_SELECTION", "vanilla").strip().lower()
+    if mode == "mixture":
+        mode = "mixed"
+    if "HMP_AMP_FRAMEWORK_SELECTION" not in os.environ:
+        return flag("HMP_AMP_ENABLE_FOUNDATIONS")
+    return mode == "foundations" or (mode == "mixed" and flag("HMP_AMP_INCLUDE_FOUNDATIONS_MIXED"))
 
 
 def foundations_mode() -> str:
@@ -215,7 +255,7 @@ def foundations_mode() -> str:
         return "disabled"
     mode = os.environ.get("HMP_AMP_FOUNDATIONS_MODE", "full").strip().lower()
     if mode not in {"full", "custom"}:
-        raise IntegrationError("Foundations mode must be Full or Custom; use the Enable Foundations toggle for Disabled mode")
+        raise IntegrationError("Foundations resource mode must be Full or Custom; choose another framework mode to make Foundations inactive")
     return mode
 
 
@@ -228,6 +268,7 @@ def update_setting_allowlist() -> set[str]:
     safe = {
         "HMP_AMP_ENABLE_FOUNDATIONS", "HMP_AMP_AUTO_INSTALL_FOUNDATIONS", "HMP_AMP_AUTO_UPDATE_FOUNDATIONS",
         "HMP_AMP_FRAMEWORK_SELECTION", "HMP_AMP_ENABLE_ACADEMY", "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED",
+        "HMP_AMP_INCLUDE_FOUNDATIONS_MIXED", "HMP_AMP_INCLUDE_ACADEMY_MIXED", "HMP_AMP_INCLUDE_CUSTOM_RESOURCES_MIXED",
         "HMP_AMP_ACADEMY_VERSION", "HMP_AMP_APPLY_SERVER_SETTINGS", "HMP_AMP_SERVER_HOST", "HMP_AMP_MAX_PLAYERS",
         "HMP_AMP_SERVER_TOKEN", "HMP_AMP_PACKAGE_SECRET", "HMP_AMP_JOIN_PASSWORD",
         "HMP_AMP_FOUNDATIONS_MODE", "HMP_AMP_FOUNDATIONS_VERSION", "HMP_AMP_ENABLE_CUSTOM_RESOURCES",
@@ -237,6 +278,7 @@ def update_setting_allowlist() -> set[str]:
         "HMP_AMP_CUSTOM_RESOURCE_PATH", "HMP_AMP_CUSTOM_RESOURCE_ARCHIVE_PATH", "HMP_AMP_CUSTOM_RESOURCE_FRAMEWORK",
         "HMP_AMP_CUSTOM_RESOURCE_ENABLED",
         "HMP_AMP_IMPORT_ARCHIVE", "HMP_AMP_IMPORT_ARCHIVE_SHA256", "HMP_AMP_BACKUP_DATABASE", "HMP_AMP_SERVER_PORT",
+        "HMP_AMP_FACTORY_RESET_CONFIRMATION",
     }
     for name in foundation_resource_map():
         safe.add(selection_env_name(name))
@@ -908,7 +950,7 @@ def prepare_directories(root: Path) -> None:
     safe_create_text(manager / "README.txt", RESOURCE_MANAGER_INSTRUCTIONS)
     safe_create_json(manager / "registry.json", {"schemaVersion": RESOURCE_REGISTRY_SCHEMA, "resources": []})
     safe_create_json(manager / "status.json", {"schemaVersion": 1, "lastChecked": None, "sources": [], "resources": []})
-    safe_create_text(manager / "STATUS.md", "# ArcaneMP Resource Status\n\nNo status checks have been run. In AMP, select `Check versions and compatibility`, save, then run **Status → Update**.\n")
+    safe_create_text(manager / "STATUS.md", "# ArcaneMP Resource Status\n\nNo status checks have been run. In AMP, select `General — Check All Components for Updates`, save, then run **Status → Update**.\n")
 
 
 INSTALL_INSTRUCTIONS = """ArcaneMP Linux runtime installation
@@ -918,7 +960,7 @@ INSTALL_INSTRUCTIONS = """ArcaneMP Linux runtime installation
 3. Extract it locally. For Linux, make a ZIP containing the server-linux/ directory and its files (server-linux.zip). Do not include client/.
 4. Upload the ZIP using this AMP instance's File Manager to uploads/.
 5. In AMP configuration, set Uploaded ArcaneMP Linux ZIP path to uploads/server-linux.zip (or the full release ZIP path).
-6. Save settings. Set Update operation to Install / Update ArcaneMP from uploaded ZIP.
+6. Save settings. Set Maintenance operation to ArcaneMP — Install.
 7. Run Status > Update and inspect the console output. Then start the server.
 
 The helper extracts only the Linux server executable and its required runtime library. It never executes an archive. No proprietary binaries are included with this template.
@@ -927,7 +969,7 @@ UPLOADED_RESOURCE_INSTRUCTIONS = """Uploaded ArcaneMP resources
 
 Place an archive under uploads/resources/. Register its exact relative archive path and resource name in ../resource-manager/registry.json, with sourceType=uploaded, approved=true, and enabled=true. The archive must contain a MafiaHub package.json for that resource at its root or under resources/<resource-name>/. Only that selected resource directory is staged. Scripts are executable code and require operator review before approved=true.
 
-Use AMP Status > Update with the Custom resource registry action. The helper will not overwrite an unmanaged resource directory. No build or install scripts are executed. Disable/enable and code rollback are non-destructive; permanent deletion is manual and not performed by this helper.
+Use AMP Status > Update with `Custom Resources — Register Repository`, `Custom Resources — Inspect Source`, `Custom Resources — Approve Source`, then `Custom Resources — Install`. The helper will not overwrite an unmanaged resource directory. No build or install scripts are executed. Disable/enable and code rollback are non-destructive; removal archives the managed code for recovery.
 """
 RESOURCE_MANAGER_INSTRUCTIONS = """Per-instance resource registry (schemaVersion 2)
 
@@ -1426,14 +1468,28 @@ def snapshot_academy_resources(root: Path) -> Path:
     return snapshot
 
 
-def install_academy(root: Path) -> None:
-    if not academy_enabled():
-        raise IntegrationError("Enable Eternal Academy RP before selecting Install / Update Academy")
-    validate_framework_selection()
+def install_academy(root: Path, *, allow_inactive: bool = False) -> None:
+    if not academy_enabled() and not allow_inactive:
+        raise IntegrationError("Select Academy in Framework → Install before installing the package")
+    if allow_inactive:
+        if not flag("HMP_AMP_ACADEMY_SOURCE_AUTHORIZED"):
+            raise IntegrationError("Academy installation is blocked until you confirm authorization for its unlicensed upstream source")
+    else:
+        validate_framework_selection(root)
     selected = requested_academy_resources()
     replacements = academy_replacement_sources(root, selected)
     official_selected = selected - set(replacements)
     installed = state_path(root).exists() and read_state(root).get("academy_source_commit") == academy_catalog()["sourceCommit"]
+    managed_before = set(read_state(root).get("academy_managed_resources", []))
+    if installed and selected <= managed_before:
+        if allow_inactive:
+            print(f"Academy {academy_catalog()['sourceCommit']} is already installed; no archive download was needed.")
+            return
+        else:
+            sync_academy_state(root, True, selected)
+            validate_academy_resources(root, selected)
+            print(f"Academy {academy_catalog()['sourceCommit']} is already installed; selected resources were reconciled without downloading it again.")
+            return
     if installed:
         for name in selected:
             if name in read_state(root).get("academy_managed_resources", []):
@@ -1448,14 +1504,20 @@ def install_academy(root: Path) -> None:
     catalog = academy_catalog()
     if os.environ.get("HMP_AMP_ACADEMY_VERSION", catalog["sourceCommit"]).strip() != catalog["sourceCommit"]:
         raise IntegrationError("Academy version does not match the reviewed immutable source pin; arbitrary main-branch updates are refused")
-    archive_path = root / f".academy-{catalog['sourceCommit']}.zip"
+    staging = root / "resource-manager" / "staging"
+    staging.mkdir(parents=True, exist_ok=True, mode=0o700)
+    archive_path = staging / f"academy-{catalog['sourceCommit']}.zip"
     stage: Path | None = None
     try:
         if archive_path.is_symlink():
             raise IntegrationError("Refusing to use a symlink as the temporary Academy source archive")
         if official_selected:
             download(catalog["sourceUrl"], archive_path, ACADEMY_ARCHIVE_LIMIT)
-        stage = Path(tempfile.mkdtemp(prefix=".academy-stage-", dir=root))
+        archive_digest = ""
+        if official_selected:
+            with archive_path.open("rb") as archive_stream:
+                archive_digest = hashlib.file_digest(archive_stream, "sha256").hexdigest()
+        stage = Path(tempfile.mkdtemp(prefix="academy-stage-", dir=staging))
         try:
             if official_selected:
                 with zipfile.ZipFile(archive_path) as archive:
@@ -1504,14 +1566,17 @@ def install_academy(root: Path) -> None:
             state = read_state(root)
             state["academy_managed_resources"] = sorted(managed | selected)
             state["academy_source_commit"] = catalog["sourceCommit"]
+            state["academy_archive_sha256"] = archive_digest or state.get("academy_archive_sha256", "")
             state["academy_resource_selection"] = sorted(selected)
             state["academy_resource_modes"] = {name: ("custom" if name in replacements else "official") for name in selected}
             state["academy_replacement_digests"] = {name: directory_digest(path) for name, path in replacements.items()}
             write_state(root, state)
             sync_academy_state(root, True, selected)
             validate_academy_resources(root, selected)
+            if allow_inactive and not academy_enabled():
+                sync_academy_state(root, False)
             transaction.unlink(missing_ok=True)
-            validate_resources(root, False, flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", False))
+            validate_resources(root, False, custom_resources_enabled())
             print(f"Installed selected Academy source resources from immutable commit {catalog['sourceCommit']}. Personal data and resource data from the source archive were excluded; current instance JSON/data was preserved. Runtime API compatibility remains unverified.")
         except Exception:
             transaction = update_journal_path(root)
@@ -1747,7 +1812,7 @@ def validate_resource_metadata(name: str, path: Path, manifest: dict) -> None:
         raise IntegrationError(f"{name}: optional metadata contains unsupported keys or schemaVersion")
     if metadata.get("resourceName") != name or manifest.get("name") != name:
         raise IntegrationError(f"{name}: metadata resourceName must match package.json")
-    if not isinstance(metadata.get("frameworks"), list) or set(metadata["frameworks"]) - {"vanilla", "foundations", "academy"}:
+    if not isinstance(metadata.get("frameworks"), list) or set(metadata["frameworks"]) - {"vanilla", "foundations", "academy", "mixed"}:
         raise IntegrationError(f"{name}: metadata frameworks must use the supported framework identifiers")
     for relation in ("dependencies", "optionalDependencies", "conflicts"):
         values = metadata.get(relation, [])
@@ -1864,7 +1929,7 @@ def validate_academy_resources(root: Path, selected: set[str]) -> None:
     recorded_digests = state.get("academy_replacement_digests", {})
     for name, source in replacements.items():
         if modes.get(name) != "custom" or recorded_digests.get(name) != directory_digest(source):
-            raise IntegrationError(f"{name} custom replacement changed since reconciliation; run Validate / reconcile settings to revalidate it")
+            raise IntegrationError(f"{name} custom replacement changed since reconciliation; run General — Apply Configuration to revalidate it")
     for name in selected - set(replacements):
         if modes.get(name) == "custom":
             raise IntegrationError(f"{name} replacement path was cleared while a custom implementation remains recorded; restore its path or reinstall the official module")
@@ -1876,8 +1941,59 @@ def validate_academy_resources(root: Path, selected: set[str]) -> None:
             raise IntegrationError(f"{name} has an unreviewed manifest version {manifest.get('version')!r}")
         manifests[name] = manifest
     validate_dependency_order(manifests)
-    if any(name.startswith("hmp-") for name in dirs):
-        raise IntegrationError("Academy and Foundations resources cannot coexist in the active resources directory")
+
+
+def validate_mixed_framework_selection(root: Path) -> None:
+    """Reject known duplicate providers in requested cross-framework selections.
+
+    The table is deliberately narrow and derived from the pinned catalogs and
+    resource ownership descriptions. Passing it is not a live multiplayer
+    compatibility guarantee; all declared dependencies are still validated.
+    """
+    mode = os.environ.get("HMP_AMP_FRAMEWORK_SELECTION", "").strip().lower()
+    if mode not in {"mixed", "mixture"}:
+        return
+    dirs = resource_dirs(root)
+    foundation_mode, foundation_selected = requested_all_foundation_resources()
+    academy_selected = requested_academy_resources() if academy_enabled() else set()
+    conflicts = {
+        "academy-characters": {"hmp-core", "hmp-characters"},
+        "academy-inventory": {"hmp-inventory"},
+        "academy-ui": {"hmp-ui"},
+        "academy-menu": {"hmp-ui"},
+        "academy-chat": {"hmp-ui"},
+        "academy-admin": {"hmp-admin"},
+        "academy-galleons": {"hmp-banking", "hmp-shops"},
+        "academy-clothes": {"hmp-banking", "hmp-shops"},
+        "academy-world": {"hmp-world"},
+        "academy-xp": {"hmp-progression"},
+        "academy-sorting": {"hmp-houses"},
+    }
+    found = [(academy, foundation) for academy in sorted(academy_selected)
+             for foundation in sorted(conflicts.get(academy, set()) & set(foundation_selected))]
+    if found:
+        details = "; ".join(f"{academy} conflicts with {foundation} (duplicate {academy_resource_map()[academy]['category'].lower()} provider)"
+                             for academy, foundation in found)
+        raise IntegrationError("Mixed mode rejected conflicting resource selection: " + details + ". Disable one provider in its resource selection. Both packages may remain installed. Other combinations are only statically reviewed and still require live testing.")
+    if flag("HMP_AMP_INCLUDE_CUSTOM_RESOURCES_MIXED"):
+        registry = resource_registry(root)
+        custom_entries = [entry for entry in registry["resources"] if entry.get("enabled")]
+        if not custom_entries:
+            raise IntegrationError("Mixed mode includes Custom Resources but no enabled custom resource registrations are selected")
+        unapproved = [entry["id"] for entry in custom_entries if entry.get("approved") is not True]
+        if unapproved:
+            raise IntegrationError("Mixed mode custom resources require exact source approval before activation: " + ", ".join(unapproved))
+        if foundation_selected or academy_selected:
+            incompatible = [entry["id"] for entry in custom_entries if entry.get("requiredFramework") != "mixed"]
+            if incompatible:
+                raise IntegrationError("Mixed mode requires custom resources to declare requiredFramework=mixed when paired with Foundations or Academy: " + ", ".join(incompatible))
+        else:
+            incompatible = [entry["id"] for entry in custom_entries if entry.get("requiredFramework") not in {"custom", "mixed"}]
+            if incompatible:
+                raise IntegrationError("Mixed custom-only mode requires custom or mixed framework declarations: " + ", ".join(incompatible))
+    # Different packages may coexist in the resource directory. Known duplicate
+    # providers are rejected by the pairwise matrix above; package presence by
+    # itself is not evidence of a conflict.
     if "hogwarts-rp" in dirs:
         raise IntegrationError("Legacy monolithic hogwarts-rp overlaps the modular Academy resources; move it outside resources/ before starting")
     print("Academy manifest paths and client assets validated. ArcaneMP scripting API compatibility has not been established by upstream documentation or a live runtime test.")
@@ -1965,12 +2081,12 @@ def compatible_runtime_info(root: Path) -> dict[str, str]:
         raise IntegrationError("Foundations compatibility requires detected runtime metadata for this exact ArcaneMP binary. Start once with Foundations disabled so the local information API can record its version.")
     for key in ("node_version", "runtime_sha256"):
         if runtime_info.get(key) != binary_info.get(key):
-            raise IntegrationError(f"Stored runtime detection for {key} does not match the imported ArcaneMP binary; start vanilla once to refresh it")
+            raise IntegrationError(f"Stored runtime detection for {key} does not match the imported ArcaneMP binary; start Vanilla once, then run General — Apply Configuration to refresh it")
     matching_builds = [item for item in binary_info.get("runtime_builds", []) if item.get("version") == runtime_info.get("arcane_version")]
     if not matching_builds or runtime_info.get("runtime_commit") not in {item.get("commit") for item in matching_builds}:
         raise IntegrationError("ArcaneMP API version does not match an embedded version marker in the imported binary; runtime detection is not trustworthy")
     if not runtime_info.get("mafiahub_framework_version"):
-        raise IntegrationError("MafiaHub Framework version has not been detected; start vanilla once with Foundations disabled before installing the database-backed framework")
+        raise IntegrationError("MafiaHub Framework version has not been detected; start Vanilla once, then select Foundations in Framework → Install and run General — Apply Configuration")
     return runtime_info
 
 
@@ -2093,7 +2209,7 @@ def validate_foundations_compatibility(tag: str, runtime: dict[str, str]) -> str
     if not re.fullmatch(r"\d+\.\d+\.\d+", server_version):
         raise IntegrationError("The ArcaneMP runtime version was not detected from its imported server binary")
     if not re.fullmatch(r"\d+\.\d+\.\d+", framework_version):
-        raise IntegrationError("The MafiaHub Framework version has not been detected from ArcaneMP's local information API; start vanilla once, then enable Foundations")
+        raise IntegrationError("The MafiaHub Framework version has not been detected from ArcaneMP's local information API; start Vanilla once, then select Foundations in Framework → Install")
     if not re.fullmatch(r"\d+\.\d+\.\d+", node_version) or int(node_version.split(".")[0]) < 22:
         raise IntegrationError(f"Foundations requires an embedded Node.js 22-compatible runtime; detected {node_version or 'unknown'}")
     normalized = tag if tag.startswith("v") else "v" + tag
@@ -2438,8 +2554,10 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
                         if file.is_file() and not file.is_symlink())
     archive_size = int(asset.get("size", 0))
     check_disk_space(root, archive_size * 4 + current_bytes + 32 * 1024 * 1024, "staging and retaining the Foundations resource pack")
-    temp = Path(tempfile.mkdtemp(prefix=".arcanemp-foundations-download-", dir=root))
-    stage = Path(tempfile.mkdtemp(prefix=".arcanemp-foundations-stage-", dir=root))
+    staging = root / "resource-manager" / "staging"
+    staging.mkdir(parents=True, exist_ok=True, mode=0o700)
+    temp = Path(tempfile.mkdtemp(prefix="foundations-download-", dir=staging))
+    stage = Path(tempfile.mkdtemp(prefix="foundations-stage-", dir=staging))
     backup_root = root / "backups"
     backup_root.mkdir(mode=0o700, exist_ok=True)
     old = backup_root / f"foundations-code-{time.time_ns()}-{uuid.uuid4().hex[:8]}"
@@ -2501,6 +2619,7 @@ def install_foundations(root: Path, tag: str, update: bool) -> None:
             os.replace(stage / name, destination)
         state["managed_resources"] = sorted(names)
         state["foundations_version"] = target_tag
+        state["foundations_archive_sha256"] = digest
         state["foundations_release_url"] = release.get("html_url")
         state["compatibility_foundations_version"] = normalized_tag
         state["compatibility_runtime_sha256"] = runtime["runtime_sha256"]
@@ -2693,76 +2812,44 @@ def update_server_config(root: Path) -> None:
     os.replace(temp, config_path)
 
 
-UPDATE_ACTIONS = {"reconcile", "check-updates", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations", "check-database", "backup-database", "check-academy", "install-academy", "rollback-academy", "check-custom-resources", "install-uploaded-resources", "reconcile-custom-resources", "register-custom-resource", "inspect-custom-repository", "inspect-custom-resource", "approve-custom-resource", "install-custom-resource", "update-custom-resource", "rollback-custom-resource", "remove-custom-resource-code", "remove-custom-resource-registration", "discover-custom-config", "validate-custom-config", "apply-custom-config"}
+UPDATE_ACTIONS = {
+    "reconcile", "check-updates", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations",
+    "check-database", "backup-database", "check-academy", "install-academy", "rollback-academy", "check-custom-resources",
+    "install-uploaded-resources", "reconcile-custom-resources", "register-custom-resource", "inspect-custom-repository",
+    "inspect-custom-resource", "approve-custom-resource", "install-custom-resource", "update-custom-resource",
+    "rollback-custom-resource", "remove-custom-resource-code", "remove-custom-resource-registration", "discover-custom-config",
+    "validate-custom-config", "apply-custom-config", "validate-configuration", "install-foundations", "check-foundations",
+    "validate-foundations", "remove-foundations", "update-academy", "validate-academy", "remove-academy",
+    "frameworks-install-selected", "frameworks-update-selected", "frameworks-update-all", "frameworks-validate-selected",
+    "frameworks-rollback-selected", "frameworks-remove-selected", "discover-custom-repository", "update-all-custom-resources",
+    "backup-server", "reset-to-vanilla", "factory-reset", "update-server",
+}
 
-LEGACY_UPDATE_ACTION_LABELS = {
-    "Check versions and compatibility": "check-updates",
-    "Validate / reconcile settings": "reconcile",
-    "Install / Update ArcaneMP from uploaded ZIP": "install-update-server",
-    "Rollback ArcaneMP runtime": "rollback-server",
-    "Update Foundations": "update-foundations",
-    "Rollback Foundations code": "rollback-foundations",
-    "Validate database connection": "check-database",
-    "Back up database now": "backup-database",
-    "Install / Update Eternal Academy RP": "install-academy",
-    "Rollback Eternal Academy RP": "rollback-academy",
-    "Validate Academy selection": "check-academy",
-    "Check custom resource registry": "check-custom-resources",
-    "Install approved uploaded resources": "install-uploaded-resources",
-    "Reconcile custom resource enablement": "reconcile-custom-resources",
-    "Register custom resource": "register-custom-resource",
-    "Inspect GitHub repository resources": "inspect-custom-repository",
-    "Inspect registered source": "inspect-custom-resource",
-    "Approve reviewed source": "approve-custom-resource",
-    "Install approved custom resource": "install-custom-resource",
-    "Update approved custom resource": "update-custom-resource",
-    "Rollback custom resource code": "rollback-custom-resource",
-    "Remove custom resource code to backup": "remove-custom-resource-code",
-    "Remove custom resource registration": "remove-custom-resource-registration",
-    "Discover custom configuration": "discover-custom-config",
-    "Validate custom configuration": "validate-custom-config",
-    "Apply custom configuration": "apply-custom-config"
+LEGACY_UPDATE_ACTIONS = {
+    "Validate / reconcile settings": "reconcile", "Check versions and compatibility": "check-updates",
+    "Install / Update ArcaneMP from uploaded ZIP": "install-update-server", "Rollback ArcaneMP runtime": "rollback-server",
+    "Update Foundations": "update-foundations", "Rollback Foundations code": "rollback-foundations",
+    "Install / Update Eternal Academy RP": "install-academy", "Install / Update Academy": "install-academy",
+    "Rollback Eternal Academy RP": "rollback-academy", "Rollback Academy": "rollback-academy",
+    "Validate Academy selection": "check-academy", "Validate database connection": "check-database",
+    "Back up database now": "backup-database", "Check custom resource registry": "check-custom-resources",
+    "Install approved uploaded resources": "install-uploaded-resources", "Reconcile custom resource enablement": "reconcile-custom-resources",
+    "Register custom resource": "register-custom-resource", "Inspect GitHub repository resources": "inspect-custom-repository",
+    "Inspect registered source": "inspect-custom-resource", "Approve reviewed source": "approve-custom-resource",
+    "Install approved custom resource": "install-custom-resource", "Update approved custom resource": "update-custom-resource",
+    "Rollback custom resource code": "rollback-custom-resource", "Remove custom resource code to backup": "remove-custom-resource-code",
+    "Remove custom resource registration": "remove-custom-resource-registration", "Discover custom configuration": "discover-custom-config",
+    "Validate custom configuration": "validate-custom-config", "Apply custom configuration": "apply-custom-config",
 }
-UPDATE_ACTION_LABELS = {
-    "Check for Updates": "check-updates",
-    "Apply Configuration": "reconcile",
-    "Install or Update ArcaneMP": "install-update-server",
-    "Rollback ArcaneMP runtime": "rollback-server",
-    "Update Foundations": "update-foundations",
-    "Rollback Foundations code": "rollback-foundations",
-    "Validate database connection": "check-database",
-    "Back up database now": "backup-database",
-    "Install / Update Eternal Academy RP": "install-academy",
-    "Rollback Eternal Academy RP": "rollback-academy",
-    "Validate Academy selection": "check-academy",
-    "Check custom resource registry": "check-custom-resources",
-    "Install approved uploaded resources": "install-uploaded-resources",
-    "Reconcile custom resource enablement": "reconcile-custom-resources",
-    "Register custom resource": "register-custom-resource",
-    "Inspect GitHub repository resources": "inspect-custom-repository",
-    "Inspect registered source": "inspect-custom-resource",
-    "Approve reviewed source": "approve-custom-resource",
-    "Install approved custom resource": "install-custom-resource",
-    "Update approved custom resource": "update-custom-resource",
-    "Rollback custom resource code": "rollback-custom-resource",
-    "Remove custom resource code to backup": "remove-custom-resource-code",
-    "Remove custom resource registration": "remove-custom-resource-registration",
-    "Discover custom configuration": "discover-custom-config",
-    "Validate custom configuration": "validate-custom-config",
-    "Apply custom configuration": "apply-custom-config"
-}
+LEGACY_UPDATE_ACTION_LABELS = dict(LEGACY_UPDATE_ACTIONS)
+UPDATE_ACTION_LABELS = dict(LEGACY_UPDATE_ACTIONS)
 
 
 def normalize_update_action(action: str) -> str:
-    """Accept canonical IDs and exact labels persisted by the earlier reversed AMP enum."""
-    if action in UPDATE_ACTIONS:
-        return action
-    legacy = LEGACY_UPDATE_ACTION_LABELS.get(action) or UPDATE_ACTION_LABELS.get(action)
-    if legacy in UPDATE_ACTIONS:
-        print(f"[ArcaneMP AMP] Normalized known UpdateAction label {action!r} to {legacy!r}.", flush=True)
-        return legacy
-    raise IntegrationError(f"Unknown update operation {action!r}; select a supported operation in AMP and save before retrying")
-
+    canonical = LEGACY_UPDATE_ACTIONS.get(action, action)
+    if canonical not in UPDATE_ACTIONS:
+        raise IntegrationError(f"Unknown update operation {action!r}")
+    return canonical
 
 
 def uploaded_server_archive(root: Path) -> Path:
@@ -2869,7 +2956,7 @@ def resource_registry(root: Path) -> dict:
             raise IntegrationError(f"{identifier}: approvalArchiveSha256 must be a SHA-256 digest")
         if item.get("approved") is True and (not approved_digest or (item["sourceType"] == "github" and not re.fullmatch(r"[0-9a-f]{40}", str(approved_commit))) or (item["sourceType"] == "uploaded" and approved_commit != "uploaded")):
             raise IntegrationError(f"{identifier}: approval must bind to an immutable commit and archive SHA-256; inspect and approve the exact source first")
-        if item.get("requiredFramework", "vanilla") not in {"vanilla", "foundations", "academy", "custom"}:
+        if item.get("requiredFramework", "vanilla") not in {"vanilla", "foundations", "academy", "custom", "mixed"}:
             raise IntegrationError(f"{identifier}: unsupported requiredFramework value")
         for key in ("dependencies", "conflicts"):
             values = item.get(key, [])
@@ -3358,15 +3445,18 @@ def _preserve_resource_configuration(source: Path | None, staged: Path, manifest
 
 
 def _check_custom_resource_requirements(root: Path, entry: dict, staged: Path, manifest: dict) -> None:
-    selected_framework = validate_framework_selection()
+    validate_framework_selection(root)
     required = entry.get("requiredFramework", "vanilla")
-    if required not in {"vanilla", selected_framework}:
-        raise IntegrationError(f"{entry['resourceName']} requires framework {required}, but the selected framework is {selected_framework}")
+    if required not in provided_framework_modes():
+        raise IntegrationError(f"{entry['resourceName']} requires framework {required}, which is not included in the selected mode")
     resource_modes = read_state(root).get("custom_resource_owners", {})
     owners = {name: item for name, item in resource_modes.items() if item.get("codeInstalled", True)}
     declared_dependencies = set(entry.get("dependencies", []))
     metadata_path = staged / "arcanemp-amp.json"
     metadata = json.loads(metadata_path.read_text(encoding="utf-8")) if metadata_path.is_file() else {}
+    if os.environ.get("HMP_AMP_FRAMEWORK_SELECTION", "").strip().lower() in {"mixed", "mixture"}:
+        if "mixed" not in metadata.get("frameworks", []):
+            raise IntegrationError(f"{entry['resourceName']} must declare frameworks including 'mixed' in arcanemp-amp.json before Mixed activation; this declaration is still not live compatibility proof")
     declared_dependencies.update(dep["resourceName"] for dep in metadata.get("dependencies", []) if isinstance(dep, dict) and isinstance(dep.get("resourceName"), str))
     active_names = set(resource_dirs(root))
     missing = sorted(name for name in declared_dependencies if name not in active_names and name != entry["resourceName"])
@@ -3470,7 +3560,7 @@ def install_approved_custom_resource(root: Path, identifier: str) -> dict:
     if existing_owner.get("codeInstalled") and existing_owner.get("installedCommit") == review.get("commit") and existing_owner.get("archiveSha256") == review.get("archiveSha256"):
         print(f"{entry['resourceName']} already has this exact approved source installed; no update or backup was needed.")
         return existing_owner
-    if not flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True):
+    if not custom_resources_enabled():
         raise IntegrationError("Enable custom resources before installing or updating a registered resource")
     if not flag("HMP_AMP_CUSTOM_RESOURCE_CODE_REVIEWED"):
         raise IntegrationError("Review the exact staged source and enable the AMP code-review confirmation before installation")
@@ -3619,6 +3709,201 @@ def remove_custom_resource_registration(root: Path, identifier: str) -> None:
     registry["resources"] = [item for item in registry["resources"] if item["id"] != identifier]
     atomic_json(custom_resource_registry_path(root), registry)
     print(f"Removed registration {identifier}; backups and player/configuration data were retained.")
+
+
+def managed_resource_paths(root: Path, kinds: set[str]) -> list[tuple[str, Path]]:
+    """Return only known, manager-owned framework/custom resource directories."""
+    state = read_state(root)
+    names: set[tuple[str, str]] = set()
+    if "foundations" in kinds:
+        names |= {("resources", name) for name in state.get("managed_resources", [])}
+        names |= {("foundations-disabled", name) for name in state.get("managed_resources", [])}
+        names |= {("resources", name) for name in state.get("managed_gamemodes", [])}
+        names |= {("foundations-disabled", name) for name in state.get("managed_gamemodes", [])}
+    if "academy" in kinds:
+        names |= {("resources", name) for name in state.get("academy_managed_resources", [])}
+        names |= {("academy-disabled", name) for name in state.get("academy_managed_resources", [])}
+    if "custom" in kinds:
+        for name, owner in state.get("custom_resource_owners", {}).items():
+            if owner.get("codeInstalled"):
+                names.add((owner.get("locationPath", "resources"), name))
+                names.add(("resources" if owner.get("locationPath") == "custom-resources-disabled" else "custom-resources-disabled", name))
+    result = []
+    for folder, name in sorted(names):
+        if not RESOURCE_NAME.fullmatch(str(name)) or folder not in {"resources", "foundations-disabled", "academy-disabled", "custom-resources-disabled"}:
+            raise IntegrationError("Managed component state contains an unsafe resource path")
+        path = root / folder / name
+        if path.is_symlink():
+            raise IntegrationError(f"Managed resource path is a symlink: {folder}/{name}")
+        if path.is_dir():
+            if any(item.is_symlink() for item in path.rglob("*")):
+                raise IntegrationError(f"Managed resource contains a symlink: {folder}/{name}")
+            result.append((folder, path))
+    return result
+
+
+def archive_managed_resources(root: Path, kinds: set[str], label: str) -> tuple[Path, list[str]]:
+    sources = managed_resource_paths(root, kinds)
+    if not sources:
+        raise IntegrationError(f"No installed managed {label} code was found")
+    archive = root / "backups" / "managed-removals" / f"{label}-{time.time_ns()}-{uuid.uuid4().hex[:8]}"
+    archive.mkdir(parents=True, mode=0o700)
+    moved: list[tuple[Path, Path]] = []
+    try:
+        for folder, source in sources:
+            target = archive / folder / source.name
+            target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            os.replace(source, target)
+            moved.append((source, target))
+        atomic_json(archive / "archive.json", {"schemaVersion": 1, "label": label, "createdAt": int(time.time()),
+                                                "resources": [str(target.relative_to(archive)).replace("\\", "/") for _, target in moved]})
+    except Exception:
+        for source, target in reversed(moved):
+            if target.exists() and not source.exists():
+                source.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(target, source)
+        shutil.rmtree(archive, ignore_errors=True)
+        raise
+    return archive, [path.name for _, path in sources]
+
+
+def active_dependents(root: Path, removing: set[str]) -> dict[str, list[str]]:
+    dependents: dict[str, list[str]] = {}
+    for name, path in resource_dirs(root).items():
+        if name in removing:
+            continue
+        manifest_path = path / "package.json"
+        if not manifest_path.is_file():
+            continue
+        manifest = load_manifest(path)
+        for dependency in manifest.get("mafiahub", {}).get("resourceDependencies", []):
+            dep_name, _version, optional = dependency_fields(dependency)
+            if dep_name in removing and not optional:
+                dependents.setdefault(dep_name, []).append(name)
+    return dependents
+
+
+def remove_framework(root: Path, kind: str) -> None:
+    if kind not in {"foundations", "academy"}:
+        raise IntegrationError("Framework removal target must be Foundations or Academy")
+    selected = set(read_state(root).get("managed_resources" if kind == "foundations" else "academy_managed_resources", []))
+    selected |= set(read_state(root).get("managed_gamemodes", [])) if kind == "foundations" else set()
+    dependents = active_dependents(root, selected)
+    if dependents:
+        summary = "; ".join(f"{name} is required by {', '.join(sorted(items))}" for name, items in sorted(dependents.items()))
+        raise IntegrationError("Cannot remove selected framework resources while active resources depend on them: " + summary)
+    archive, removed = archive_managed_resources(root, {kind}, kind)
+    state = read_state(root)
+    if kind == "foundations":
+        state["managed_resources"] = []
+        state["managed_gamemodes"] = []
+        state["foundations_removed_backup"] = str(archive.relative_to(root))
+        state.setdefault("removed_components_pending", []).append("foundations")
+    else:
+        state["academy_managed_resources"] = []
+        state["academy_removed_backup"] = str(archive.relative_to(root))
+        state.setdefault("removed_components_pending", []).append("academy")
+    write_state(root, state)
+    print(f"Removed {kind.title()} code from active and installed locations; archived {len(removed)} resource(s) at {archive.relative_to(root)}. Resource data and configuration remain in that recoverable archive.")
+
+
+def reset_to_vanilla(root: Path) -> None:
+    state = read_state(root)
+    sources = managed_resource_paths(root, {"foundations", "academy", "custom"})
+    if sources:
+        archive, removed = archive_managed_resources(root, {"foundations", "academy", "custom"}, "reset-to-vanilla")
+    else:
+        archive, removed = None, []
+    state = read_state(root)
+    state["managed_resources"] = []
+    state["managed_gamemodes"] = []
+    state["academy_managed_resources"] = []
+    state["framework_reset_pending"] = True
+    state["framework_reset_archive"] = str(archive.relative_to(root)) if archive else None
+    owners = state.get("custom_resource_owners", {})
+    for owner in owners.values():
+        if owner.get("codeInstalled"):
+            owner["codeInstalled"] = False
+            owner["removedAt"] = int(time.time())
+            owner["locationPath"] = "custom-resources-disabled"
+    write_state(root, state)
+    print(f"Reset to Vanilla completed: disabled and archived {len(removed)} managed resource(s). ArcaneMP runtime, server settings, database, player data, credentials, uploads and previous backups were preserved.")
+    print("AMP Generic Module cannot edit persisted app settings from the helper. Select Vanilla in Framework > Install before the next Apply Configuration; reconciliation is locked until that setting is saved.")
+
+
+def factory_reset(root: Path) -> None:
+    if os.environ.get("HMP_AMP_FACTORY_RESET_CONFIRMATION", "").strip() != "FACTORY RESET":
+        raise IntegrationError("Factory Reset requires typing FACTORY RESET in the confirmation field and saving settings")
+    runtime_state = read_state(root)
+    backup = root / "backups" / f"factory-reset-{time.time_ns()}-{uuid.uuid4().hex[:8]}"
+    backup.mkdir(parents=True, mode=0o700)
+    moved: list[tuple[Path, Path]] = []
+    try:
+        code_sources = managed_resource_paths(root, {"foundations", "academy", "custom"})
+        for folder, source in code_sources:
+            target = backup / "frameworks" / folder / source.name
+            target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            os.replace(source, target)
+            moved.append((source, target))
+        runtime_files = runtime_state.get("server_runtime_files", [])
+        for name in runtime_files:
+            if not isinstance(name, str) or not re.fullmatch(r"(?:ArcaneMPServer|crashpad_handler|libnode\.so\.\d+)", name):
+                raise IntegrationError("Runtime state contains an unsafe path; no runtime files were removed")
+            source = root / name
+            if source.is_symlink():
+                raise IntegrationError(f"Runtime path is a symlink: {name}")
+            if source.is_file():
+                target = backup / "runtime" / name
+                target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                os.replace(source, target)
+                moved.append((source, target))
+        atomic_json(backup / "reset-manifest.json", {"schemaVersion": 1, "createdAt": int(time.time()),
+                                                       "runtimeFiles": runtime_files,
+                                                       "frameworkFiles": [str(target.relative_to(backup)).replace("\\", "/") for _, target in moved if "frameworks" in target.parts]})
+        state = read_state(root)
+        state.update({"managed_resources": [], "managed_gamemodes": [], "academy_managed_resources": [],
+                      "server_runtime_files": [], "runtime_info": None, "framework_reset_pending": True,
+                      "factory_reset_backup": str(backup.relative_to(root)), "factory_reset_at": int(time.time())})
+        for owner in state.get("custom_resource_owners", {}).values():
+            owner["codeInstalled"] = False
+            owner["locationPath"] = "custom-resources-disabled"
+        write_state(root, state)
+    except Exception:
+        for source, target in reversed(moved):
+            if target.exists() and not source.exists():
+                source.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(target, source)
+        raise
+    print(f"Factory Reset completed. Managed runtime/framework code is archived at {backup.relative_to(root)}; settings, instance identity, database and player data, credentials, uploads and other backups remain. Restore files from the archive while the server is stopped to recover.")
+
+
+def backup_server_instance(root: Path) -> Path:
+    """Create a recoverable local snapshot of runtime, resources and server data."""
+    targets = ["ArcaneMPServer", "crashpad_handler", "server.json", "resources", "data", "configuration", "logs", "resource-manager"]
+    targets += [path.name for path in root.glob("libnode.so.*") if path.is_file()]
+    backup = root / "backups" / f"server-{time.time_ns()}-{uuid.uuid4().hex[:8]}"
+    backup.mkdir(parents=True, mode=0o700)
+    copied = []
+    try:
+        for name in sorted(set(targets)):
+            source = root / name
+            if source.is_symlink():
+                raise IntegrationError(f"Cannot back up symlinked instance path {name}")
+            if source.is_dir():
+                if any(item.is_symlink() for item in source.rglob("*")):
+                    raise IntegrationError(f"Cannot back up {name}: it contains a symlink")
+                shutil.copytree(source, backup / name)
+                copied.append(name)
+            elif source.is_file():
+                shutil.copy2(source, backup / name)
+                copied.append(name)
+        atomic_json(backup / "backup-manifest.json", {"schemaVersion": 1, "createdAt": int(time.time()), "paths": copied,
+                                                       "database": "Database contents are not included; use Database — Back Up separately."})
+    except Exception:
+        shutil.rmtree(backup, ignore_errors=True)
+        raise
+    print(f"Server backup created at {backup.relative_to(root)}. Database contents require a separate Database — Back Up operation.")
+    return backup
 
 
 def _journal_instance_path(root: Path, value: str) -> Path:
@@ -4010,13 +4295,58 @@ def update_custom_resources(root: Path, *, install: bool) -> None:
     print(f"Custom resource registry validated; {len(records)} resource registration(s), {len(owners)} managed resource(s).")
 
 
+def sync_custom_resources_activation(root: Path, enabled: bool) -> None:
+    """Apply the authoritative Custom/Mixed mode gate without changing registry intent."""
+    registry_path = custom_resource_registry_path(root)
+    if not registry_path.exists():
+        return
+    if enabled:
+        update_custom_resources(root, install=False)
+        return
+    registry = resource_registry(root)
+    state = read_state(root)
+    owners = state.get("custom_resource_owners", {})
+    moved = []
+    try:
+        for entry in registry["resources"]:
+            name = entry["resourceName"]
+            owner = owners.get(name, {})
+            if not owner.get("codeInstalled"):
+                continue
+            active, parked = root / "resources" / name, root / "custom-resources-disabled" / name
+            if active.is_symlink() or parked.is_symlink():
+                raise IntegrationError(f"Custom resource {name} has a symlinked active or parked path")
+            if active.exists() and parked.exists():
+                raise IntegrationError(f"Both active and parked custom resource copies exist for {name}")
+            if active.is_dir():
+                parked.parent.mkdir(exist_ok=True)
+                os.replace(active, parked)
+                moved.append((active, parked))
+                owner["locationPath"] = "custom-resources-disabled"
+                owner["location"] = "custom-resources-disabled"
+        state["custom_resource_owners"] = owners
+        write_state(root, state)
+    except Exception:
+        for source, target in reversed(moved):
+            if target.exists() and not source.exists():
+                os.replace(target, source)
+        raise
+
+
 def write_status_report(root: Path, rows: list[dict]) -> None:
+    state = read_state(root)
     payload = {"schemaVersion": 1, "lastChecked": int(time.time()), "sources": rows,
-               "resources": [{"name": name, **value} for name, value in sorted(read_state(root).get("custom_resource_owners", {}).items())]}
+               "resources": [{"name": name, **value} for name, value in sorted(state.get("custom_resource_owners", {}).items())],
+               "framework": {"mode": state.get("framework_mode", "unknown"), "activation": state.get("framework_activation", {}),
+                             "foundationsVersion": state.get("foundations_version"), "foundationsDigest": state.get("foundations_archive_sha256"),
+                             "academyCommit": state.get("academy_source_commit"), "academyDigest": state.get("academy_archive_sha256"),
+                             "foundationsBackupAvailable": bool(state.get("foundations_code_backups")),
+                             "academyBackupAvailable": bool(list((root / "backups").glob("academy-code-*")))},
+               "lastMaintenance": state.get("last_maintenance")}
     atomic_json(root / "resource-manager" / "status.json", payload)
     lines = ["# ArcaneMP Resource Status", "", f"Last checked: {payload['lastChecked']}", "", "| Source | Installed | Available | Status |", "|---|---|---|---|"]
     lines.extend(f"| {row.get('name', 'unknown')} | {row.get('installed', 'unknown')} | {row.get('available', 'unknown')} | {row.get('status', 'unknown')} |" for row in rows)
-    lines += ["", "Credentials and tokens are not included in this report.", ""]
+    lines += ["", f"Last maintenance: {payload['lastMaintenance'] or 'not recorded'}", "", "Credentials and tokens are not included in this report.", ""]
     atomic_text(root / "resource-manager" / "STATUS.md", "\n".join(lines))
 
 
@@ -4025,7 +4355,7 @@ def academy_source_status(root: Path) -> dict:
     catalog = academy_catalog()
     state = read_state(root)
     installed = state.get("academy_source_commit", "not installed")
-    row = {"name": "Eternal Academy RP", "source": f"https://github.com/{ACADEMY_REPO}",
+    row = {"name": "Academy", "source": f"https://github.com/{ACADEMY_REPO}",
            "installed": installed, "available": "no published release",
            "pinnedCommit": catalog["sourceCommit"], "installedCommit": installed,
            "availableRelease": "none published", "lastChecked": int(time.time()),
@@ -4067,7 +4397,7 @@ def report_update_status(root: Path) -> None:
         status_rows.append({"name": "ArcaneMP runtime", "installed": "not detected", "available": "manual release check required", "status": "not installed", "source": "official ArcaneMP Discord"})
     installed_foundations = state.get("foundations_version") or "not installed"
     print(f"Foundations installed version: {installed_foundations}.")
-    status_rows.append({"name": "HMP Foundations", "installed": installed_foundations, "available": "v" + foundations_catalog()["foundationsVersion"], "status": "pinned version" if installed_foundations != "not installed" else "not installed", "source": FOUNDATIONS_REPO})
+    status_rows.append({"name": "Foundations", "installed": installed_foundations, "available": "v" + foundations_catalog()["foundationsVersion"], "status": "pinned version" if installed_foundations != "not installed" else "not installed", "source": FOUNDATIONS_REPO})
     academy = academy_catalog()
     academy_state = read_state(root)
     status_rows.append(academy_source_status(root))
@@ -4085,7 +4415,7 @@ def report_update_status(root: Path) -> None:
             except IntegrationError:
                 installed = "manifest invalid"
         status_rows.append({"name": framework_name + " (" + resource_name + ")", "installed": installed, "available": pinned, "status": "framework compatibility still requires live validation", "source": "pinned framework source"})
-    print("The renamed Academy repository currently publishes no LICENSE file; installation still requires separate operator authorization. New upstream resources and code are not part of the reviewed pin. The legacy hogwarts-rp resource is excluded; academy-management remains blocked by its security findings.")
+    print("The reviewed Academy source pin has no LICENSE file; installation requires separate operator authorization. New upstream resources and code are not part of the reviewed pin. The legacy hogwarts-rp resource is excluded; academy-management remains blocked by its security findings.")
     catalog_version = foundations_catalog()["foundationsVersion"]
     try:
         release_list = api_json(f"https://api.github.com/repos/{FOUNDATIONS_REPO}/releases?per_page=100")
@@ -4137,19 +4467,136 @@ def report_update_status(root: Path) -> None:
         print(f"Custom resource status unavailable: {exc}")
 
 
-def update_action(root: Path, action: str) -> None:
-
+def _update_action_impl(root: Path, action: str) -> None:
     action = normalize_update_action(action)
-    if action not in UPDATE_ACTIONS:
-        raise IntegrationError(f"Unknown update operation {action!r}")
     prepare_directories(root)
     with operation_lock(root):
         recover_interrupted_update(root)
         recover_managed_resource_operation(root)
         recover_custom_resource_install(root)
         require_server_stopped(root)
-        if action in {"reconcile", "install-academy", "rollback-academy", "update-foundations", "rollback-foundations", "install-update-server", "rollback-server"}:
-            validate_framework_selection()
+        if action in {"reconcile", "install-academy", "rollback-academy", "update-foundations", "rollback-foundations", "install-update-server", "rollback-server", "frameworks-install-selected", "frameworks-update-selected", "frameworks-update-all", "frameworks-validate-selected", "frameworks-rollback-selected", "frameworks-remove-selected", "validate-configuration"}:
+            validate_framework_selection(root)
+        if action == "validate-configuration":
+            mode = validate_framework_selection(root)
+            validate_mixed_framework_selection(root)
+            if (root / "ArcaneMPServer").is_file():
+                validate_resources(root, foundations_enabled(), custom_resources_enabled())
+                if academy_enabled():
+                    validate_academy_resources(root, requested_academy_resources())
+            print(f"Configuration validation completed for {mode}. Declared manifests, dependencies, selected components and required database settings were checked; live player compatibility is not implied.")
+            return
+        if action in {"frameworks-install-selected", "install-foundations"}:
+            state = read_state(root)
+            pending = set(state.get("removed_components_pending", []))
+            requested = {kind for kind, enabled in (("foundations", foundations_enabled()), ("academy", academy_enabled())) if enabled}
+            if action == "install-foundations": requested.add("foundations")
+            state["removed_components_pending"] = sorted(pending - requested)
+            write_state(root, state)
+            if action == "install-foundations":
+                runtime = compatible_runtime_info(root)
+                tag = resolve_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), runtime)
+                check_database()
+                install_foundations(root, tag, update=False)
+                if foundations_enabled():
+                    mode, selected = requested_foundation_resources()
+                    reconcile_resource_selection(root, mode, selected)
+                else:
+                    sync_foundations_state(root, False)
+            else:
+                reconcile(root)
+            return
+        if action in {"frameworks-update-selected", "frameworks-update-all", "update-academy"}:
+            update_all = action == "frameworks-update-all"
+            state = read_state(root)
+            foundations_installed = bool(set(state.get("managed_resources", [])) & FOUNDATION_RESOURCES)
+            academy_installed = bool(state.get("academy_managed_resources"))
+            want_foundations = foundations_installed if update_all else foundations_enabled()
+            want_academy = academy_installed if update_all else (True if action == "update-academy" else academy_enabled())
+            if want_foundations:
+                runtime = compatible_runtime_info(root)
+                tag = resolve_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), runtime)
+                check_database()
+                install_foundations(root, tag, update=True)
+                if foundations_enabled():
+                    mode, selected = requested_foundation_resources()
+                    reconcile_resource_selection(root, mode, selected)
+            if want_academy:
+                if not flag("HMP_AMP_ACADEMY_SOURCE_AUTHORIZED"):
+                    raise IntegrationError("Academy update requires current authorization for its unlicensed source")
+                latest = academy_source_status(root).get("availableCommit")
+                pin = academy_catalog()["sourceCommit"]
+                if latest not in {None, "unknown", pin}:
+                    print(f"Academy update available at {latest}, but it is not approved. Reviewed immutable pin {pin} remains installed.")
+                elif latest == pin:
+                    install_academy(root, allow_inactive=not academy_enabled())
+            if not want_foundations and not want_academy:
+                raise IntegrationError("No selected or installed framework is available to update")
+            print("Framework update checks completed; inactive frameworks remained inactive. New upstream versions require an independently reviewed immutable pin.")
+            return
+        if action in {"frameworks-validate-selected", "validate-foundations", "validate-academy"}:
+            framework = validate_framework_selection(root)
+            if action != "validate-academy" and foundations_enabled():
+                mode, selected = requested_foundation_resources()
+                validate_resources(root, True, custom_resources_enabled())
+                print(f"Foundations validation completed for {len(selected)} selected resources in {mode} resource mode.")
+            if action != "validate-foundations" and academy_enabled():
+                selected_academy = requested_academy_resources()
+                validate_academy_resources(root, selected_academy)
+                print(f"Academy validation completed for {len(selected_academy)} selected resources.")
+            if action == "frameworks-validate-selected" and not foundations_enabled() and not academy_enabled():
+                print(f"Framework selection {framework} is valid; no framework package is selected.")
+            return
+        if action == "frameworks-rollback-selected":
+            state = read_state(root)
+            did = False
+            if state.get("foundations_code_backups"):
+                rollback_foundations_code(root); did = True
+            if any((root / "backups").glob("academy-code-*")):
+                rollback_academy(root); did = True
+            if not did:
+                raise IntegrationError("No framework has a retained code backup to roll back")
+            return
+        if action in {"frameworks-remove-selected", "remove-foundations", "remove-academy"}:
+            mode = validate_framework_selection(root)
+            targets = set()
+            if action in {"frameworks-remove-selected", "remove-foundations"} and (foundations_enabled() or action == "remove-foundations"):
+                targets.add("foundations")
+            if action in {"frameworks-remove-selected", "remove-academy"} and (academy_enabled() or action == "remove-academy"):
+                targets.add("academy")
+            if not targets:
+                raise IntegrationError(f"No framework removal target is selected in mode {mode}")
+            for target in sorted(targets): remove_framework(root, target)
+            return
+        if action == "backup-server":
+            backup_server_instance(root); return
+        if action == "reset-to-vanilla":
+            reset_to_vanilla(root); return
+        if action == "factory-reset":
+            factory_reset(root); return
+        if action == "check-foundations":
+            report_update_status(root); return
+        if action == "discover-custom-repository":
+            inspect_custom_repository(root); return
+        if action == "update-all-custom-resources":
+            if not custom_resources_enabled():
+                raise IntegrationError("Select Custom or Mixed mode with Custom Resources included before updating managed custom resources")
+            registry = resource_registry(root)
+            owners = read_state(root).get("custom_resource_owners", {})
+            targets = [item for item in registry["resources"] if owners.get(item["resourceName"], {}).get("codeInstalled")]
+            if not targets:
+                raise IntegrationError("No installed custom resources are registered for update")
+            unapproved = [item["id"] for item in targets if item.get("approved") is not True]
+            if unapproved:
+                raise IntegrationError("Custom resource update was not started because source approval is missing for: " + ", ".join(unapproved))
+            for item in targets:
+                install_approved_custom_resource(root, item["id"])
+            print(f"Custom resource update completed for {len(targets)} installed registration(s); every version was already approved against an immutable source and digest.")
+            return
+        if action == "update-server":
+            if foundations_enabled() or academy_enabled():
+                raise IntegrationError("Select Vanilla before replacing the ArcaneMP runtime")
+            install_server_archive(root, uploaded_server_archive(root)); return
         if action == "reconcile":
             reconcile(root)
         elif action == "check-updates":
@@ -4173,7 +4620,7 @@ def update_action(root: Path, action: str) -> None:
             update_custom_resources(root, install=False)
             print(f"Custom resource enablement reconciled for {len(registry['resources'])} registration(s); code, data and configuration were preserved.")
         elif action == "install-uploaded-resources":
-            if not flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True):
+            if not custom_resources_enabled():
                 raise IntegrationError("Enable custom resources before installing an uploaded resource")
             if not flag("HMP_AMP_CUSTOM_RESOURCE_CODE_REVIEWED"):
                 raise IntegrationError("Review the uploaded resource source and enable the AMP code-review confirmation before installing third-party code")
@@ -4222,17 +4669,17 @@ def update_action(root: Path, action: str) -> None:
         elif action == "apply-custom-config":
             apply_custom_config(root, os.environ.get("HMP_AMP_CUSTOM_RESOURCE_ID", "").strip())
         elif action == "install-update-server":
-            if flag("HMP_AMP_ENABLE_FOUNDATIONS") or academy_enabled():
-                raise IntegrationError("Disable Foundations and Eternal Academy RP before replacing ArcaneMP. After import, start vanilla once to refresh runtime/API detection before re-enabling a framework.")
+            if foundations_enabled() or academy_enabled():
+                raise IntegrationError("Select Vanilla or deactivate framework components before replacing ArcaneMP. Reconcile the new runtime before re-enabling a framework.")
             archive = uploaded_server_archive(root)
             install_server_archive(root, archive)
         elif action == "rollback-server":
-            if flag("HMP_AMP_ENABLE_FOUNDATIONS") or academy_enabled():
-                raise IntegrationError("Disable Foundations and Eternal Academy RP before rolling back ArcaneMP; start vanilla once after rollback to refresh detected compatibility metadata.")
+            if foundations_enabled() or academy_enabled():
+                raise IntegrationError("Select Vanilla or deactivate framework components before rolling back ArcaneMP; reconcile the restored runtime before re-enabling a framework.")
             rollback_server_runtime(root)
         elif action == "update-foundations":
-            if not flag("HMP_AMP_ENABLE_FOUNDATIONS"):
-                raise IntegrationError("Enable Foundations before choosing Update Foundations; the default vanilla mode has no framework update or database requirement.")
+            if not foundations_enabled():
+                raise IntegrationError("Select Foundations or Mixed mode with Foundations included before choosing Foundations — Update")
             runtime = compatible_runtime_info(root)
             tag = resolve_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), runtime)
             # An update is a privileged framework operation even when no code
@@ -4248,35 +4695,78 @@ def update_action(root: Path, action: str) -> None:
             mode, selected = requested_foundation_resources()
             reconcile_resource_selection(root, mode, selected)
             reconcile_gamemode_selection(root, gamemodes)
-            validate_resources(root, True, flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True))
+            validate_resources(root, True, custom_resources_enabled())
             print(f"Foundations update action completed: {old_version or 'unrecorded'} -> {tag}; resource selections and custom replacements were revalidated.")
         elif action == "rollback-foundations":
             rollback_foundations_code(root)
-            validate_resources(root, True, flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True))
+            validate_resources(root, True, custom_resources_enabled())
             print("Foundations code rollback completed. Database migrations were not reversed; restore the matching SQL backup if required.")
         elif action == "check-academy":
             catalog = academy_catalog()
             selected = sorted(name for name in catalog["resources"] if flag(academy_env_name(name["name"])))
-            print(f"Academy pin {catalog['sourceCommit']}; selected modules: {', '.join(item['name'] for item in selected) or 'none'}; runtime API compatibility is unverified and the upstream repository has no license or release metadata.")
-            if flag("HMP_AMP_ENABLE_ACADEMY"):
-                validate_framework_selection()
+            print(f"Academy pin {catalog['sourceCommit']}; selected modules: {', '.join(item['name'] for item in selected) or 'none'}; runtime API compatibility is unverified and the reviewed source pin has no license file.")
+            if academy_enabled():
+                validate_framework_selection(root)
                 requested_academy_resources()
         elif action == "install-academy":
-            install_academy(root)
+            state = read_state(root)
+            state["removed_components_pending"] = [item for item in state.get("removed_components_pending", []) if item != "academy"]
+            write_state(root, state)
+            install_academy(root, allow_inactive=not academy_enabled())
         elif action == "rollback-academy":
             rollback_academy(root)
-            validate_resources(root, False, flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True))
+            validate_resources(root, False, custom_resources_enabled())
+
+
+def write_maintenance_result(root: Path, action: str, ok: bool) -> None:
+    state = read_state(root)
+    state["last_maintenance"] = {"operation": action, "result": "succeeded" if ok else "failed", "completedAt": int(time.time())}
+    write_state(root, state)
+    status_path = root / "resource-manager" / "status.json"
+    payload = {"schemaVersion": 1, "lastChecked": int(time.time()), "sources": [], "resources": []}
+    if status_path.is_file() and not status_path.is_symlink():
+        try:
+            previous = json.loads(status_path.read_text(encoding="utf-8"))
+            if isinstance(previous, dict): payload.update(previous)
+        except (OSError, json.JSONDecodeError):
+            pass
+    payload["lastMaintenance"] = state["last_maintenance"]
+    atomic_json(status_path, payload)
+    lines = ["# ArcaneMP Resource Status", "", f"Last maintenance: {action} — {'succeeded' if ok else 'failed'} ({state['last_maintenance']['completedAt']})", "",
+             "Status file: `resource-manager/status.json`.", "", "Credentials and tokens are not included.", ""]
+    atomic_text(root / "resource-manager" / "STATUS.md", "\n".join(lines))
+
+
+def update_action(root: Path, action: str) -> None:
+    canonical = normalize_update_action(action)
+    try:
+        _update_action_impl(root, action)
+    except Exception:
+        try: write_maintenance_result(root, canonical, False)
+        except Exception: pass
+        raise
+    write_maintenance_result(root, canonical, True)
 
 
 def reconcile(root: Path) -> None:
     prepare_directories(root)
-    framework = validate_framework_selection()
-    foundations_enabled = flag("HMP_AMP_ENABLE_FOUNDATIONS")
+    framework = validate_framework_selection(root)
+    state = read_state(root)
+    if state.get("framework_reset_pending"):
+        if framework != "vanilla":
+            raise IntegrationError("Reset to Vanilla is pending: select Vanilla in Framework → Install and save settings before Apply Configuration can continue")
+        state["framework_reset_pending"] = False
+        write_state(root, state)
+    pending_components = set(state.get("removed_components_pending", []))
+    if "foundations" in pending_components and foundations_enabled():
+        raise IntegrationError("Foundations was explicitly removed. Use Frameworks — Install Selected or Foundations — Install to reinstall before applying this selection.")
+    if "academy" in pending_components and academy_enabled():
+        raise IntegrationError("Academy was explicitly removed. Use Frameworks — Install Selected or Academy — Install to reinstall before applying this selection.")
+    foundations_on = foundations_enabled()
     academy_is_enabled = academy_enabled()
     archive = os.environ.get("HMP_AMP_IMPORT_ARCHIVE", "").strip()
-    if archive:
-        if foundations_enabled:
-            raise IntegrationError("Disable Foundations before replacing ArcaneMP. After import, start vanilla once to refresh detected compatibility metadata, then re-enable Foundations.")
+    runtime_missing = not (root / "ArcaneMPServer").is_file()
+    if archive and runtime_missing:
         archive_path = Path(archive).expanduser()
         if not archive_path.is_absolute():
             archive_path = root / archive_path
@@ -4288,12 +4778,13 @@ def reconcile(root: Path) -> None:
         except ValueError as exc:
             raise IntegrationError("Manual server archive must be inside this AMP instance directory") from exc
         install_server_archive(root, resolved_archive)
-    elif not (root / "ArcaneMPServer").is_file():
+    elif runtime_missing:
         print("Instance preparation completed: upload the official ArcaneMP server ZIP to uploads/ and set its instance-relative path in AMP before selecting Install / Update ArcaneMP. No runtime or resource files were changed.")
         return
     mode, selection = requested_foundation_resources()
     gamemodes = requested_gamemode_resources()
-    if foundations_enabled:
+    validate_mixed_framework_selection(root)
+    if foundations_on:
         runtime = compatible_runtime_info(root)
         binary_info = detect_arcane_runtime(root)
         matching = [item for item in binary_info.get("runtime_builds", []) if item.get("version") == runtime.get("arcane_version")]
@@ -4301,15 +4792,12 @@ def reconcile(root: Path) -> None:
             raise IntegrationError("ArcaneMP version reported by its local API differs from the imported runtime binary; refusing an unverified Foundations combination")
         selected_tag = resolve_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), runtime)
         selected_present = set(selection) <= {name for name in resource_dirs(root) if name.startswith("hmp-")}
-        if not selected_present and flag("HMP_AMP_AUTO_INSTALL_FOUNDATIONS"):
+        if not selected_present:
+            check_database()
             install_foundations(root, selected_tag, update=False)
         elif flag("HMP_AMP_AUTO_UPDATE_FOUNDATIONS"):
             install_foundations(root, selected_tag, update=True)
-        if gamemodes and (flag("HMP_AMP_AUTO_INSTALL_FOUNDATIONS") or flag("HMP_AMP_AUTO_UPDATE_FOUNDATIONS")):
-            present_core = {name for name in resource_dirs(root) if name in FOUNDATION_RESOURCES}
-            parked_core = {name for name in (root / "foundations-disabled").iterdir() if name.is_dir() and name.name in FOUNDATION_RESOURCES} if (root / "foundations-disabled").exists() else set()
-            if not set(selection) <= (present_core | parked_core):
-                raise IntegrationError("Install the selected Foundations core resources before installing optional gamemodes")
+        if gamemodes:
             install_gamemodes(root, selected_tag, set(gamemodes), update=flag("HMP_AMP_AUTO_UPDATE_FOUNDATIONS"))
         sync_foundations_state(root, True)
         reconcile_resource_selection(root, mode, selection)
@@ -4337,29 +4825,31 @@ def reconcile(root: Path) -> None:
         print(f"Optional Foundations gamemodes: {', '.join(sorted(gamemodes)) if gamemodes else 'none selected'}.")
     else:
         sync_foundations_state(root, False)
-        print("Foundations status: Disabled (vanilla ArcaneMP mode); no database configuration is required.")
+        print("Foundations status: inactive; installed code remains available on disk and no database configuration is required by ArcaneMP.")
     if academy_is_enabled:
         selected_academy = requested_academy_resources()
         academy_state = read_state(root)
-        academy_owned = set(academy_state.get("academy_managed_resources", [])) & set(academy_resource_map())
-        preexisting_unowned = {
-            name for name in selected_academy - academy_owned
-            if (root / "resources" / name).exists() or (root / "academy-disabled" / name).exists()
-        }
-        if preexisting_unowned:
-            raise IntegrationError("Apply Configuration will not overwrite unowned Academy resource directories: " + ", ".join(sorted(preexisting_unowned)))
-        missing_academy = selected_academy - academy_owned
-        if missing_academy:
-            print("Academy resources are not installed; installing only the selected resources from the reviewed immutable commit.", flush=True)
-            install_academy(root)
+        academy_installed = set(academy_state.get("academy_managed_resources", []))
+        academy_parked = root / "academy-disabled"
+        for name in selected_academy:
+            if name not in academy_installed and not (root / "resources" / name).is_dir() and not (academy_parked / name).is_dir():
+                install_academy(root)
+                break
         sync_academy_state(root, True, selected_academy)
         validate_academy_resources(root, selected_academy)
         print(f"Academy status: {len(selected_academy)} selected module(s) from pinned commit {academy_catalog()['sourceCommit']}; static dependencies checked, ArcaneMP runtime compatibility remains unverified.")
     else:
         sync_academy_state(root, False)
         if framework == "academy":
-            print("Academy selected but disabled; no Academy resources are activated. Enable Eternal Academy RP only after installation and validation.")
-    validate_resources(root, foundations_enabled, flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True))
+            print("Academy was selected without any Academy resource modules; select the required modules before applying configuration.")
+    sync_custom_resources_activation(root, custom_resources_enabled())
+    validate_resources(root, foundations_on, custom_resources_enabled())
+    state = read_state(root)
+    state["framework_mode_migration_complete"] = True
+    state["framework_mode"] = framework
+    state["framework_activation"] = {"foundations": foundations_on, "academy": academy_is_enabled,
+                                     "custom": custom_resources_enabled()}
+    write_state(root, state)
     print("AMP ArcaneMP update reconciliation complete.")
 
 
@@ -4378,7 +4868,7 @@ def _signal_arcane_process(child: subprocess.Popen, signum: int) -> None:
 
 def validate_arcane_exit(return_code: int, forced_kill: bool = False) -> None:
     """Accept only normal exits or ArcaneMP's documented graceful signal exits."""
-    if forced_kill or return_code == -signal.SIGKILL:
+    if forced_kill or return_code == -getattr(signal, "SIGKILL", 9):
         raise IntegrationError("ArcaneMP required SIGKILL after its graceful shutdown window; this is a forced termination, not a successful stop")
     if return_code == 0:
         return
@@ -4395,9 +4885,16 @@ def _run_server_process(root: Path) -> None:
         raise IntegrationError("ArcaneMPServer is missing. Upload and import the official Linux server archive with AMP Update.")
     if os.geteuid() == 0:
         raise IntegrationError("Refusing to run ArcaneMP as root. Run this AMP instance under its unprivileged instance account.")
-    framework = validate_framework_selection()
-    enabled = flag("HMP_AMP_ENABLE_FOUNDATIONS")
-    custom_enabled = flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True)
+    framework = validate_framework_selection(root)
+    enabled = foundations_enabled()
+    custom_enabled = custom_resources_enabled()
+    state = read_state(root)
+    if state.get("framework_reset_pending") and framework != "vanilla":
+        raise IntegrationError("Reset to Vanilla is pending. Select Vanilla in Framework → Install and apply the saved setting before starting ArcaneMP.")
+    pending_components = set(state.get("removed_components_pending", []))
+    if "foundations" in pending_components and enabled or "academy" in pending_components and academy_enabled():
+        raise IntegrationError("A selected framework was explicitly removed. Reinstall it through Frameworks — Install Selected before starting the server.")
+    validate_mixed_framework_selection(root)
     sync_foundations_state(root, enabled)
     if academy_enabled():
         selected_academy = requested_academy_resources()
@@ -4405,6 +4902,7 @@ def _run_server_process(root: Path) -> None:
         validate_academy_resources(root, selected_academy)
     else:
         sync_academy_state(root, False)
+    sync_custom_resources_activation(root, custom_resources_enabled())
     validate_resources(root, enabled, custom_enabled)
     database_enabled = enabled or flag("HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES")
     if database_enabled:
@@ -4564,6 +5062,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
 
 

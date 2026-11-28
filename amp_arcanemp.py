@@ -8,6 +8,7 @@ import hashlib
 import ipaddress
 import json
 import os
+from urllib.parse import urlparse
 import re
 import shutil
 import signal
@@ -30,8 +31,10 @@ ACADEMY_ARCHIVE_LIMIT = 200 * 1024 * 1024
 STATE_FILE = ".arcanemp-amp-state.json"
 UPDATE_LOCK_FILE = ".arcanemp-update.lock"
 UPDATE_JOURNAL_FILE = ".arcanemp-update-journal.json"
+CUSTOM_RESOURCE_JOURNAL_FILE = ".arcanemp-custom-resource-journal.json"
 MAX_SERVER_ZIP = 500 * 1024 * 1024
 MAX_FOUNDATIONS_ZIP = 500 * 1024 * 1024
+MAX_CUSTOM_RESOURCE_ZIP = 100 * 1024 * 1024
 SERVER_FILES = {"ArcaneMPServer", "crashpad_handler"}
 RESOURCE_NAME = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$")
 VERSION_TAG = re.compile(r"^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
@@ -112,21 +115,11 @@ def requested_academy_resources() -> set[str]:
             raise IntegrationError(f"{name} references unavailable upstream dependencies: {', '.join(unavailable)}; install a reviewed custom implementation or disable {name}")
         if missing:
             raise IntegrationError(f"{name} depends on disabled Academy resources: {', '.join(missing)}; enable them or disable {name}. Dependencies are statically inferred, not declared upstream.")
-    visiting: set[str] = set()
-    visited: set[str] = set()
-    def visit(name: str) -> None:
-        if name in visiting:
-            raise IntegrationError(f"Academy inferred resource dependency cycle includes {name}")
-        if name in visited:
-            return
-        visiting.add(name)
-        for dependency in catalog[name].get("inferredDependencies", []):
-            if dependency in selected:
-                visit(dependency)
-        visiting.remove(name)
-        visited.add(name)
-    for name in selected:
-        visit(name)
+    # The pinned Academy package manifests do not declare resourceDependencies.
+    # Their static source references contain event/callback cycles (notably
+    # actions <-> characters). Treat the catalog's inferred references as
+    # co-selection requirements, never as a loader ordering graph. Real hard
+    # dependency ordering remains validated from each package.json below.
     return selected
 
 
@@ -168,8 +161,10 @@ def academy_replacement_sources(root: Path, selected: set[str]) -> dict[str, Pat
 
 def validate_framework_selection() -> str:
     selected = os.environ.get("HMP_AMP_FRAMEWORK_SELECTION", "vanilla").strip().lower()
-    if selected not in {"vanilla", "foundations", "academy", "custom"}:
-        raise IntegrationError("Framework selection must be Vanilla, HMP Foundations, Eternal Academy RP, or Custom Resources")
+    if selected not in {"vanilla", "foundations", "academy", "custom", "mixture"}:
+        raise IntegrationError("Framework selection must be Vanilla, HMP Foundations, Eternal Academy RP, Custom Resources, or Mixture (Experimental)")
+    if selected == "mixture":
+        raise IntegrationError("Mixture mode is experimental and blocked: no cross-framework resource combination has passed dependency, client-asset, API, and live compatibility review")
     hmp, academy = foundations_enabled(), academy_enabled()
     if hmp and academy:
         raise IntegrationError("HMP Foundations and Eternal Academy RP cannot be active at the same time; no resources were changed")
@@ -225,9 +220,9 @@ def update_setting_allowlist() -> set[str]:
         "HMP_AMP_ENABLE_FOUNDATIONS", "HMP_AMP_AUTO_INSTALL_FOUNDATIONS", "HMP_AMP_AUTO_UPDATE_FOUNDATIONS",
         "HMP_AMP_FRAMEWORK_SELECTION", "HMP_AMP_ENABLE_ACADEMY", "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED",
         "HMP_AMP_ACADEMY_VERSION", "HMP_AMP_APPLY_SERVER_SETTINGS", "HMP_AMP_SERVER_HOST", "HMP_AMP_MAX_PLAYERS",
-        "HMP_AMP_SERVER_TOKEN", "HMP_AMP_JOIN_PASSWORD",
+        "HMP_AMP_SERVER_TOKEN", "HMP_AMP_PACKAGE_SECRET", "HMP_AMP_JOIN_PASSWORD",
         "HMP_AMP_FOUNDATIONS_MODE", "HMP_AMP_FOUNDATIONS_VERSION", "HMP_AMP_ENABLE_CUSTOM_RESOURCES",
-        "HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES",
+        "HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES", "HMP_AMP_CUSTOM_RESOURCE_CODE_REVIEWED",
         "HMP_AMP_IMPORT_ARCHIVE", "HMP_AMP_IMPORT_ARCHIVE_SHA256", "HMP_AMP_BACKUP_DATABASE", "HMP_AMP_SERVER_PORT",
     }
     for name in foundation_resource_map():
@@ -533,6 +528,7 @@ def amp_setting_field_map() -> dict[str, str]:
         "HMP_AMP_SERVER_HOST": "ServerHost",
         "HMP_AMP_MAX_PLAYERS": "MaxPlayers",
         "HMP_AMP_SERVER_TOKEN": "ServerToken",
+        "HMP_AMP_PACKAGE_SECRET": "PackageSecret",
         "HMP_AMP_JOIN_PASSWORD": "JoinPassword",
         "HMP_AMP_AUTO_INSTALL_FOUNDATIONS": "AutoInstallFoundations",
         "HMP_AMP_AUTO_UPDATE_FOUNDATIONS": "AutoUpdateFoundations",
@@ -541,6 +537,7 @@ def amp_setting_field_map() -> dict[str, str]:
         "HMP_AMP_FOUNDATIONS_VERSION": "FoundationsVersion",
         "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "EnableCustomResources",
         "HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES": "EnableDatabaseForCustomResources",
+        "HMP_AMP_CUSTOM_RESOURCE_CODE_REVIEWED": "ReviewCustomResourceCode",
         "HMP_AMP_IMPORT_ARCHIVE": "ImportArchivePath",
         "HMP_AMP_IMPORT_ARCHIVE_SHA256": "ImportArchiveSHA256",
         "HMP_AMP_BACKUP_DATABASE": "BackupDatabaseBeforeUpdates",
@@ -581,7 +578,7 @@ def validate_amp_substitutions(action: str | None = None, setting_pairs: list[st
     boolean_keys = {
         "HMP_AMP_ENABLE_FOUNDATIONS", "HMP_AMP_AUTO_INSTALL_FOUNDATIONS", "HMP_AMP_AUTO_UPDATE_FOUNDATIONS",
         "HMP_AMP_ENABLE_ACADEMY", "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED", "HMP_AMP_APPLY_SERVER_SETTINGS",
-        "HMP_AMP_ENABLE_CUSTOM_RESOURCES", "HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES", "HMP_AMP_BACKUP_DATABASE",
+        "HMP_AMP_ENABLE_CUSTOM_RESOURCES", "HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES", "HMP_AMP_BACKUP_DATABASE", "HMP_AMP_CUSTOM_RESOURCE_CODE_REVIEWED",
     }
     boolean_keys.update(selection_env_name(name) for name in foundation_resource_map())
     boolean_keys.update(gamemode_env_name(name) for name in gamemode_resource_map())
@@ -635,18 +632,27 @@ def operation_lock(root: Path):
     path = root / UPDATE_LOCK_FILE
     token = uuid.uuid4().hex
     payload = {"pid": os.getpid(), "host": socket.gethostname(), "token": token, "started": int(time.time())}
-    descriptor, temporary_name = tempfile.mkstemp(prefix=".arcanemp-lock-", dir=root)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
-            json.dump(payload, stream)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.chmod(temporary_name, 0o600)
+    def create_lock_exclusively() -> None:
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         try:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+                json.dump(payload, stream)
+                stream.flush()
+                os.fsync(stream.fileno())
+        except Exception:
+            # Leave no malformed lock if this process failed before writing it.
+            try:
+                path.unlink()
+            except OSError:
+                pass
+            raise
 
-            # Publish a complete lock atomically; O_EXCL alone exposes an empty
-            # file briefly and could be mistaken for a stale lock by a racer.
-            os.link(temporary_name, path)
+    try:
+        try:
+            # Exclusive creation works on supported Linux filesystems without
+            # depending on hard-link support. A racing process that sees the
+            # short write window rejects the incomplete lock safely.
+            create_lock_exclusively()
         except FileExistsError as exc:
             try:
                 existing = json.loads(path.read_text(encoding="utf-8"))
@@ -664,11 +670,11 @@ def operation_lock(root: Path):
                 if latest.get("token") != existing["token"]:
                     raise IntegrationError("Instance lock changed while stale-lock recovery was in progress; retry after the active operation finishes") from exc
                 path.unlink()
-                os.link(temporary_name, path)
+                create_lock_exclusively()
             except (OSError, FileExistsError) as stale_exc:
                 raise IntegrationError("Could not safely reclaim a stale instance lock; inspect it and confirm no server/update process is active") from stale_exc
-    finally:
-        Path(temporary_name).unlink(missing_ok=True)
+    except FileExistsError as exc:
+        raise IntegrationError("Another ArcaneMP start/update operation created the instance lock; retry after it finishes") from exc
     try:
         yield
     finally:
@@ -850,13 +856,57 @@ def write_state(root: Path, state: dict) -> None:
 
 def prepare_directories(root: Path) -> None:
     root.mkdir(parents=True, exist_ok=True)
-    for name in ("resources", "data", "logs", "backups"):
+    for name in ("uploads", "resources", "data", "logs", "backups", "configuration", "resource-manager", "uploads/resources", "custom-resources-disabled"):
         directory = root / name
         if directory.is_symlink():
             raise IntegrationError(f"Refusing to use a symlinked instance directory: {directory}")
         directory.mkdir(exist_ok=True)
         if not directory.is_dir():
             raise IntegrationError(f"Instance path is not a directory: {directory}")
+    safe_create_text(root / "HOW-TO-INSTALL.txt", INSTALL_INSTRUCTIONS)
+    safe_create_text(root / "uploads" / "resources" / "README.txt", UPLOADED_RESOURCE_INSTRUCTIONS)
+    manager = root / "resource-manager"
+    safe_create_text(manager / "README.txt", RESOURCE_MANAGER_INSTRUCTIONS)
+    safe_create_json(manager / "registry.json", {"schemaVersion": 1, "resources": []})
+    safe_create_json(manager / "status.json", {"schemaVersion": 1, "lastChecked": None, "sources": [], "resources": []})
+    safe_create_text(manager / "STATUS.md", "# ArcaneMP Resource Status\n\nNo status checks have been run. In AMP, select `Check versions and compatibility`, save, then run **Status → Update**.\n")
+
+
+INSTALL_INSTRUCTIONS = """ArcaneMP Linux runtime installation
+
+1. Open https://arcane.mp/ and use its official Join the Discord link.
+2. Open the Releases channel and download the official compatible release ZIP.
+3. Extract it locally. For Linux, make a ZIP containing the server-linux/ directory and its files (server-linux.zip). Do not include client/.
+4. Upload the ZIP using this AMP instance's File Manager to uploads/.
+5. In AMP configuration, set Uploaded ArcaneMP Linux ZIP path to uploads/server-linux.zip (or the full release ZIP path).
+6. Save settings. Set Update operation to Install / Update ArcaneMP from uploaded ZIP.
+7. Run Status > Update and inspect the console output. Then start the server.
+
+The helper extracts only the Linux server executable and its required runtime library. It never executes an archive. No proprietary binaries are included with this template.
+"""
+UPLOADED_RESOURCE_INSTRUCTIONS = """Uploaded ArcaneMP resources
+
+Place an archive under uploads/resources/. Register its exact relative archive path and resource name in ../resource-manager/registry.json, with sourceType=uploaded, approved=true, and enabled=true. The archive must contain a MafiaHub package.json for that resource at its root or under resources/<resource-name>/. Only that selected resource directory is staged. Scripts are executable code and require operator review before approved=true.
+
+Use AMP Status > Update with the Custom resource registry action. The helper will not overwrite an unmanaged resource directory. No build or install scripts are executed. Disable/enable and code rollback are non-destructive; permanent deletion is manual and not performed by this helper.
+"""
+RESOURCE_MANAGER_INSTRUCTIONS = """Per-instance resource registry
+
+Edit registry.json with AMP File Manager. Schema: {\"schemaVersion\":1,\"resources\":[{\"id\":\"resource-id\",\"displayName\":\"Resource\",\"sourceType\":\"uploaded\",\"archivePath\":\"uploads/resources/resource.zip\",\"resourceName\":\"safe-name\",\"enabled\":true,\"approved\":false,\"requiredFramework\":\"vanilla\",\"dependencies\":[],\"conflicts\":[],\"autoUpdate\":false}]}. Only uploaded archives are currently installable. GitHub repository URLs are recorded for review but remote custom-resource installation is not enabled. Never approve code you have not reviewed.
+"""
+
+
+def safe_create_text(path: Path, content: str) -> None:
+    if path.is_symlink():
+        raise IntegrationError(f"Managed helper file must not be a symlink: {path}")
+    if not path.exists():
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(content)
+
+
+def safe_create_json(path: Path, content: dict) -> None:
+    safe_create_text(path, json.dumps(content, indent=2) + "\n")
 
 
 
@@ -893,14 +943,30 @@ def safe_zip_members(archive: zipfile.ZipFile, max_total: int) -> list[zipfile.Z
 def server_archive_members(archive: zipfile.ZipFile) -> dict[str, zipfile.ZipInfo]:
     infos = safe_zip_members(archive, MAX_SERVER_ZIP)
     found: dict[str, zipfile.ZipInfo] = {}
+    selected_root: str | None = None
     for info in infos:
         if info.is_dir():
             continue
         parts = PurePosixPath(info.filename).parts
         mode = info.external_attr >> 16
         executable = bool(mode & 0o111)
-        if len(parts) == 2 and parts[0] == "server-linux":
+        linux_index = next((index for index, part in enumerate(parts[:-1]) if part == "server-linux"), None)
+        if linux_index is not None and linux_index == len(parts) - 2:
+            prefix = "/".join(parts[:linux_index])
+            if selected_root is None:
+                selected_root = prefix
+            elif prefix != selected_root:
+                raise IntegrationError("The full ArcaneMP ZIP contains ambiguous server-linux runtime roots")
+            name = parts[-1]
+        elif len(parts) == 1:
+            name = parts[0]
+        elif len(parts) == 2 and parts[0] == "server-linux":
             name = parts[1]
+        elif "client" in parts or "server" in parts:
+            # A complete publisher archive contains client assets and the
+            # Windows server tree alongside server-linux. They are deliberately
+            # ignored on this Linux-only Generic Module template.
+            continue
         elif len(parts) == 1:
             name = parts[0]
         else:
@@ -915,7 +981,7 @@ def server_archive_members(archive: zipfile.ZipFile) -> dict[str, zipfile.ZipInf
             raise IntegrationError(f"Unexpected executable or runtime library in ArcaneMP ZIP: {info.filename!r}")
     libraries = [name for name in found if name.startswith("libnode.so.")]
     if set(found) != SERVER_FILES | set(libraries) or len(libraries) != 1:
-        raise IntegrationError("Expected exactly ArcaneMPServer, crashpad_handler, and one versioned libnode.so library (at archive root or under server-linux/)")
+        raise IntegrationError("Expected exactly ArcaneMPServer, crashpad_handler, and one versioned libnode.so library under the prepared Linux ZIP or the full release's server-linux/ directory")
     for name, info in found.items():
         if info.file_size <= 0:
             raise IntegrationError(f"Runtime file is empty: {name}")
@@ -1533,11 +1599,13 @@ def validate_dependency_order(manifests: dict[str, dict]) -> None:
         for dep in metadata.get("resourceDependencies", []) if isinstance(metadata, dict) else []:
             if not isinstance(dep, dict) or dep.get("name") not in manifests:
                 dependency_name = dep.get("name") if isinstance(dep, dict) else "(malformed)"
+                if isinstance(dep, dict) and dep.get("optional") is True:
+                    continue
                 raise IntegrationError(f"Resource {name} depends on missing resource {dependency_name}; enable/install it or disable {name}")
             dependency = dep["name"]
             wanted = str(dep.get("version", ""))
             actual = str(manifests[dependency].get("version", ""))
-            if wanted and wanted != actual:
+            if wanted and not resource_version_satisfies(actual, wanted):
                 raise IntegrationError(f"Resource {name} requires {dependency} {wanted}, but {actual or 'no version'} is installed")
             visit(dependency)
             try:
@@ -1553,6 +1621,23 @@ def validate_dependency_order(manifests: dict[str, dict]) -> None:
 
     for resource_name in manifests:
         visit(resource_name)
+
+
+def resource_version_satisfies(actual: str, requirement: str) -> bool:
+    """Support exact manifest pins and simple numeric semver comparators."""
+    if requirement == actual:
+        return True
+    match = re.fullmatch(r"(>=|<=|>|<|==|=)?\s*(\d+(?:\.\d+){1,3})", requirement)
+    actual_match = re.fullmatch(r"v?(\d+(?:\.\d+){1,3})", actual)
+    if not match or not actual_match:
+        return False
+    wanted = tuple(int(value) for value in match.group(2).split("."))
+    current = tuple(int(value) for value in actual_match.group(1).split("."))
+    width = max(len(wanted), len(current))
+    wanted += (0,) * (width - len(wanted))
+    current += (0,) * (width - len(current))
+    operator = match.group(1) or "=="
+    return {">=": current >= wanted, "<=": current <= wanted, ">": current > wanted, "<": current < wanted, "==": current == wanted, "=": current == wanted}[operator]
 
 
 def validate_manifest_runtime_files(name: str, path: Path, manifest: dict) -> None:
@@ -1576,6 +1661,41 @@ def validate_manifest_runtime_files(name: str, path: Path, manifest: dict) -> No
             raise IntegrationError(f"Resource {name} client file pattern {pattern!r} is missing or resolves to a symlink")
 
 
+def validate_resource_metadata(name: str, path: Path, manifest: dict) -> None:
+    metadata_path = path / "arcanemp-amp.json"
+    if not metadata_path.exists():
+        return
+    if metadata_path.is_symlink():
+        raise IntegrationError(f"Resource {name} metadata must not be a symlink")
+    try:
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise IntegrationError(f"Invalid optional ArcaneMP AMP metadata for {name}: {exc}") from exc
+    allowed = {"schemaVersion", "resourceName", "displayName", "version", "description", "author", "license", "supportedArcaneMP", "frameworks", "category", "administrationResource", "dependencies", "optionalDependencies", "conflicts", "configuration", "restartRequired", "updateCompatibility"}
+    if not isinstance(metadata, dict) or set(metadata) - allowed or metadata.get("schemaVersion") != 1:
+        raise IntegrationError(f"{name}: optional metadata contains unsupported keys or schemaVersion")
+    if metadata.get("resourceName") != name or manifest.get("name") != name:
+        raise IntegrationError(f"{name}: metadata resourceName must match package.json")
+    if not isinstance(metadata.get("frameworks"), list) or set(metadata["frameworks"]) - {"vanilla", "foundations", "academy"}:
+        raise IntegrationError(f"{name}: metadata frameworks must use the supported framework identifiers")
+    for relation in ("dependencies", "optionalDependencies", "conflicts"):
+        values = metadata.get(relation, [])
+        if not isinstance(values, list) or any(not isinstance(item, dict) or set(item) - {"resourceName", "version"} or not isinstance(item.get("resourceName"), str) for item in values):
+            raise IntegrationError(f"{name}: metadata {relation} entries must be declarative resource references")
+    configs = metadata.get("configuration", [])
+    if not isinstance(configs, list):
+        raise IntegrationError(f"{name}: metadata configuration must be an array")
+    for config in configs:
+        if not isinstance(config, dict) or set(config) - {"path", "fields"} or not isinstance(config.get("path"), str) or not isinstance(config.get("fields"), list):
+            raise IntegrationError(f"{name}: malformed configuration file metadata")
+        relative = PurePosixPath(config["path"])
+        if relative.is_absolute() or any(part in {"", ".", ".."} for part in relative.parts) or relative.parts[0] in {"data", "backups", "resources"}:
+            raise IntegrationError(f"{name}: metadata configuration path must be a resource-local configuration file")
+        for field in config["fields"]:
+            if not isinstance(field, dict) or set(field) - {"name", "type", "description", "default", "sensitive", "restartRequired", "minimum", "maximum", "enumValues", "pattern"} or field.get("type") not in {"boolean", "string", "integer", "number", "enum", "password", "path"}:
+                raise IntegrationError(f"{name}: malformed or executable configuration field metadata")
+
+
 def validate_resources(root: Path, foundations_enabled: bool, custom_enabled: bool) -> None:
     dirs = resource_dirs(root)
     manifests: dict[str, dict] = {}
@@ -1584,6 +1704,7 @@ def validate_resources(root: Path, foundations_enabled: bool, custom_enabled: bo
             raise IntegrationError(f"Invalid resource directory name {name!r}")
         manifests[name] = load_manifest(path)
         validate_manifest_runtime_files(name, path, manifests[name])
+        validate_resource_metadata(name, path, manifests[name])
     state = read_state(root)
     official = {name for name in dirs if name.startswith("hmp-")}
     custom = set(dirs) - official - set(academy_resource_map())
@@ -1681,10 +1802,22 @@ def validate_academy_resources(root: Path, selected: set[str]) -> None:
     print("Academy manifest paths and client assets validated. ArcaneMP scripting API compatibility has not been established by upstream documentation or a live runtime test.")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        return None
+
+
 def api_json(url: str) -> dict:
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname != "api.github.com" or parsed.port not in (None, 443):
+        raise IntegrationError("GitHub API requests must use the official api.github.com HTTPS endpoint")
     request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "ArcaneMP-AMP/1.0"})
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        opener = urllib.request.build_opener(_NoRedirect)
+        with opener.open(request, timeout=30) as response:
+            final = urlparse(response.geturl())
+            if final.scheme != "https" or final.hostname != "api.github.com":
+                raise IntegrationError("GitHub API redirected outside api.github.com; the request was refused")
             return json.loads(response.read(4 * 1024 * 1024).decode("utf-8"))
     except (OSError, urllib.error.URLError, json.JSONDecodeError) as exc:
         raise IntegrationError(f"Could not read official Foundations release metadata: {exc}") from exc
@@ -2462,7 +2595,9 @@ def update_server_config(root: Path) -> None:
             raise IntegrationError("Maximum players must be an integer from 1 through 128")
         token = os.environ.get("HMP_AMP_SERVER_TOKEN", "")
         password = os.environ.get("HMP_AMP_JOIN_PASSWORD", "")
-        package_secret = config.get("package-secret", "")
+        # Empty means preserve an operator-created secret; a supplied value is
+        # an explicit AMP setting. Never synthesize or regenerate credentials.
+        package_secret = os.environ.get("HMP_AMP_PACKAGE_SECRET", "") or config.get("package-secret", "")
         if any("\x00" in value or "\n" in value or "\r" in value for value in (token, password, package_secret)):
             raise IntegrationError("ArcaneMP secrets/passwords cannot contain newlines or NUL characters")
         if password and (len(password.encode("ascii", errors="ignore")) != len(password) or len(password) > 64 or password.strip() != password):
@@ -2477,13 +2612,13 @@ def update_server_config(root: Path) -> None:
     os.replace(temp, config_path)
 
 
-UPDATE_ACTIONS = {"reconcile", "check-updates", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations", "check-database", "backup-database", "check-academy", "install-academy", "rollback-academy"}
+UPDATE_ACTIONS = {"reconcile", "check-updates", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations", "check-database", "backup-database", "check-academy", "install-academy", "rollback-academy", "check-custom-resources", "install-uploaded-resources", "reconcile-custom-resources"}
 
 
 def uploaded_server_archive(root: Path) -> Path:
     raw = os.environ.get("HMP_AMP_IMPORT_ARCHIVE", "").strip()
     if not raw:
-        raise IntegrationError("Upload the official server-linux ZIP through this AMP instance's File Manager, then set Uploaded ArcaneMP ZIP path before choosing Install / Update ArcaneMP.")
+        raise IntegrationError("Upload the official Linux server ZIP (or complete official release ZIP) through this AMP instance's File Manager, set its instance-relative Uploaded ArcaneMP ZIP path, then choose Install / Update ArcaneMP.")
     path = Path(raw).expanduser()
     if not path.is_absolute():
         path = root / path
@@ -2499,20 +2634,294 @@ def uploaded_server_archive(root: Path) -> Path:
     return resolved
 
 
+def resource_registry(root: Path) -> dict:
+    path = root / "resource-manager" / "registry.json"
+    if path.is_symlink():
+        raise IntegrationError("Resource registry must not be a symlink")
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise IntegrationError(f"Could not read resource registry {path}: {exc}") from exc
+    if not isinstance(value, dict) or value.get("schemaVersion") != 1 or not isinstance(value.get("resources"), list):
+        raise IntegrationError("Resource registry must have schemaVersion=1 and a resources array")
+    identifiers, names = set(), set()
+    for item in value["resources"]:
+        if not isinstance(item, dict):
+            raise IntegrationError("Every resource registry entry must be an object")
+        identifier, resource_name = item.get("id"), item.get("resourceName")
+        if not isinstance(identifier, str) or not RESOURCE_NAME.fullmatch(identifier):
+            raise IntegrationError("Resource registry id must use letters, digits, dot, underscore, or hyphen")
+        if identifier in identifiers:
+            raise IntegrationError(f"Duplicate resource registry id: {identifier}")
+        identifiers.add(identifier)
+        if not isinstance(resource_name, str) or not RESOURCE_NAME.fullmatch(resource_name):
+            raise IntegrationError(f"{identifier}: resourceName must be a valid resource directory name")
+        if resource_name in names:
+            raise IntegrationError(f"Duplicate resource ownership for {resource_name}")
+        names.add(resource_name)
+        if item.get("sourceType") not in {"uploaded", "github"}:
+            raise IntegrationError(f"{identifier}: sourceType must be uploaded or github")
+        if item.get("sourceType") == "uploaded":
+            archive_path = item.get("archivePath")
+            if not isinstance(archive_path, str) or not archive_path or "\x00" in archive_path:
+                raise IntegrationError(f"{identifier}: archivePath is required for uploaded resources")
+            rel = Path(archive_path)
+            if rel.is_absolute() or any(part in {".", ".."} for part in rel.parts):
+                raise IntegrationError(f"{identifier}: archivePath must be instance-relative without dot segments")
+        else:
+            url = item.get("repositoryUrl", "")
+            match = re.fullmatch(r"https://github\.com/([A-Za-z0-9-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?", str(url))
+            if not match:
+                raise IntegrationError(f"{identifier}: GitHub repository URL must be https://github.com/owner/repository")
+            ref = str(item.get("ref", ""))
+            if ref and (not re.fullmatch(r"[A-Za-z0-9._/-]{1,120}", ref) or ref.startswith("/") or ref.endswith(("/", ".")) or ".." in ref or "//" in ref or "@{" in ref):
+                raise IntegrationError(f"{identifier}: GitHub ref contains unsupported characters")
+        for key in ("enabled", "approved", "autoUpdate"):
+            if key in item and not isinstance(item[key], bool):
+                raise IntegrationError(f"{identifier}: {key} must be a JSON boolean")
+        if item.get("requiredFramework", "vanilla") not in {"vanilla", "foundations", "academy", "custom"}:
+            raise IntegrationError(f"{identifier}: unsupported requiredFramework value")
+        for key in ("dependencies", "conflicts"):
+            values = item.get(key, [])
+            if not isinstance(values, list) or any(not isinstance(dep, str) or not RESOURCE_NAME.fullmatch(dep) for dep in values):
+                raise IntegrationError(f"{identifier}: {key} must be an array of safe resource names")
+    return value
+
+
+def atomic_text(path: Path, value: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(value)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temp_name, 0o600)
+        os.replace(temp_name, path)
+    finally:
+        if os.path.exists(temp_name):
+            os.unlink(temp_name)
+
+
+def recover_custom_resource_install(root: Path) -> None:
+    journal = root / CUSTOM_RESOURCE_JOURNAL_FILE
+    if not journal.exists():
+        return
+    if journal.is_symlink():
+        raise IntegrationError("Custom resource recovery journal is a symlink; inspect it manually")
+    try:
+        record = json.loads(journal.read_text(encoding="utf-8"))
+        name = record["resourceName"]
+        staged = root / record["staged"]
+        target = root / record["target"]
+        owner = record["owner"]
+        if not RESOURCE_NAME.fullmatch(name) or not isinstance(owner, dict):
+            raise ValueError("invalid identity")
+        for candidate in (staged, target):
+            candidate.resolve(strict=False).relative_to(root.resolve())
+    except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+        raise IntegrationError("Custom resource recovery journal is invalid; keep the server stopped and inspect it manually") from exc
+    if target.exists() and staged.exists():
+        raise IntegrationError(f"Both staged and target paths exist for interrupted custom resource {name}; resolve manually without deleting either")
+    if not target.exists():
+        if not staged.is_dir() or staged.is_symlink():
+            raise IntegrationError(f"Interrupted custom resource {name} has no valid staged or installed directory; inspect {journal}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(staged, target)
+    state = read_state(root)
+    owners = state.get("custom_resource_owners", {})
+    owners[name] = owner
+    state["custom_resource_owners"] = owners
+    write_state(root, state)
+    journal.unlink()
+    print(f"Recovered interrupted uploaded resource activation for {name}.")
+
+
+def update_custom_resources(root: Path, *, install: bool) -> None:
+    recover_custom_resource_install(root)
+    registry = resource_registry(root)
+    installable = [item for item in registry["resources"] if item.get("sourceType") == "uploaded" and item.get("approved") is True]
+    if install and len(installable) > 1:
+        raise IntegrationError("Install one approved uploaded resource per operation so each staged install can be reviewed and rolled back independently")
+    live, parked = root / "resources", root / "custom-resources-disabled"
+    live.mkdir(exist_ok=True)
+    parked.mkdir(exist_ok=True)
+    state = read_state(root)
+    owners = state.get("custom_resource_owners", {})
+    records = registry["resources"]
+    # Verify all declared edges before moving anything. Registry dependencies
+    # are explicit hard dependencies; event-based integrations belong in docs.
+    declared = {item["resourceName"]: item for item in records}
+    for item in records:
+        missing = sorted(dep for dep in set(item.get("dependencies", []))
+                          if dep not in declared and not (root / "resources" / dep).is_dir())
+        if missing and item.get("enabled", False):
+            raise IntegrationError(f"{item['id']} depends on unregistered resources: {', '.join(missing)}")
+        disabled = sorted(dep for dep in set(item.get("dependencies", []))
+                          if dep in declared and not declared[dep].get("enabled", False))
+        if disabled and item.get("enabled", False):
+            raise IntegrationError(f"{item['id']} depends on disabled registry resources: {', '.join(disabled)}")
+        conflicts = sorted(set(item.get("conflicts", [])) & {name for name, entry in declared.items() if entry.get("enabled", False)})
+        if conflicts and item.get("enabled", False):
+            raise IntegrationError(f"{item['id']} conflicts with enabled resources: {', '.join(conflicts)}")
+    visiting: set[str] = set()
+    visited: set[str] = set()
+    def visit(name: str) -> None:
+        if name in visiting:
+            raise IntegrationError(f"Custom resource dependency cycle includes {name}")
+        if name in visited or name not in declared:
+            return
+        visiting.add(name)
+        for dependency in declared[name].get("dependencies", []):
+            visit(dependency)
+        visiting.remove(name)
+        visited.add(name)
+    for item in records:
+        if item.get("enabled", False):
+            visit(item["resourceName"])
+    for item in records:
+        name = item["resourceName"]
+        if name.startswith(("hmp-", "academy-")) or name == "hogwarts-rp":
+            raise IntegrationError(f"{name} is reserved for a framework and cannot be independently managed")
+        active, inactive = live / name, parked / name
+        owner = owners.get(name)
+        if install and item.get("sourceType") == "uploaded" and item.get("approved") is True and not owner:
+            if active.exists() or inactive.exists():
+                raise IntegrationError(f"Refusing to take ownership of existing resource {name}; move/backup it or use a reviewed adoption procedure")
+            archive_path = (root / item["archivePath"]).resolve(strict=True)
+            try:
+                archive_path.relative_to(root.resolve())
+            except ValueError as exc:
+                raise IntegrationError(f"{item['id']}: uploaded archive resolves outside this instance") from exc
+            if archive_path.is_symlink() or not archive_path.is_file() or archive_path.stat().st_size > MAX_CUSTOM_RESOURCE_ZIP:
+                raise IntegrationError(f"{item['id']}: archive is missing, symlinked, or exceeds the 100 MiB limit")
+            stage_root = Path(tempfile.mkdtemp(prefix=".amp-custom-stage-", dir=root))
+            staged = stage_root / name
+            staged.mkdir()
+            try:
+                with zipfile.ZipFile(archive_path) as archive:
+                    infos = safe_zip_members(archive, MAX_CUSTOM_RESOURCE_ZIP)
+                    candidates = []
+                    for info in infos:
+                        if info.is_dir() or PurePosixPath(info.filename).name != "package.json":
+                            continue
+                        try:
+                            manifest = json.loads(archive.read(info).decode("utf-8"))
+                        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                            raise IntegrationError(f"{item['id']}: invalid package.json in uploaded archive") from exc
+                        if isinstance(manifest, dict) and manifest.get("name") == name:
+                            candidates.append((info.filename.rsplit("/", 1)[0] if "/" in info.filename else "", info.filename))
+                    if len(candidates) != 1:
+                        raise IntegrationError(f"{item['id']}: expected exactly one package.json for resource {name}, found {len(candidates)}")
+                    source_prefix = candidates[0][0]
+                    if not source_prefix:
+                        nested_manifests = [info.filename for info in infos if not info.is_dir() and PurePosixPath(info.filename).name == "package.json" and info.filename != candidates[0][1]]
+                        if nested_manifests:
+                            raise IntegrationError(f"{item['id']}: root resource archive also contains other package manifests; select the resource subdirectory explicitly")
+                    for info in infos:
+                        if info.is_dir():
+                            continue
+                        mode = info.external_attr >> 16
+                        if mode & 0o111:
+                            raise IntegrationError(f"Uploaded resource archive contains an executable-mode file: {info.filename}")
+                        parts = PurePosixPath(info.filename).parts
+                        prefix_parts = PurePosixPath(source_prefix).parts if source_prefix else ()
+                        if parts[:len(prefix_parts)] != prefix_parts:
+                            continue
+                        relative = parts[len(prefix_parts):]
+                        if not relative:
+                            continue
+                        target = staged.joinpath(*relative)
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        with archive.open(info) as source, target.open("xb") as destination:
+                            shutil.copyfileobj(source, destination)
+                manifest = load_manifest(staged)
+                validate_manifest_runtime_files(name, staged, manifest)
+                validate_resource_metadata(name, staged, manifest)
+                active_manifests = {existing_name: load_manifest(existing_path) for existing_name, existing_path in resource_dirs(root).items()}
+                if name in active_manifests:
+                    raise IntegrationError(f"Refusing duplicate active resource {name}")
+                active_manifests[name] = manifest
+                validate_dependency_order(active_manifests)
+                if not item.get("enabled", False):
+                    target = inactive
+                else:
+                    target = active
+                owner_record = {"id": item["id"], "sourceType": "uploaded", "archivePath": item["archivePath"], "archiveSha256": hashlib.sha256(archive_path.read_bytes()).hexdigest(), "version": str(manifest.get("version", "")), "installedAt": int(time.time())}
+                atomic_json(root / CUSTOM_RESOURCE_JOURNAL_FILE, {"resourceName": name, "staged": str(staged.relative_to(root)), "target": str(target.relative_to(root)), "owner": owner_record})
+                os.replace(staged, target)
+                owners[name] = owner_record
+                atomic_json(root / CUSTOM_RESOURCE_JOURNAL_FILE, {"resourceName": name, "staged": str(staged.relative_to(root)), "target": str(target.relative_to(root)), "owner": owner_record})
+                state["custom_resource_owners"] = owners
+                write_state(root, state)
+                (root / CUSTOM_RESOURCE_JOURNAL_FILE).unlink(missing_ok=True)
+                print(f"Installed reviewed uploaded resource {name} ({manifest.get('version', 'unversioned')}).")
+            except zipfile.BadZipFile as exc:
+                raise IntegrationError(f"{item['id']}: uploaded resource is not a valid ZIP") from exc
+            finally:
+                shutil.rmtree(stage_root, ignore_errors=True)
+            owner = owners.get(name)
+        elif item.get("sourceType") == "github" and install and item.get("approved") is True:
+            raise IntegrationError("GitHub custom resource installation is intentionally not enabled yet; register the repository for review and use a manually reviewed archive")
+        if owner:
+            if item.get("enabled", False):
+                if inactive.exists() and not active.exists():
+                    os.replace(inactive, active)
+                elif active.exists() and inactive.exists():
+                    raise IntegrationError(f"Both active and parked copies of managed resource {name} exist; resolve manually without deleting either")
+            else:
+                if active.exists() and not inactive.exists():
+                    os.replace(active, inactive)
+                elif active.exists() and inactive.exists():
+                    raise IntegrationError(f"Both active and parked copies of managed resource {name} exist; resolve manually without deleting either")
+    state["custom_resource_owners"] = owners
+    write_state(root, state)
+    print(f"Custom resource registry validated; {len(records)} resource registration(s), {len(owners)} managed resource(s).")
+
+
+def write_status_report(root: Path, rows: list[dict]) -> None:
+    payload = {"schemaVersion": 1, "lastChecked": int(time.time()), "sources": rows,
+               "resources": [{"name": name, **value} for name, value in sorted(read_state(root).get("custom_resource_owners", {}).items())]}
+    atomic_json(root / "resource-manager" / "status.json", payload)
+    lines = ["# ArcaneMP Resource Status", "", f"Last checked: {payload['lastChecked']}", "", "| Source | Installed | Available | Status |", "|---|---|---|---|"]
+    lines.extend(f"| {row.get('name', 'unknown')} | {row.get('installed', 'unknown')} | {row.get('available', 'unknown')} | {row.get('status', 'unknown')} |" for row in rows)
+    lines += ["", "Credentials and tokens are not included in this report.", ""]
+    atomic_text(root / "resource-manager" / "STATUS.md", "\n".join(lines))
+
+
 def report_update_status(root: Path) -> None:
+    status_rows: list[dict] = []
     state = read_state(root)
     try:
         runtime = detect_arcane_runtime(root)
         detected = state.get("runtime_info", {})
         version = detected.get("arcane_version") if detected.get("runtime_sha256") == runtime["runtime_sha256"] else None
         print(f"ArcaneMP installed runtime: {version or ', '.join(runtime['runtime_version_candidates'])}; embedded Node.js {runtime['node_version']}; build SHA-256 {runtime['runtime_sha256']}.")
+        status_rows.append({"name": "ArcaneMP runtime", "installed": version or ", ".join(runtime["runtime_version_candidates"]), "available": "manual release check required", "status": "manual update required", "source": "official ArcaneMP Discord"})
     except IntegrationError as exc:
         print(f"ArcaneMP installed runtime status: not detected ({exc}).")
+        status_rows.append({"name": "ArcaneMP runtime", "installed": "not detected", "available": "manual release check required", "status": "not installed", "source": "official ArcaneMP Discord"})
     installed_foundations = state.get("foundations_version") or "not installed"
     print(f"Foundations installed version: {installed_foundations}.")
+    status_rows.append({"name": "HMP Foundations", "installed": installed_foundations, "available": "v" + foundations_catalog()["foundationsVersion"], "status": "pinned version" if installed_foundations != "not installed" else "not installed", "source": FOUNDATIONS_REPO})
     academy = academy_catalog()
     academy_state = read_state(root)
     print(f"Academy source pin: {academy['sourceCommit']}; installed source: {academy_state.get('academy_source_commit', 'not installed')}; published upstream releases: none; runtime compatibility: unverified.")
+    status_rows.append({"name": "Eternal Academy RP", "installed": academy_state.get("academy_source_commit", "not installed"), "available": "no published releases", "status": "manual update review required", "source": ACADEMY_REPO})
+    for resource_name, framework_name, pinned in (
+        ("hmp-admin", "Foundations administration", "v" + foundations_catalog()["foundationsVersion"]),
+        ("academy-admin", "Academy administration", academy["sourceCommit"]),
+    ):
+        resource_path = root / "resources" / resource_name
+        if not resource_path.is_dir():
+            resource_path = root / "foundations-disabled" / resource_name if resource_name.startswith("hmp-") else root / "academy-disabled" / resource_name
+        installed = "not installed"
+        if resource_path.is_dir():
+            try:
+                installed = str(load_manifest(resource_path).get("version", "version unknown"))
+            except IntegrationError:
+                installed = "manifest invalid"
+        status_rows.append({"name": framework_name + " (" + resource_name + ")", "installed": installed, "available": pinned, "status": "framework compatibility still requires live validation", "source": "pinned framework source"})
     print("Academy source has no LICENSE file; installation requires separate operator authorization. The legacy hogwarts-rp resource is excluded; academy-management is blocked by its hard-coded administrator and missing whitelist dependencies.")
     catalog_version = foundations_catalog()["foundationsVersion"]
     try:
@@ -2532,6 +2941,37 @@ def report_update_status(root: Path) -> None:
     except IntegrationError as exc:
         print(f"Foundations release status unavailable or incompatible: {exc}")
     print("ArcaneMP binaries are distributed by the official ArcaneMP Discord; this template does not download or redistribute them. Upload the official ZIP through AMP to install/update.")
+    try:
+        registry = resource_registry(root)
+        registry_status = []
+        for item in registry["resources"]:
+            if item.get("sourceType") == "github":
+                base = item["repositoryUrl"].rstrip("/").removesuffix(".git")
+                owner_repo = base.removeprefix("https://github.com/")
+                try:
+                    repo_info = api_json(f"https://api.github.com/repos/{owner_repo}")
+                    ref = item.get("ref") or repo_info.get("default_branch")
+                    branch = api_json(f"https://api.github.com/repos/{owner_repo}/commits/{ref}")
+                    try:
+                        release = api_json(f"https://api.github.com/repos/{owner_repo}/releases/latest")
+                        available = release.get("tag_name") or branch.get("sha", "unknown")
+                        status = "release available for review; installation disabled"
+                    except IntegrationError:
+                        available = branch.get("sha", "unknown")
+                        status = "newest selected-branch commit available for review; installation disabled"
+                    installed = state.get("custom_resource_owners", {}).get(item["resourceName"], {}).get("installedCommit", "not installed")
+                    print(f"Custom GitHub source {item['id']}: installed {installed}; latest release/selected ref {available}; {status}.")
+                    registry_status.append({"name": item["id"], "installed": installed, "available": available, "status": status, "source": owner_repo, "latestCommit": branch.get("sha", "")})
+                except IntegrationError as exc:
+                    print(f"Custom GitHub source {item['id']}: update check failed ({exc}); remote install remains disabled.")
+                    registry_status.append({"name": item["id"], "installed": "unknown", "available": "unknown", "status": "update check failed", "source": owner_repo})
+            elif item.get("sourceType") == "uploaded":
+                print(f"Custom uploaded source {item['id']}: installed source version is {state.get('custom_resource_owners', {}).get(item['resourceName'], {}).get('version', 'not installed')}; manual update check required.")
+                registry_status.append({"name": item["id"], "installed": state.get("custom_resource_owners", {}).get(item["resourceName"], {}).get("version", "not installed"), "available": "manual check required", "status": "manual update required", "source": item.get("archivePath", "uploaded")})
+        status_rows.extend(registry_status)
+        write_status_report(root, status_rows)
+    except IntegrationError as exc:
+        print(f"Custom resource status unavailable: {exc}")
 
 
 def update_action(root: Path, action: str) -> None:
@@ -2554,6 +2994,16 @@ def update_action(root: Path, action: str) -> None:
         elif action == "backup-database":
             cfg = check_database()
             backup_before_update(root, cfg, force=True)
+        elif action in {"check-custom-resources", "reconcile-custom-resources"}:
+            registry = resource_registry(root)
+            update_custom_resources(root, install=False)
+            print(f"Custom resource registry check completed for {len(registry['resources'])} registration(s). Remote GitHub install/update is not enabled.")
+        elif action == "install-uploaded-resources":
+            if not flag("HMP_AMP_ENABLE_CUSTOM_RESOURCES", True):
+                raise IntegrationError("Enable custom resources before installing an uploaded resource")
+            if not flag("HMP_AMP_CUSTOM_RESOURCE_CODE_REVIEWED"):
+                raise IntegrationError("Review the uploaded resource source and enable the AMP code-review confirmation before installing third-party code")
+            update_custom_resources(root, install=True)
         elif action == "install-update-server":
             if flag("HMP_AMP_ENABLE_FOUNDATIONS") or academy_enabled():
                 raise IntegrationError("Disable Foundations and Eternal Academy RP before replacing ArcaneMP. After import, start vanilla once to refresh runtime/API detection before re-enabling a framework.")
@@ -2622,7 +3072,8 @@ def reconcile(root: Path) -> None:
             raise IntegrationError("Manual server archive must be inside this AMP instance directory") from exc
         install_server_archive(root, resolved_archive)
     elif not (root / "ArcaneMPServer").is_file():
-        raise IntegrationError("ArcaneMP Linux server is not installed. Upload the official server-linux ZIP, set Manual ArcaneMP Linux archive path, then run AMP Update.")
+        print("Instance preparation completed: upload the official ArcaneMP server ZIP to uploads/ and set its instance-relative path in AMP before selecting Install / Update ArcaneMP. No runtime or resource files were changed.")
+        return
     mode, selection = requested_foundation_resources()
     gamemodes = requested_gamemode_resources()
     if foundations_enabled:
@@ -2850,4 +3301,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 

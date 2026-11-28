@@ -9,6 +9,7 @@ import tempfile
 import unittest
 import zipfile
 from io import BytesIO, StringIO
+from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
@@ -772,7 +773,7 @@ class TemplateTests(unittest.TestCase):
 
         by_name = {setting["FieldName"]: setting for setting in foundation_settings}
         expected_defaults = {
-            "EnableFoundations": "0", "AutoInstallFoundations": "0", "AutoUpdateFoundations": "0",
+            "EnableFoundations": "0", "AutoInstallFoundations": "1", "AutoUpdateFoundations": "0",
             "FoundationsMode": "full",
             "FoundationsVersion": "auto",
         }
@@ -782,7 +783,7 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual("Foundations:extension:2", by_name["FoundationsVersion"]["Subcategory"])
         by_all_names = {setting["FieldName"]: setting for setting in config}
         self.assertEqual("03 Framework", by_all_names["EnableCustomResources"]["Category"])
-        self.assertEqual("1", by_all_names["EnableCustomResources"]["DefaultValue"])
+        self.assertEqual("0", by_all_names["EnableCustomResources"]["DefaultValue"])
         for setting in foundation_settings:
             if setting["FieldName"].endswith("_Replacement"):
                 self.assertEqual("", setting["DefaultValue"], setting["FieldName"])
@@ -825,21 +826,20 @@ class TemplateTests(unittest.TestCase):
             self.assertEqual("", replacement["DefaultValue"])
             self.assertEqual("03 Framework", enabled["Category"])
         update = next(item for item in config if item["FieldName"] == "UpdateAction")
-        self.assertEqual("install-academy", update["EnumValues"]["Install / Update Eternal Academy RP"])
-        self.assertEqual("rollback-academy", update["EnumValues"]["Rollback Eternal Academy RP"])
+        self.assertEqual("Install / Update Eternal Academy RP", update["EnumValues"]["install-academy"])
+        self.assertEqual("Rollback Eternal Academy RP", update["EnumValues"]["rollback-academy"])
 
     def test_academy_framework_selection_dependencies_and_legacy_conflicts_fail_closed(self):
         self.assertEqual("vanilla", amp.validate_framework_selection())
-        with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1"}, clear=False):
-            with self.assertRaisesRegex(amp.IntegrationError, "select HMP Foundations"):
+        with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_ENABLE_ACADEMY": "0", "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "0"}, clear=False):
+            self.assertEqual("foundations", amp.validate_framework_selection())
+        with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_FRAMEWORK_SELECTION": "mixture", "HMP_AMP_ENABLE_ACADEMY": "1", "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "0"}, clear=False):
+            with self.assertRaisesRegex(amp.IntegrationError, "cannot both be active"):
                 amp.validate_framework_selection()
-        with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_FRAMEWORK_SELECTION": "foundations", "HMP_AMP_ENABLE_ACADEMY": "1"}, clear=False):
-            with self.assertRaisesRegex(amp.IntegrationError, "cannot be active at the same time"):
-                amp.validate_framework_selection()
-        with patch.dict(os.environ, {"HMP_AMP_ENABLE_ACADEMY": "1", "HMP_AMP_FRAMEWORK_SELECTION": "academy", "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED": "0"}, clear=False):
+        with patch.dict(os.environ, {"HMP_AMP_ENABLE_ACADEMY": "1", "HMP_AMP_FRAMEWORK_SELECTION": "foundations", "HMP_AMP_ENABLE_FOUNDATIONS": "0", "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "0", "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED": "0"}, clear=False):
             with self.assertRaisesRegex(amp.IntegrationError, "separate authorization"):
                 amp.validate_framework_selection()
-        values = {"HMP_AMP_ENABLE_ACADEMY": "1", "HMP_AMP_FRAMEWORK_SELECTION": "academy", "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED": "1", amp.academy_env_name("academy-actions"): "1"}
+        values = {"HMP_AMP_ENABLE_ACADEMY": "1", "HMP_AMP_FRAMEWORK_SELECTION": "foundations", "HMP_AMP_ENABLE_FOUNDATIONS": "0", "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "0", "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED": "1", amp.academy_env_name("academy-actions"): "1"}
         with patch.dict(os.environ, values, clear=False):
             with self.assertRaisesRegex(amp.IntegrationError, "depends on disabled Academy resources"):
                 amp.requested_academy_resources()
@@ -976,8 +976,8 @@ class TemplateTests(unittest.TestCase):
     def test_database_setup_controls_are_mapped_and_update_operation_is_available(self):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
         update = next(item for item in config if item["FieldName"] == "UpdateAction")
-        self.assertEqual("check-database", update["EnumValues"]["Validate database connection"])
-        self.assertEqual("backup-database", update["EnumValues"]["Back up database now"])
+        self.assertEqual("Validate database connection", update["EnumValues"]["check-database"])
+        self.assertEqual("Back up database now", update["EnumValues"]["backup-database"])
         self.assertIn("HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES", amp.update_setting_allowlist())
         self.assertEqual("EnableDatabaseForCustomResources", amp.amp_setting_field_map()["HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES"])
 
@@ -1115,7 +1115,7 @@ class TemplateTests(unittest.TestCase):
         action = next(setting for setting in config if setting["FieldName"] == "UpdateAction")
         self.assertEqual("01 Getting Started", action["Category"])
         self.assertEqual("reconcile", action["DefaultValue"])
-        self.assertEqual(amp.UPDATE_ACTIONS, set(action["EnumValues"].values()))
+        self.assertEqual(amp.UPDATE_ACTIONS, set(action["EnumValues"].keys()))
         self.assertIn("Status > Update", action["Description"])
         self.assertTrue(any(setting["FieldName"] == "ImportArchivePath" and setting["Category"] == "01 Getting Started" for setting in config))
         self.assertTrue(any(setting["FieldName"] == "ImportArchiveSHA256" and setting["Category"] == "01 Getting Started" for setting in config))
@@ -1565,7 +1565,7 @@ class ConsolidationAndResourceManagerTests(unittest.TestCase):
         self.assertEqual({"General", "Registration", "Source"}, custom_resource_tabs)
         self.assertEqual("05 Custom Resources", next(item["Category"] for item in config if item["FieldName"] == "ReviewCustomResourceCode"))
         self.assertEqual("0", next(item["DefaultValue"] for item in config if item["FieldName"] == "ReviewCustomResourceCode"))
-        self.assertEqual("mixture", next(item for item in config if item["FieldName"] == "FrameworkSelection")["EnumValues"]["Mixture (Experimental)"])
+        self.assertEqual("Mixture (Experimental)", next(item for item in config if item["FieldName"] == "FrameworkSelection")["EnumValues"]["mixture"])
         self.assertEqual("04 Arcane Admin", next(item for item in config if item["FieldName"] == "AdminBootstrapSecret")["Category"])
 
     def test_default_archive_path_and_package_secret_are_safe_and_mapped(self):
@@ -1663,7 +1663,7 @@ class ConsolidationAndResourceManagerTests(unittest.TestCase):
 
     def test_mixture_is_visible_but_fails_closed(self):
         with patch.dict(os.environ, {"HMP_AMP_FRAMEWORK_SELECTION":"mixture"}, clear=False):
-            with self.assertRaisesRegex(amp.IntegrationError, "Mixture mode is experimental and blocked"):
+            with self.assertRaisesRegex(amp.IntegrationError, "Legacy Mixture mode remains blocked"):
                 amp.validate_framework_selection()
 
     def test_custom_resource_review_confirmation_is_required_by_update_operation(self):
@@ -1742,7 +1742,7 @@ class ConsolidationAndResourceManagerTests(unittest.TestCase):
             self.assertEqual("{{" + identifier + "}}", env[env_key])
             self.assertIn(f'{env_key}={{{{{identifier}}}}}', update_args)
             self.assertIn(env_key, amp.update_setting_allowlist())
-        self.assertIn("Register custom resource", next(item for item in config if item["FieldName"] == "UpdateAction")["EnumValues"])
+        self.assertIn("register-custom-resource", next(item for item in config if item["FieldName"] == "UpdateAction")["EnumValues"])
 
     def test_custom_github_multi_resource_install_update_rollback_preserves_data(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -1842,6 +1842,95 @@ class ConsolidationAndResourceManagerTests(unittest.TestCase):
             self.assertEqual("old code and data", (active / "keep.txt").read_text())
             self.assertFalse((root / amp.CUSTOM_RESOURCE_OPERATION_JOURNAL).exists())
 
+
+
+    def test_amp_enum_values_store_internal_ids_and_display_human_labels(self):
+        config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
+        enum_fields = [field for field in config if field.get("InputType") == "enum"]
+        self.assertGreaterEqual(len(enum_fields), 6)
+        for field in enum_fields:
+            self.assertTrue(field["EnumValues"])
+            self.assertTrue(all(isinstance(value, str) and value for value in field["EnumValues"].values()))
+            self.assertIn(field["DefaultValue"], field["EnumValues"])
+        action = next(field for field in enum_fields if field["FieldName"] == "UpdateAction")
+        self.assertEqual(amp.UPDATE_ACTIONS, set(action["EnumValues"]))
+        self.assertEqual("Apply Configuration", action["EnumValues"]["reconcile"])
+        framework = next(field for field in enum_fields if field["FieldName"] == "FrameworkSelection")
+        self.assertTrue(framework["Hidden"])
+        self.assertEqual("HMP Foundations", framework["EnumValues"]["foundations"])
+
+    def test_legacy_update_action_labels_normalize_exactly_and_unknown_values_fail_closed(self):
+        for label, canonical in (amp.LEGACY_UPDATE_ACTION_LABELS | amp.UPDATE_ACTION_LABELS).items():
+            self.assertEqual(canonical, amp.normalize_update_action(label))
+        for canonical in amp.UPDATE_ACTIONS:
+            self.assertEqual(canonical, amp.normalize_update_action(canonical))
+        with self.assertRaisesRegex(amp.IntegrationError, "Unknown update operation"):
+            amp.normalize_update_action("Install whatever")
+
+    def test_framework_mode_is_derived_from_independent_toggles(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual("vanilla", amp.validate_framework_selection())
+        with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1"}, clear=True):
+            self.assertEqual("foundations", amp.validate_framework_selection())
+        with patch.dict(os.environ, {"HMP_AMP_ENABLE_ACADEMY": "1", "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED": "1"}, clear=True):
+            self.assertEqual("academy", amp.validate_framework_selection())
+        with patch.dict(os.environ, {"HMP_AMP_ENABLE_CUSTOM_RESOURCES": "1"}, clear=True):
+            self.assertEqual("custom", amp.validate_framework_selection())
+        with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_ENABLE_ACADEMY": "1", "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED": "1"}, clear=True):
+            with self.assertRaisesRegex(amp.IntegrationError, "cannot both be active"):
+                amp.validate_framework_selection()
+
+    @unittest.skipUnless(os.name == "posix", "process-group signaling is Linux/POSIX-specific")
+    def test_shutdown_signal_is_forwarded_to_isolated_arcane_process_group(self):
+        class FakeChild:
+            pid = 43210
+            def poll(self):
+                return None
+            def send_signal(self, signum):
+                self.sent = signum
+        child = FakeChild()
+        with patch("amp_arcanemp.os.killpg") as killpg:
+            amp._signal_arcane_process(child, amp.signal.SIGTERM)
+        killpg.assert_called_once_with(child.pid, amp.signal.SIGTERM)
+
+    def test_shutdown_exit_classification_does_not_hide_forced_kill(self):
+        amp.validate_arcane_exit(0)
+        amp.validate_arcane_exit(-amp.signal.SIGTERM)
+        amp.validate_arcane_exit(-amp.signal.SIGINT)
+        with self.assertRaisesRegex(amp.IntegrationError, "SIGKILL"):
+            amp.validate_arcane_exit(-amp.signal.SIGKILL)
+        with self.assertRaisesRegex(amp.IntegrationError, "unexpectedly"):
+            amp.validate_arcane_exit(1)
+
+    def test_amp_stop_uses_documented_graceful_signal_and_serialized_updates_refuse_running_server(self):
+        values = dict(line.split("=", 1) for line in Path("arcanemp.kvp").read_text(encoding="utf-8").splitlines() if "=" in line and not line.startswith("#"))
+        self.assertEqual("SIGTERM", values["App.ExitMethod"])
+        self.assertNotIn("App.ExitString", values)
+        self.assertIn("start_new_session=(os.name == \"posix\")", Path("amp_arcanemp.py").read_text(encoding="utf-8"))
+
+
+    def test_apply_configuration_installs_only_missing_selected_academy_resources(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "ArcaneMPServer").write_bytes(b"runtime")
+            values = {
+                "HMP_AMP_ENABLE_FOUNDATIONS": "0",
+                "HMP_AMP_ENABLE_ACADEMY": "1",
+                "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "0",
+                "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED": "1",
+            }
+            with patch.dict(os.environ, values, clear=True):
+                with ExitStack() as stack:
+                    stack.enter_context(patch("amp_arcanemp.requested_foundation_resources", return_value=("disabled", {})))
+                    stack.enter_context(patch("amp_arcanemp.requested_gamemode_resources", return_value={}))
+                    stack.enter_context(patch("amp_arcanemp.requested_academy_resources", return_value={"academy-actions"}))
+                    stack.enter_context(patch("amp_arcanemp.read_state", return_value={"academy_managed_resources": []}))
+                    install = stack.enter_context(patch("amp_arcanemp.install_academy"))
+                    stack.enter_context(patch("amp_arcanemp.sync_academy_state"))
+                    stack.enter_context(patch("amp_arcanemp.validate_academy_resources"))
+                    stack.enter_context(patch("amp_arcanemp.validate_resources"))
+                    amp.reconcile(root)
+                install.assert_called_once_with(root)
 
 if __name__ == "__main__":
     unittest.main()

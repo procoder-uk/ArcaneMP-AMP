@@ -1397,7 +1397,6 @@ def sync_academy_state(root: Path, enabled: bool, selected: set[str] | None = No
             moved.append((source, destination))
         if enabled:
             state["academy_managed_resources"] = sorted(managed | (set(selected) & set(resource_dirs(root))))
-            state["academy_source_commit"] = academy_catalog()["sourceCommit"]
             write_state(root, state)
         elif managed or moves:
             state["academy_managed_resources"] = sorted(managed | {name for _src, _dst, name in moves})
@@ -1409,9 +1408,8 @@ def sync_academy_state(root: Path, enabled: bool, selected: set[str] | None = No
         raise
 
 
-def academy_archive_resources(archive: zipfile.ZipFile, selected: set[str], stage: Path) -> set[str]:
-    catalog = academy_catalog()
-    prefix = f"ArcaneMP-Academy-{catalog['sourceCommit']}"
+def academy_archive_resources(archive: zipfile.ZipFile, selected: set[str], stage: Path, commit: str | None = None) -> set[str]:
+    prefix = f"ArcaneMP-Academy-{commit or academy_catalog()['sourceCommit']}"
     infos = safe_zip_members(archive, ACADEMY_ARCHIVE_LIMIT)
     found: set[str] = set()
     forbidden = re.compile(r"(?:^|[._-])(secret|token|credential|password|private)(?:[._-]|$)", re.IGNORECASE)
@@ -1464,7 +1462,7 @@ def snapshot_academy_resources(root: Path) -> Path:
                 raise IntegrationError(f"Cannot back up Academy resource {name} because it contains a symlink")
             locations[name] = "resources" if source == active else "academy-disabled"
             shutil.copytree(source, snapshot / name)
-    atomic_json(snapshot / "academy-state.json", {"locations": locations, "state": read_state(root), "source_commit": academy_catalog()["sourceCommit"]})
+    atomic_json(snapshot / "academy-state.json", {"locations": locations, "state": read_state(root), "source_commit": read_state(root).get("academy_source_commit")})
     return snapshot
 
 
@@ -1479,16 +1477,19 @@ def install_academy(root: Path, *, allow_inactive: bool = False) -> None:
     selected = requested_academy_resources()
     replacements = academy_replacement_sources(root, selected)
     official_selected = selected - set(replacements)
-    installed = state_path(root).exists() and read_state(root).get("academy_source_commit") == academy_catalog()["sourceCommit"]
-    managed_before = set(read_state(root).get("academy_managed_resources", []))
-    if installed and selected <= managed_before:
+    release_tag, commit = latest_academy_release()
+    prior_state = read_state(root)
+    installed = prior_state.get("academy_source_commit") == commit
+    managed_before = set(prior_state.get("academy_managed_resources", []))
+    resource_commits = prior_state.get("academy_resource_commits", {})
+    if installed and all(resource_commits.get(name) == commit for name in selected):
         if allow_inactive:
-            print(f"Academy {academy_catalog()['sourceCommit']} is already installed; no archive download was needed.")
+            print(f"Academy {release_tag} is already installed; no archive download was needed.")
             return
         else:
             sync_academy_state(root, True, selected)
             validate_academy_resources(root, selected)
-            print(f"Academy {academy_catalog()['sourceCommit']} is already installed; selected resources were reconciled without downloading it again.")
+            print(f"Academy {release_tag} is already installed; selected resources were reconciled without downloading it again.")
             return
     if installed:
         for name in selected:
@@ -1501,18 +1502,15 @@ def install_academy(root: Path, *, allow_inactive: bool = False) -> None:
         raise IntegrationError("Import the official ArcaneMP Linux runtime before installing Academy")
     prepare_directories(root)
     check_disk_space(root, 32 * 1024 * 1024, "Academy staging and rollback")
-    catalog = academy_catalog()
-    if os.environ.get("HMP_AMP_ACADEMY_VERSION", catalog["sourceCommit"]).strip() != catalog["sourceCommit"]:
-        raise IntegrationError("Academy version does not match the reviewed immutable source pin; arbitrary main-branch updates are refused")
     staging = root / "resource-manager" / "staging"
     staging.mkdir(parents=True, exist_ok=True, mode=0o700)
-    archive_path = staging / f"academy-{catalog['sourceCommit']}.zip"
+    archive_path = staging / f"academy-{commit}.zip"
     stage: Path | None = None
     try:
         if archive_path.is_symlink():
             raise IntegrationError("Refusing to use a symlink as the temporary Academy source archive")
         if official_selected:
-            download(catalog["sourceUrl"], archive_path, ACADEMY_ARCHIVE_LIMIT)
+            download(f"https://github.com/{ACADEMY_REPO}/archive/{commit}.zip", archive_path, ACADEMY_ARCHIVE_LIMIT)
         archive_digest = ""
         if official_selected:
             with archive_path.open("rb") as archive_stream:
@@ -1521,7 +1519,7 @@ def install_academy(root: Path, *, allow_inactive: bool = False) -> None:
         try:
             if official_selected:
                 with zipfile.ZipFile(archive_path) as archive:
-                    academy_archive_resources(archive, official_selected, stage)
+                    academy_archive_resources(archive, official_selected, stage, commit)
             for name, source in replacements.items():
                 shutil.copytree(source, stage / name)
             live, parked = root / "resources", root / "academy-disabled"
@@ -1565,7 +1563,9 @@ def install_academy(root: Path, *, allow_inactive: bool = False) -> None:
                     pass
             state = read_state(root)
             state["academy_managed_resources"] = sorted(managed | selected)
-            state["academy_source_commit"] = catalog["sourceCommit"]
+            state["academy_source_commit"] = commit
+            state["academy_release_tag"] = release_tag
+            state["academy_resource_commits"] = {**resource_commits, **dict.fromkeys(selected, commit)}
             state["academy_archive_sha256"] = archive_digest or state.get("academy_archive_sha256", "")
             state["academy_resource_selection"] = sorted(selected)
             state["academy_resource_modes"] = {name: ("custom" if name in replacements else "official") for name in selected}
@@ -1577,7 +1577,7 @@ def install_academy(root: Path, *, allow_inactive: bool = False) -> None:
                 sync_academy_state(root, False)
             transaction.unlink(missing_ok=True)
             validate_resources(root, False, custom_resources_enabled())
-            print(f"Installed selected Academy source resources from immutable commit {catalog['sourceCommit']}. Personal data and resource data from the source archive were excluded; current instance JSON/data was preserved. Runtime API compatibility remains unverified.")
+            print(f"Installed selected Academy source resources from release {release_tag} ({commit}). Personal data and resource data from the source archive were excluded; current instance JSON/data was preserved. Runtime API compatibility remains unverified.")
         except Exception:
             transaction = update_journal_path(root)
             if transaction.exists():
@@ -1909,10 +1909,11 @@ def validate_resources(root: Path, foundations_enabled: bool, custom_enabled: bo
 
 
 def validate_academy_resources(root: Path, selected: set[str]) -> None:
-    catalog = academy_catalog()
     state = read_state(root)
-    if state.get("academy_source_commit") != catalog["sourceCommit"]:
-        raise IntegrationError("Installed Academy resources do not match the reviewed immutable source pin; select Install / Update Academy")
+    catalog = academy_catalog()
+    recorded_commit = state.get("academy_source_commit", "")
+    if not isinstance(recorded_commit, str) or not re.fullmatch(r"[0-9a-f]{40}", recorded_commit):
+        raise IntegrationError("Academy installation has no recorded source; select Academy — Install")
     dirs = resource_dirs(root)
     active = {name for name in academy_resource_map() if name in dirs}
     if active != selected:
@@ -4350,36 +4351,33 @@ def write_status_report(root: Path, rows: list[dict]) -> None:
     atomic_text(root / "resource-manager" / "STATUS.md", "\n".join(lines))
 
 
+def latest_academy_release() -> tuple[str, str]:
+    api = f"https://api.github.com/repos/{ACADEMY_REPO}"
+    release = api_json(f"{api}/releases/latest")
+    tag = release.get("tag_name")
+    if release.get("draft") or release.get("prerelease") or not isinstance(tag, str) or not tag.strip():
+        raise IntegrationError("Academy has no published stable GitHub release with a valid tag")
+    tagged_commit = api_json(f"{api}/commits/{quote(tag, safe='')}")
+    commit = tagged_commit.get("sha")
+    if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise IntegrationError("Academy release tag did not resolve to a valid commit")
+    return tag, commit
+
+
 def academy_source_status(root: Path) -> dict:
-    """Discover the renamed Academy repository head without changing the install pin."""
-    catalog = academy_catalog()
     state = read_state(root)
     installed = state.get("academy_source_commit", "not installed")
     row = {"name": "Academy", "source": f"https://github.com/{ACADEMY_REPO}",
-           "installed": installed, "available": "no published release",
-           "pinnedCommit": catalog["sourceCommit"], "installedCommit": installed,
-           "availableRelease": "none published", "lastChecked": int(time.time()),
-           "compatibility": "unknown", "approval": "not approved for automatic update"}
+           "installed": state.get("academy_release_tag", installed), "installedCommit": installed,
+           "available": "unknown", "lastChecked": int(time.time()), "compatibility": "unverified"}
     try:
-        repository = api_json(f"https://api.github.com/repos/{ACADEMY_REPO}")
-        branch_name = repository.get("default_branch")
-        if not isinstance(branch_name, str) or not branch_name or not re.fullmatch(r"[A-Za-z0-9._/-]{1,120}", branch_name):
-            raise IntegrationError("Academy repository returned an invalid default branch")
-        latest = api_json(f"https://api.github.com/repos/{ACADEMY_REPO}/commits/{quote(branch_name, safe='')}")
-        latest_sha = latest.get("sha") if isinstance(latest, dict) else None
-        if not isinstance(latest_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", latest_sha):
-            raise IntegrationError("Academy repository returned an invalid commit identifier")
-        row["availableCommit"] = latest_sha
-        row["available"] = latest_sha
-        row["status"] = "up to date with reviewed pin" if latest_sha == catalog["sourceCommit"] else "new commit available; source review required"
-        row["compatibility"] = "reviewed pin only" if latest_sha == catalog["sourceCommit"] else "unknown for newer source"
-        print(f"Academy repository: {ACADEMY_REPO}; installed {installed}; reviewed pin {catalog['sourceCommit']}; latest {latest_sha}; {row['status']}. No source or catalog was changed.")
+        tag, commit = latest_academy_release()
+        row.update(available=tag, availableRelease=tag, availableCommit=commit,
+                   status="up to date" if installed == commit else "release available")
+        print(f"Academy: installed {row['installed']}; latest published release {tag} ({commit}).")
     except IntegrationError as exc:
-        row["availableCommit"] = "unknown"
-        row["available"] = "unknown"
-        row["status"] = "check failed"
-        row["error"] = str(exc)
-        print(f"Academy repository update check failed: {exc}; reviewed pin {catalog['sourceCommit']} remains active.")
+        row.update(status="check failed", error=str(exc))
+        print(f"Academy release check failed: {exc}")
     return row
 
 
@@ -4398,12 +4396,10 @@ def report_update_status(root: Path) -> None:
     installed_foundations = state.get("foundations_version") or "not installed"
     print(f"Foundation installed version: {installed_foundations}.")
     status_rows.append({"name": "Foundation", "installed": installed_foundations, "available": "v" + foundations_catalog()["foundationsVersion"], "status": "pinned version" if installed_foundations != "not installed" else "not installed", "source": FOUNDATIONS_REPO})
-    academy = academy_catalog()
-    academy_state = read_state(root)
     status_rows.append(academy_source_status(root))
     for resource_name, framework_name, pinned in (
         ("hmp-admin", "Foundation administration", "v" + foundations_catalog()["foundationsVersion"]),
-        ("academy-admin", "Academy administration", academy["sourceCommit"]),
+        ("academy-admin", "Academy administration", state.get("academy_release_tag", "not installed")),
     ):
         resource_path = root / "resources" / resource_name
         if not resource_path.is_dir():
@@ -4524,15 +4520,10 @@ def _update_action_impl(root: Path, action: str) -> None:
             if want_academy:
                 if not flag("HMP_AMP_ACADEMY_SOURCE_AUTHORIZED"):
                     raise IntegrationError("Academy update requires current authorization for its unlicensed source")
-                latest = academy_source_status(root).get("availableCommit")
-                pin = academy_catalog()["sourceCommit"]
-                if latest not in {None, "unknown", pin}:
-                    print(f"Academy update available at {latest}, but it is not approved. Reviewed immutable pin {pin} remains installed.")
-                elif latest == pin:
-                    install_academy(root, allow_inactive=not academy_enabled())
+                install_academy(root, allow_inactive=not academy_enabled())
             if not want_foundations and not want_academy:
                 raise IntegrationError("No selected or installed framework is available to update")
-            print("Framework update checks completed; inactive frameworks remained inactive. New upstream versions require an independently reviewed immutable pin.")
+            print("Framework updates completed; inactive frameworks remained inactive.")
             return
         if action in {"frameworks-validate-selected", "validate-foundations", "validate-academy"}:
             framework = validate_framework_selection(root)
@@ -4704,7 +4695,7 @@ def _update_action_impl(root: Path, action: str) -> None:
         elif action == "check-academy":
             catalog = academy_catalog()
             selected = sorted(name for name in catalog["resources"] if flag(academy_env_name(name["name"])))
-            print(f"Academy pin {catalog['sourceCommit']}; selected modules: {', '.join(item['name'] for item in selected) or 'none'}; runtime API compatibility is unverified and the reviewed source pin has no license file.")
+            print(f"Academy selected modules: {', '.join(item['name'] for item in selected) or 'none'}; runtime API compatibility is unverified.")
             if academy_enabled():
                 validate_framework_selection(root)
                 requested_academy_resources()
@@ -4837,7 +4828,7 @@ def reconcile(root: Path) -> None:
                 break
         sync_academy_state(root, True, selected_academy)
         validate_academy_resources(root, selected_academy)
-        print(f"Academy status: {len(selected_academy)} selected module(s) from pinned commit {academy_catalog()['sourceCommit']}; static dependencies checked, ArcaneMP runtime compatibility remains unverified.")
+        print(f"Academy status: {len(selected_academy)} selected module(s) from {academy_state.get('academy_release_tag', 'the installed source')}; static dependencies checked, ArcaneMP runtime compatibility remains unverified.")
     else:
         sync_academy_state(root, False)
         if framework == "academy":

@@ -1324,8 +1324,8 @@
     "Order": 100
   },
   {
-    "DisplayName": "I have permission to install the pinned Academy source",
-    "Description": "The pinned upstream repository has no LICENSE file. Enable only if you have independent authorization from its copyright holder. This does not grant redistribution rights.",
+    "DisplayName": "I have permission to install Academy",
+    "Description": "Confirm you have permission to install Academy from its latest published stable GitHub release.",
     "FieldName": "AcademySourceAuthorized",
     "InputType": "checkbox",
     "Category": "03 Framework",
@@ -1418,14 +1418,15 @@
     "Order": 100
   },
   {
-    "DisplayName": "Pinned Academy source commit",
-    "Description": "Immutable source commit. Updates are not selected from the moving main branch.",
+    "DisplayName": "Legacy Academy source setting",
+    "Description": "Migration only. Academy uses the latest published stable GitHub release.",
     "FieldName": "AcademyVersion",
     "InputType": "text",
     "Category": "03 Framework",
     "DefaultValue": "1b8043d52ce7eb81a5568ab0241c260a25970756",
     "Subcategory": "Academy:school:3",
-    "Order": 3
+    "Order": 3,
+    "Hidden": true
   },
   {
     "DisplayName": "academy-floo — Travel and Magic",

@@ -10,7 +10,7 @@ Status checks write `resource-manager/status.json` and `resource-manager/STATUS.
 
 - ArcaneMP runtime: installed build markers, embedded Node version and checksum. Server releases are distributed through the official Discord; this integration does not scrape private channels or claim a public version API. It reports that the manual release check is required.
 - Foundation: compares the installed state with the resource catalog's verified v0.12.0 pin and checks the official GitHub release/API compatibility when reachable. Newer upstream tags are not offered for installation without a reviewed catalog/pin.
-- Academy: shows the approved immutable source pin and installed commit; no GitHub release metadata was present at the last audit. Its source permission and runtime compatibility remain the operator's responsibility.
+- Academy: reports the installed and latest stable GitHub release and the commit behind the release tag.
 - GitHub registry entries: public repo, latest release or selected branch commit can be observed from `api.github.com`; this is discovery only. It does not download or install a third-party archive. Rate limits, private repositories, deleted sources and API/network failure are reported as failed checks.
 - Uploaded resources: show the installed version when available; manual update review is required.
 
@@ -33,7 +33,7 @@ Check versions without mutation. **Foundation — Update** updates the pinned st
 
 ## Academy and custom resource updates
 
-Academy installation is explicit, requires source authorization, uses the immutable pin and retains a code rollback. Upstream lacks a license and verified runtime compatibility. The helper does not update it to a moving branch. `academy-management` remains blocked.
+Academy installation requires source authorization and uses the latest stable GitHub release. Updates retain a code rollback. Runtime compatibility remains unverified and `academy-management` remains blocked.
 
 Custom resources can be installed from a reviewed uploaded ZIP or a public GitHub source resolved to an immutable commit. Inspect and explicitly approve every new source and archive digest; no resource auto-installs or auto-updates. Updates create a local code/data/config backup, stage and validate the new manifest, then swap directories under an operation journal. Individual code rollback restores a previous snapshot; database migrations and external service data are not reversed. Custom resource removal moves the entire directory into `backups/custom-resources/` and never drops database tables. Use the **05 Custom Resources** actions documented in [Custom Resource Manager](CUSTOM-RESOURCES.md); AMP still uses the standard **Status → Update** task.
 

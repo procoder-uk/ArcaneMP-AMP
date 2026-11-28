@@ -6,7 +6,7 @@ This repository provides a CubeCoders AMP Generic Module template for **Hogwarts
 
 ## Framework installation
 
-The AMP sidebar has five categories: **01 Getting Started**, **02 Database**, **03 Framework**, **04 Arcane Admin**, and **05 Custom Resources**. Open **03 Framework → Install** to select one mode. New installations default to **Vanilla**. Save, choose **General — Apply Configuration**, then run **AMP Status → Update**. The helper installs missing selected packages from approved immutable sources, reconciles selections, and does not re-download packages already installed at the pinned version.
+The AMP sidebar has five categories: **01 Getting Started**, **02 Database**, **03 Framework**, **04 Arcane Admin**, and **05 Custom Resources**. Open **03 Framework → Install** to select one mode. New installations default to **Vanilla**. Save, choose **General — Apply Configuration**, then run **AMP Status → Update**. The helper installs missing selected packages from their configured sources, reconciles selections, and does not re-download packages already installed at the pinned version.
 
 The Install tab also contains Mixed component checkboxes. They apply only in Mixed mode. AMP Generic Module documents enum dropdowns, but not radio buttons, cards, conditional visibility, dynamic read-only status fields, grouped dropdown sections, or setting dividers. Accordingly, mode is one enum, Mixed controls stay visible with descriptions, and maintenance labels use category prefixes. Current installation and maintenance status is written to `resource-manager/status.json` and `resource-manager/STATUS.md`; the fields do not pretend to be live status indicators.
 
@@ -14,7 +14,7 @@ The Install tab also contains Mixed component checkboxes. They apply only in Mix
 | --- | --- |
 | Vanilla | Standard ArcaneMP multiplayer server without additional frameworks. No database is required. |
 | Foundation | Official Foundation resource framework, pinned to v0.12.0. |
-| Academy | Academy modules from the reviewed immutable source pin. Separate operator authorization is required because the source has no published license. |
+| Academy | Academy modules from the latest published stable GitHub release. Separate operator authorization is required because the source has no published license. |
 | Custom | Independently managed resources without requiring Foundation or Academy. Every source remains explicitly reviewed and approved. |
 | Mixed | Selected components from Foundation, Academy, and Custom Resources. Known duplicate providers are rejected with a resource-specific message; passing static validation is not proof of live compatibility. |
 

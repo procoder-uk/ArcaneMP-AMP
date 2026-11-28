@@ -24,7 +24,7 @@
 - **Database access denied:** check database, username, password and SQL account host. Foundation schema changes require database-scoped privileges as documented upstream.
 - **mysqldump missing or fails:** install/configure the system database client through host administration. The unprivileged ArcaneMP helper does not install packages. A requested backup failure blocks the related operation.
 - **Code rollback leaves migration error:** framework rollback does not reverse database migrations. Stop the server and restore the SQL backup matching the prior code, if appropriate.
-- **Academy is blocked:** source installation requires explicit permission confirmation; there is no upstream license or release pin; runtime API compatibility is unverified. `academy-management` remains explicitly excluded.
+- **Academy is blocked:** source installation requires explicit permission confirmation; the upstream repository has no published licence; runtime API compatibility is unverified. `academy-management` remains explicitly excluded.
 
 ## Custom resources
 

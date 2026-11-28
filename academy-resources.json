@@ -3,7 +3,7 @@
   "sourceCommit": "1b8043d52ce7eb81a5568ab0241c260a25970756",
   "sourceUrl": "https://github.com/Reissmc/ArcaneMP-Academy/archive/1b8043d52ce7eb81a5568ab0241c260a25970756.zip",
   "licenseStatus": "No license file was present at the pinned source commit; installation requires explicit operator confirmation of authorization.",
-  "releaseStatus": "No published GitHub releases were present at audit time.",
+  "releaseStatus": "Catalog metadata records the audited baseline. Installs use the latest stable GitHub release.",
   "format": "mafiahub package.json source directories; no .fwpak packages were present.",
   "legacyResources": ["hogwarts-rp"],
   "blockedResources": {

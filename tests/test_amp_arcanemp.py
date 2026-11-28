@@ -935,14 +935,14 @@ class TemplateTests(unittest.TestCase):
                         archive.writestr(prefix+"client/main.js", content)
                         archive.writestr(prefix+"ui/index.html", "<body></body>")
                 return fake_download
-            with patch.dict(os.environ, values, clear=False), patch("amp_arcanemp.check_disk_space"), patch("amp_arcanemp.download", side_effect=make_download("first")):
+            with patch("amp_arcanemp.latest_academy_release", return_value=("V.0.0.1", amp.academy_catalog()["sourceCommit"])), patch.dict(os.environ, values, clear=False), patch("amp_arcanemp.check_disk_space"), patch("amp_arcanemp.download", side_effect=make_download("first")):
                 amp.install_academy(root)
             resource=root / "resources" / "academy-ui"
             (resource / "data").mkdir()
             (resource / "data/player.json").write_text("player record")
             original=(resource / "client/main.js").read_text()
             real_replace=amp.os.replace
-            with patch.dict(os.environ, values, clear=False), patch("amp_arcanemp.download") as download_again:
+            with patch("amp_arcanemp.latest_academy_release", return_value=("V.0.0.1", amp.academy_catalog()["sourceCommit"])), patch.dict(os.environ, values, clear=False), patch("amp_arcanemp.download") as download_again:
                 amp.install_academy(root)
             download_again.assert_not_called()
             self.assertEqual(original, (resource / "client/main.js").read_text())
@@ -1484,15 +1484,14 @@ class ConsolidationAndResourceManagerTests(unittest.TestCase):
             self.assertNotIn("Eternal-Academy-RP", Path(path).read_text(encoding="utf-8"), path)
         with tempfile.TemporaryDirectory() as temp:
             responses = [
-                {"default_branch": "main"},
+                {"tag_name": "V.0.0.1", "draft": False, "prerelease": False},
                 {"sha": "82e9e3314d59dcc8b8399c88eb78b6a369f408c9"},
             ]
             with patch("amp_arcanemp.api_json", side_effect=responses) as api:
                 row = amp.academy_source_status(Path(temp))
-            self.assertEqual("new commit available; source review required", row["status"])
-            self.assertEqual("Reissmc/ArcaneMP-Academy", api.call_args_list[0].args[0].rsplit("/repos/", 1)[-1])
+            self.assertEqual("release available", row["status"])
+            self.assertEqual("https://api.github.com/repos/Reissmc/ArcaneMP-Academy/releases/latest", api.call_args_list[0].args[0])
             self.assertEqual("82e9e3314d59dcc8b8399c88eb78b6a369f408c9", row["availableCommit"])
-        self.assertIn('prefix = f"ArcaneMP-Academy-{catalog[\'sourceCommit\']}"', helper)
 
     def test_amp_has_exactly_five_categories_and_one_page_where_requested(self):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))

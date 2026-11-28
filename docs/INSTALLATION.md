@@ -20,8 +20,8 @@ This guide installs the ArcaneMP template into an existing AMP 2.8.0.10 Proteus 
 ## Import the official Linux runtime
 
 1. Download `server-linux.zip` from the official ArcaneMP Discord release announcement. Do not use third-party mirrors.
-2. Open the instance's **File Manager**, create an `uploads` directory, and upload the ZIP there.
-3. In **Configuration**, set **Uploaded ArcaneMP Linux ZIP path** to `uploads/server-linux.zip`. Optionally set its SHA-256 if the official announcement publishes one.
+2. Open the instance's **File Manager**, create an `uploads` directory under the ArcaneMP application root (`GenericApplication/`), and upload the ZIP there.
+3. In **Getting Started → Install Server**, set **Uploaded ArcaneMP Linux ZIP path** to `uploads/server-linux.zip`. Optionally set its SHA-256 if the official announcement publishes one.
 4. Set **Update operation** to **Install / Update ArcaneMP from uploaded ZIP**, save, then select **Status → Update**.
 5. Review the instance console. On success, select **Validate / reconcile settings** and run **Status → Update** again. Do not start the server if the helper reports a failed import.
 
@@ -29,17 +29,19 @@ The archive must have the expected Linux runtime layout and required ELF x86-64 
 
 ## Configure and start vanilla mode
 
-1. Under **Server Settings**, set the bind host, player limit, join password and optional masterlist token. Leave the token empty for an unlisted server.
-2. Confirm the AMP-assigned port is the same as the port stored in `server.json`.
-3. Keep **Enable Foundations** off and choose **Validate / reconcile settings**; click **Status → Update**.
-4. Start the instance. Review live console output for the API endpoint and runtime errors.
-5. Test from a private client first. For external player access, allow only the game UDP port and the matching TCP port in the host firewall and OVH network firewall if used. Do not expose AMP management, databases or administrative APIs publicly.
+1. Under **Getting Started → Server Identity**, set the bind host, player limit and join password. Under **Getting Started → MafiaHub Listing**, set the optional server push key; leave it empty for an unlisted server.
+2. **Apply AMP identity settings to server.json** is enabled by default for compatibility with AMP-managed identity settings. It preserves the distinct `package-secret` and unrelated keys. Turn it off only if you intend to edit those values directly in `server.json`.
+3. Confirm the AMP-assigned port is the same as the port stored in `server.json`.
+4. In **Getting Started → Choose Framework**, keep **Vanilla** selected; keep **Enable Foundations** and **Enable Eternal Academy RP** off. Choose **Validate / reconcile settings** and click **Status → Update**.
+5. Start the instance. Review live console output for successful startup and runtime errors.
+6. Test from a private client first. For external player access, allow only the game UDP port and the matching TCP port in the host firewall and OVH network firewall if used. Do not expose AMP management, databases or administrative APIs publicly.
 
 ## Configure Foundations
 
 See [Foundations compatibility](FOUNDATIONS-COMPATIBILITY.md) before enabling it. ArcaneMP 1.15.1 and Foundations v0.12.0 are not an explicitly paired row in upstream's matrix, so compatibility remains an inference until a live test passes.
 
-1. Start vanilla once so the helper can detect the actual ArcaneMP runtime version from the local information API.
+1. In **Getting Started → Choose Framework**, select **HMP Foundations** before enabling the framework. On an existing instance where Enable Foundations is already on, do this before the first template-refresh update; the helper fails without changing resources if the selector says Vanilla.
+2. Start vanilla once so the helper can detect the actual ArcaneMP runtime version from the local information API.
 2. Have the host administrator provide a MySQL 8.x or MariaDB 10.6+ service on loopback or a private network. Prefer an existing service or separately managed private database container; this game instance is unprivileged and does not install/manage system services. AMP does not create the database, schema, or user. Install `mysql-client` on the AMP host for the adapter's authenticated validation and `mysqldump` backup tools. Bind the database privately and create an empty per-instance database and least-privilege user.
 3. In **Database Setup**, enter the private host, port, database, username and password. Do not publish the password in logs or source control. Select **Validate database connection** from **Server and Framework Updates → Update operation**, save, and run AMP **Status → Update** to test authenticated connectivity. This check does not create or modify database objects.
 4. Choose **Full** or **Custom** under **Foundations → General Settings**. Full mode selects the pinned official pack. Custom mode exposes the individual resource controls under the ordered resource tabs; dependency errors must be resolved rather than bypassed.

@@ -1,0 +1,51 @@
+{
+  "sourceRepository": "Reissmc/Eternal-Academy-RP",
+  "sourceCommit": "1b8043d52ce7eb81a5568ab0241c260a25970756",
+  "sourceUrl": "https://github.com/Reissmc/Eternal-Academy-RP/archive/1b8043d52ce7eb81a5568ab0241c260a25970756.zip",
+  "licenseStatus": "No license file was present at the pinned source commit; installation requires explicit operator confirmation of authorization.",
+  "releaseStatus": "No published GitHub releases were present at audit time.",
+  "format": "mafiahub package.json source directories; no .fwpak packages were present.",
+  "legacyResources": ["hogwarts-rp"],
+  "blockedResources": {
+    "academy-management": "Unsafe upstream behavior: grants the hard-coded account reiss1892 administrator, reads /opt/arcanemp/academy-whitelist-api.secret, and references absent academy-whitelist modules. Do not enable until upstream provides a safe configurable implementation and the missing dependencies."
+  },
+  "resources": [
+    {"name":"academy-actions","category":"Gameplay","description":"Action and interaction flows for Academy gameplay.","inferredDependencies":["academy-ui","academy-characters","academy-height"]},
+    {"name":"academy-admin","category":"Administration","description":"Administrative commands and staff tools.","inferredDependencies":[]},
+    {"name":"academy-apparition","category":"Travel and Magic","description":"Apparition travel gameplay.","inferredDependencies":[]},
+    {"name":"academy-aurorflight","category":"Travel and Magic","description":"Auror flight gameplay.","inferredDependencies":["academy-ui"]},
+    {"name":"academy-characters","category":"Characters and Players","description":"Character creation and character selection.","inferredDependencies":["academy-sorting","academy-menu","academy-ui","academy-actions"]},
+    {"name":"academy-chat","category":"User Interface","description":"Academy chat interface and message handling.","inferredDependencies":["academy-characters"]},
+    {"name":"academy-chess","category":"Activities","description":"Chess activity and interface.","inferredDependencies":["academy-ui","academy-characters"]},
+    {"name":"academy-clock","category":"School and Sorting","description":"In-game Academy clock and time display.","inferredDependencies":[]},
+    {"name":"academy-clothes","category":"Economy and Inventory","description":"Clothing selection and purchase flows.","inferredDependencies":["academy-ui","academy-menu","academy-galleons","academy-characters"]},
+    {"name":"academy-combat","category":"Travel and Magic","description":"Combat gameplay and presentation.","inferredDependencies":["academy-ui"]},
+    {"name":"academy-crest","category":"Characters and Players","description":"Player house crest display.","inferredDependencies":["academy-characters"]},
+    {"name":"academy-detention","category":"School and Sorting","description":"Detention and school discipline workflows.","inferredDependencies":["academy-ui","academy-characters"]},
+    {"name":"academy-emotes","category":"User Interface","description":"Player emote interface and playback.","inferredDependencies":[]},
+    {"name":"academy-floo","category":"Travel and Magic","description":"Floo travel points and travel flow.","inferredDependencies":["academy-trace","academy-ui"]},
+    {"name":"academy-galleons","category":"Economy and Inventory","description":"Player galleon balances and economy functions.","inferredDependencies":["academy-ui","academy-characters","academy-clothes"]},
+    {"name":"academy-height","category":"Characters and Players","description":"Character height selection and presentation.","inferredDependencies":["academy-characters","academy-ui"]},
+    {"name":"academy-inventory","category":"Economy and Inventory","description":"Player inventory interface and state.","inferredDependencies":["academy-galleons"]},
+    {"name":"academy-management","category":"Administration","description":"Lesson and staff management. Blocked by unsafe hard-coded administrator and missing whitelist dependencies in the pinned source.","inferredDependencies":["academy-ui","academy-menu","academy-characters","academy-admin","academy-whitelist-api","academy-whitelist"],"blocked":true},
+    {"name":"academy-menu","category":"User Interface","description":"Main Academy menus and navigation.","inferredDependencies":["academy-ui","academy-characters","academy-detention"]},
+    {"name":"academy-players","category":"Characters and Players","description":"Player list, player details and related actions.","inferredDependencies":["academy-characters","academy-ui","academy-xp","academy-menu","academy-detention"]},
+    {"name":"academy-radial","category":"User Interface","description":"Radial menu interface for player actions.","inferredDependencies":["academy-inventory","academy-wardrobe"]},
+    {"name":"academy-rescue","category":"Gameplay","description":"Player rescue and assistance gameplay.","inferredDependencies":["academy-ui"]},
+    {"name":"academy-sorting","category":"School and Sorting","description":"House sorting and sorting interaction.","inferredDependencies":["academy-ui","academy-characters"]},
+    {"name":"academy-tm","category":"School and Sorting","description":"Academy time-management feature.","inferredDependencies":[]},
+    {"name":"academy-trace","category":"Travel and Magic","description":"Trace and restricted-area gameplay.","inferredDependencies":["academy-ui","academy-characters","academy-detention"]},
+    {"name":"academy-ui","category":"Core Resources","description":"Shared Academy UI assets and interface foundation used by other modules.","inferredDependencies":[]},
+    {"name":"academy-wardrobe","category":"Economy and Inventory","description":"Player wardrobe selection and appearance UI.","inferredDependencies":[]},
+    {"name":"academy-welcome","category":"User Interface","description":"Welcome and first-join interface.","inferredDependencies":[]},
+    {"name":"academy-world","category":"Core Resources","description":"Shared Academy world gameplay integration.","inferredDependencies":[]},
+    {"name":"academy-xp","category":"School and Sorting","description":"Player experience and progression display.","inferredDependencies":["academy-ui"]}
+  ],
+  "audit": {
+    "manifestDependencies": "The pinned package.json manifests do not declare resourceDependencies; listed cross-resource dependencies are inferred from source references and are not upstream-declared guarantees.",
+    "database": "No SQL client or database configuration was found in active modular resource source during static audit; code writes JSON files. Custom code may differ.",
+    "apiCompatibility": "Manifests identify MafiaHub clientScripts/serverScripts/files, but ArcaneMP runtime compatibility was not established by a published matrix or live test.",
+    "privateData": "Archive installer must exclude server/data, all resource data directories, backups, .env and secret-like files; local data is preserved on update.",
+    "redistribution": "No LICENSE was present. Operators must have authorization; the integration does not embed or redistribute Academy source."
+  }
+}

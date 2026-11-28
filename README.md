@@ -22,8 +22,16 @@ The uploaded `server-linux.zip` contains the official runtime layout with `Arcan
 - Dependency and built-script validation for Foundations and standalone resources. ArcaneMP's own manifest loader remains responsible for runtime dependency ordering.
 - Reversible Foundations disable: all active `hmp-*` resources, including a manually installed partial pack, are parked outside the loader's `resources/` tree and restored when re-enabled. Player data, databases, resource config, and custom resources are not deleted.
 - Previous Foundations code is retained under `backups/` after pack updates. Database migrations are forward-only; restore a matching SQL backup if a code rollback also needs the database schema reversed.
+- First-start setup is grouped in a first-position **Getting Started** category with supported AMP sub-tabs for runtime install, identity, MafiaHub listing and framework selection. Existing setting identifiers are retained; Foundations users must explicitly select Foundations before their first post-refresh Update.
+- A modular Eternal Academy RP integration is pinned to an immutable upstream commit, default-off, permission-gated, and managed through the same AMP Update task. It audits 30 modular resources, inferred dependencies, custom replacement manifests, local data preservation, and code rollback; `academy-management` is blocked for unsafe upstream behavior and no live runtime compatibility is claimed.
 
 AMP provides per-instance start/stop/restart, live console, CPU/RAM monitoring, crash recovery policy, and scheduled restarts through its normal instance features. Create each server as a separate AMP instance with a unique port.
+
+## Getting Started
+
+The **Getting Started** category is first in AMP's sidebar. Upload the official Linux runtime through AMP File Manager, set its path in **Getting Started → Install Server**, optionally enter an official checksum, select **Install / Update ArcaneMP from uploaded ZIP** in **Server and Framework Updates**, save, then run **Status → Update**. See the [step-by-step setup and launch checklist](docs/GETTING-STARTED.md) for the first start, MafiaHub key, server identity, database requirements and firewall scope.
+
+The official ArcaneMP 1.15.1 schema does not document a `server-name` key. `ServerToken` is the MafiaHub `server-token`; `package-secret` is a distinct resource-package key already stored in `server.json`. The helper keeps both secrets out of console logs and preserves `package-secret` when applying AMP identity settings. AMP Generic Module supports field descriptions and subcategory tabs, but no documented display-only information panels or live readiness checklist; static instructions are linked from the settings.
 
 ## Requirements
 
@@ -43,7 +51,7 @@ The Ryzen 7 9700X and 64 GB RAM do not require template-specific tuning. Capacit
 1. In AMP's main instance, open **Configuration → Instance Deployment**, add `procoder-uk/ArcaneMP-AMP:main` as a configuration repository, and refresh available templates. The repository manifest intentionally leaves `prefix` empty, following the official AMPTemplates repository convention, so AMP displays the KVP name directly without adding a repository prefix and slash.
 2. Create a Linux ArcaneMP instance from **ArcaneMP - Hogwarts Legacy Multiplayer**. Give it a unique port; AMP reserves both TCP and UDP for the allocation.
 3. Download `server-linux.zip` from the official ArcaneMP Discord distribution, then upload it through this instance's AMP **File Manager** to a path such as `uploads/server-linux.zip`. The helper never downloads or executes the archive.
-4. In **Configuration → Server and Framework Updates**, set **Uploaded ArcaneMP Linux ZIP path** to `uploads/server-linux.zip`; if the official Discord announcement supplies a SHA-256, enter it in **Uploaded ArcaneMP ZIP SHA-256**. Select **Install / Update ArcaneMP from uploaded ZIP** and save. Open the instance **Status** page and click AMP's normal **Update** action. Review the console/update output for validation, backup, and install results. If no official digest is supplied, the helper reports that authenticity could not be independently verified. Clear the ZIP path and checksum and remove the upload through AMP after a successful import if you no longer need it.
+4. In **Getting Started → Install Server**, set **Uploaded ArcaneMP Linux ZIP path** to `uploads/server-linux.zip`; if the official Discord announcement supplies a SHA-256, enter it in **Uploaded ArcaneMP ZIP SHA-256**. Select **Install / Update ArcaneMP from uploaded ZIP** under **Server and Framework Updates**, save, then click the instance **Status → Update** action. Review the console/update output for validation, backup, and install results. If no official digest is supplied, the helper reports that authenticity could not be independently verified. Clear the ZIP path and checksum and remove the upload through AMP after a successful import if you no longer need it.
 5. Ensure the instance account can write its own root, then start. The helper launches ArcaneMP as a monitored child in the instance working directory and forwards live stdin/stdout/stderr to AMP. After the readiness message it detects the runtime/framework versions from ArcaneMP's local information API. Confirm child CPU/RAM reporting on the target AMP release.
 6. Open the selected game port through the host firewall over **UDP and TCP**. The database port is not an AMP application port and must not be publicly exposed.
 
@@ -66,7 +74,7 @@ Updates are serialized with server start/stop and other update operations per in
 
 ## Server settings
 
-The generated `server.json` follows the official ArcaneMP schema. `host`, `port`, `maxplayers`, `server-token`, and `password` are mapped as documented; ArcaneMP writes the complete default schema on first start. The helper only enforces the AMP allocated port and preserves unrelated config keys.
+The generated `server.json` follows the official ArcaneMP schema. Host, player count, `server-token` and `password` are exposed as first-start settings; the MafiaHub key remains password-type and blank keeps the server unlisted. `package-secret` is distinct and preserved in `server.json`; it derives the resource package key, falls back to `server-token` when blank, and changing it forces resource downloads again. There is no documented `server-name` key in the current schema. The helper synchronizes AMP's allocated port and preserves unrelated JSON keys.
 
 ArcaneMP uses the same port for UDP gameplay and TCP downloads/information API. AMP port reservation is both protocols. Do not configure an `apiport`; current ArcaneMP releases ignore that old setting.
 
@@ -105,6 +113,10 @@ To disable Foundations, turn off **Enable Foundations** and run AMP **Update**. 
 See [Foundations compatibility and resource reference](docs/FOUNDATIONS-COMPATIBILITY.md) for the complete manifest table, dependencies, replacement rules, legacy conflicts, runtime evidence, and live-test boundary.
 
 See [installation](docs/INSTALLATION.md), [custom resource development](docs/CUSTOM-RESOURCE-DEVELOPMENT.md), and [server update and rollback](docs/SERVER-UPDATES-ROLLBACK.md) for the complete operator and developer procedures.
+
+## Eternal Academy RP
+
+Academy is a separate optional framework with 30 upstream modular `academy-*` directories and a legacy monolithic `hogwarts-rp` tree. It is off by default, mutually exclusive with Foundations, and installed only from an immutable commit after the operator confirms they have source permission. The public source currently has no license file or published release, its manifests do not declare dependency contracts, and ArcaneMP compatibility is unverified. A hard-coded admin account, machine-specific secret path and missing whitelist dependencies cause the `academy-management` resource to be blocked. See the [full source/compatibility audit, module catalog, update procedure and limitations](docs/ETERNAL-ACADEMY-RP.md).
 
 ## Resource policy
 

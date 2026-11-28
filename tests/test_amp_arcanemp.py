@@ -642,7 +642,7 @@ class ResourceAndConfigTests(unittest.TestCase):
     def test_update_foundations_action_refuses_unverified_runtime_version(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1"}, clear=False), \
+            with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_FRAMEWORK_SELECTION": "foundations"}, clear=False), \
                  patch("amp_arcanemp.compatible_runtime_info", return_value={"arcane_version": "1.15.1", "runtime_sha256": "cached"}), \
                  patch("amp_arcanemp.resolve_foundations_version", side_effect=amp.IntegrationError("ArcaneMP host version is not supported")), \
                  patch("amp_arcanemp.install_foundations") as install:
@@ -654,7 +654,7 @@ class ResourceAndConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             runtime = {"arcane_version": "1.15.1", "runtime_sha256": "cached"}
-            with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1"}, clear=False), \
+            with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_FRAMEWORK_SELECTION": "foundations"}, clear=False), \
                  patch("amp_arcanemp.compatible_runtime_info", return_value=runtime), \
                  patch("amp_arcanemp.resolve_foundations_version", return_value="v0.12.0"), \
                  patch("amp_arcanemp.check_database", side_effect=amp.IntegrationError("database unavailable")) as check_db, \
@@ -720,7 +720,8 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual("Foundations", framework[0]["Category"])
         self.assertEqual("General Settings:settings:1", framework[0]["Subcategory"])
         categories = {setting.get("Category") for setting in config}
-        self.assertEqual({"Server Settings", "Server and Framework Updates", "Foundations", "Database Setup"}, categories)
+        self.assertEqual({"Getting Started", "Server Settings", "Server and Framework Updates", "Foundations", "Database Setup", "Eternal Academy RP", "Custom Resources"}, categories)
+        self.assertEqual("Getting Started", next(setting["Category"] for setting in config))
         self.assertEqual("server.json", meta[0]["ConfigFile"])
         self.assertEqual("", repository["prefix"])
         kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
@@ -758,7 +759,7 @@ class TemplateTests(unittest.TestCase):
 
         expected_fields = {
             "EnableFoundations", "AutoInstallFoundations", "AutoUpdateFoundations",
-            "EnableCustomResources", "FoundationsMode", "AdminBootstrapSecret",
+            "FoundationsMode", "AdminBootstrapSecret",
             "FoundationsVersion",
         }
         for resource in catalog["resources"]:
@@ -790,6 +791,175 @@ class TemplateTests(unittest.TestCase):
         for setting in foundation_settings:
             if setting["FieldName"].endswith("_Replacement"):
                 self.assertEqual("", setting["DefaultValue"], setting["FieldName"])
+
+    def test_getting_started_fields_order_mappings_and_safe_migration(self):
+        config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
+        first_category = next(setting["Category"] for setting in config)
+        self.assertEqual("Getting Started", first_category)
+        fields = [item for item in config if item["Category"] == "Getting Started"]
+        self.assertEqual({"ImportArchivePath", "ImportArchiveSHA256", "ServerHost", "MaxPlayers", "ServerToken", "JoinPassword", "FrameworkSelection"}, {item["FieldName"] for item in fields})
+        self.assertEqual("vanilla", next(item["DefaultValue"] for item in fields if item["FieldName"] == "FrameworkSelection"))
+        order = {name: index for index, name in enumerate(("Install Server", "Server Identity", "MafiaHub Listing", "Choose Framework"), 1)}
+        for item in fields:
+            tab = item["Subcategory"].split(":", 1)[0]
+            self.assertIn(tab, order)
+            self.assertEqual(order[tab], int(item["Subcategory"].rsplit(":", 1)[1]))
+        self.assertEqual("MafiaHub Masterlist / Server Push Key", next(item["DisplayName"] for item in fields if item["FieldName"] == "ServerToken"))
+        token = next(item for item in fields if item["FieldName"] == "ServerToken")
+        self.assertIn("server-token", token["Description"])
+        self.assertIn("package-secret", token["Description"])
+        self.assertEqual("Custom Resources", next(item["Category"] for item in config if item["FieldName"] == "EnableCustomResources"))
+        self.assertEqual("1", next(item["DefaultValue"] for item in config if item["FieldName"] == "ApplyServerSettings"))
+        self.assertEqual(len({item["FieldName"] for item in config}), len(config))
+
+    def test_academy_catalog_controls_pin_and_audit_blocks(self):
+        catalog = amp.academy_catalog()
+        config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
+        self.assertEqual(30, len(catalog["resources"]))
+        self.assertRegex(catalog["sourceCommit"], r"^[0-9a-f]{40}$")
+        self.assertIn("no LICENSE", catalog["licenseStatus"])
+        self.assertEqual(["hogwarts-rp"], catalog["legacyResources"])
+        self.assertTrue(catalog["resources"])
+        self.assertTrue(catalog["blockedResources"]["academy-management"])
+        self.assertNotIn("hogwarts-rp", {item["name"] for item in catalog["resources"]})
+        settings = {item["FieldName"]: item for item in config if item["Category"] == "Eternal Academy RP"}
+        for resource in catalog["resources"]:
+            slug = resource["name"].replace("-", "_")
+            enabled = settings[f"AcademyResource_{slug}_Enabled"]
+            replacement = settings[f"AcademyResource_{slug}_Replacement"]
+            self.assertEqual("0", enabled["DefaultValue"])
+            self.assertTrue(enabled["Description"])
+            self.assertEqual("", replacement["DefaultValue"])
+            self.assertEqual("Eternal Academy RP", enabled["Category"])
+        update = next(item for item in config if item["FieldName"] == "UpdateAction")
+        self.assertEqual("install-academy", update["EnumValues"]["Install / Update Eternal Academy RP"])
+        self.assertEqual("rollback-academy", update["EnumValues"]["Rollback Eternal Academy RP"])
+
+    def test_academy_framework_selection_dependencies_and_legacy_conflicts_fail_closed(self):
+        self.assertEqual("vanilla", amp.validate_framework_selection())
+        with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1"}, clear=False):
+            with self.assertRaisesRegex(amp.IntegrationError, "select HMP Foundations"):
+                amp.validate_framework_selection()
+        with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_FRAMEWORK_SELECTION": "foundations", "HMP_AMP_ENABLE_ACADEMY": "1"}, clear=False):
+            with self.assertRaisesRegex(amp.IntegrationError, "cannot be active at the same time"):
+                amp.validate_framework_selection()
+        with patch.dict(os.environ, {"HMP_AMP_ENABLE_ACADEMY": "1", "HMP_AMP_FRAMEWORK_SELECTION": "academy", "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED": "0"}, clear=False):
+            with self.assertRaisesRegex(amp.IntegrationError, "separate authorization"):
+                amp.validate_framework_selection()
+        values = {"HMP_AMP_ENABLE_ACADEMY": "1", "HMP_AMP_FRAMEWORK_SELECTION": "academy", "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED": "1", amp.academy_env_name("academy-actions"): "1"}
+        with patch.dict(os.environ, values, clear=False):
+            with self.assertRaisesRegex(amp.IntegrationError, "depends on disabled Academy resources"):
+                amp.requested_academy_resources()
+        with patch.dict(os.environ, {**values, amp.academy_env_name("academy-management"): "1"}, clear=False):
+            with self.assertRaisesRegex(amp.IntegrationError, "Unsafe upstream Academy"):
+                amp.requested_academy_resources()
+
+    def test_academy_archive_excludes_data_and_rejects_unsafe_paths(self):
+        commit = amp.academy_catalog()["sourceCommit"]
+        selected = {"academy-ui"}
+        with tempfile.TemporaryDirectory() as temp:
+            stage = Path(temp)
+            archive_data = BytesIO()
+            with zipfile.ZipFile(archive_data, "w") as archive:
+                prefix = f"Eternal-Academy-RP-{commit}/resources/academy-ui/"
+                archive.writestr(prefix + "package.json", json.dumps({"name": "academy-ui", "version": "1.0.0", "mafiahub": {"clientScripts": ["client/main.js"], "files": ["ui/**"]}}))
+                archive.writestr(prefix + "client/main.js", "// client")
+                archive.writestr(prefix + "ui/index.html", "<body></body>")
+                archive.writestr(prefix + "data/player.json", '{"private":true}')
+                archive.writestr(f"Eternal-Academy-RP-{commit}/server/data/profile.json", '{"private":true}')
+            archive_data.seek(0)
+            with zipfile.ZipFile(archive_data) as archive:
+                amp.academy_archive_resources(archive, selected, stage)
+            self.assertTrue((stage / "academy-ui" / "client/main.js").is_file())
+            self.assertFalse((stage / "academy-ui" / "data/player.json").exists())
+            self.assertFalse((stage / "server/data/profile.json").exists())
+        with tempfile.TemporaryDirectory() as temp:
+            stage = Path(temp)
+            archive_data = BytesIO()
+            with zipfile.ZipFile(archive_data, "w") as archive:
+                archive.writestr(f"Eternal-Academy-RP-{commit}/resources/academy-ui/../../evil.js", "bad")
+            archive_data.seek(0)
+            with zipfile.ZipFile(archive_data) as archive, self.assertRaisesRegex(amp.IntegrationError, "Unsafe ZIP path"):
+                amp.academy_archive_resources(archive, selected, stage)
+
+    def test_academy_custom_replacement_must_be_scoped_and_declare_contract(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            replacement = root / "custom-replacements" / "academy-ui"
+            (replacement / "client").mkdir(parents=True)
+            (replacement / "ui").mkdir()
+            (replacement / "client/main.js").write_text("// ui")
+            (replacement / "ui/index.html").write_text("<body></body>")
+            (replacement / "package.json").write_text(json.dumps({"name":"academy-ui", "version":"custom", "mafiahub":{"exports":["openUi"], "clientScripts":["client/main.js"], "files":["ui/**"], "resourceDependencies":[]}}))
+            values={"HMP_AMP_ACADEMY_ACADEMY_UI_REPLACEMENT":"custom-replacements/academy-ui"}
+            with patch.dict(os.environ, values, clear=False):
+                self.assertEqual(replacement, amp.academy_replacement_sources(root, {"academy-ui"})["academy-ui"])
+            with patch.dict(os.environ, {"HMP_AMP_ACADEMY_ACADEMY_UI_REPLACEMENT":"../outside"}, clear=False):
+                with self.assertRaisesRegex(amp.IntegrationError, "instance-relative"):
+                    amp.academy_replacement_sources(root, {"academy-ui"})
+            (replacement / "package.json").write_text(json.dumps({"name":"academy-ui", "version":"custom", "mafiahub":{"clientScripts":["client/main.js"], "files":["ui/**"]}}))
+            with patch.dict(os.environ, values, clear=False):
+                with self.assertRaisesRegex(amp.IntegrationError, "mafiahub.exports"):
+                    amp.academy_replacement_sources(root, {"academy-ui"})
+
+    def test_academy_disable_and_rollback_keep_player_data_and_custom_json(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            resource = root / "resources" / "academy-ui"
+            (resource / "data").mkdir(parents=True)
+            (resource / "package.json").write_text(json.dumps({"name": "academy-ui", "version": "1.0.0", "mafiahub": {}}))
+            (resource / "client.js").write_text("original code")
+            (resource / "data" / "players.json").write_text("old players")
+            (resource / "settings.json").write_text("old settings")
+            amp.write_state(root, {"academy_managed_resources": ["academy-ui"], "academy_source_commit": amp.academy_catalog()["sourceCommit"], "academy_resource_selection": ["academy-ui"]})
+            snapshot = amp.snapshot_academy_resources(root)
+            (resource / "client.js").write_text("new code")
+            (resource / "data" / "players.json").write_text("new players")
+            (resource / "settings.json").write_text("new settings")
+            amp.rollback_academy(root)
+            restored = root / "resources" / "academy-ui"
+            self.assertEqual("original code", (restored / "client.js").read_text())
+            self.assertEqual("new players", (restored / "data" / "players.json").read_text())
+            self.assertEqual("new settings", (restored / "settings.json").read_text())
+            with patch.dict(os.environ, {}, clear=False):
+                amp.sync_academy_state(root, False)
+            self.assertFalse(restored.exists())
+            parked = root / "academy-disabled" / "academy-ui"
+            self.assertEqual("new players", (parked / "data" / "players.json").read_text())
+            self.assertTrue(snapshot.is_dir())
+
+    def test_academy_install_update_failure_restores_previous_resource_code_and_data(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            root.mkdir(exist_ok=True)
+            (root / "ArcaneMPServer").write_bytes(b"server runtime fixture")
+            values={"HMP_AMP_ENABLE_ACADEMY":"1", "HMP_AMP_FRAMEWORK_SELECTION":"academy", "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED":"1", "HMP_AMP_ACADEMY_VERSION":amp.academy_catalog()["sourceCommit"], amp.academy_env_name("academy-ui"):"1"}
+            def make_download(content):
+                def fake_download(_url, destination, _limit):
+                    with zipfile.ZipFile(destination, "w") as archive:
+                        prefix=f"Eternal-Academy-RP-{amp.academy_catalog()['sourceCommit']}/resources/academy-ui/"
+                        archive.writestr(prefix+"package.json", json.dumps({"name":"academy-ui", "version":"1.0.0", "mafiahub":{"clientScripts":["client/main.js"], "files":["ui/**"]}}))
+                        archive.writestr(prefix+"client/main.js", content)
+                        archive.writestr(prefix+"ui/index.html", "<body></body>")
+                return fake_download
+            with patch.dict(os.environ, values, clear=False), patch("amp_arcanemp.check_disk_space"), patch("amp_arcanemp.download", side_effect=make_download("first")):
+                amp.install_academy(root)
+            resource=root / "resources" / "academy-ui"
+            (resource / "data").mkdir()
+            (resource / "data/player.json").write_text("player record")
+            original=(resource / "client/main.js").read_text()
+            real_replace=amp.os.replace
+            def fail_resource_swap(source, destination):
+                if Path(source).parent.name.startswith(".academy-stage-") and Path(destination).parent.name=="resources":
+                    raise OSError("simulated Academy replacement failure")
+                return real_replace(source, destination)
+            with patch("amp_arcanemp.check_disk_space"), patch("amp_arcanemp.download", side_effect=make_download("second")), patch("amp_arcanemp.os.replace", side_effect=fail_resource_swap):
+                with self.assertRaisesRegex(OSError, "simulated Academy replacement failure"):
+                    amp.install_academy(root)
+            self.assertEqual(original, (resource / "client/main.js").read_text())
+            self.assertEqual("player record", (resource / "data/player.json").read_text())
+            self.assertFalse(amp.update_journal_path(root).exists())
+            self.assertFalse(any(root.glob(".academy-stage-*")))
 
     def test_database_setup_category_preserves_database_identifiers_and_hmp_mysql_resource(self):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
@@ -920,17 +1090,18 @@ class TemplateTests(unittest.TestCase):
         update_sources = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))
         self.assertIn("HMP_MYSQL_PASSWORD", environment)
         self.assertIn("HMP_AMP_IMPORT_ARCHIVE_SHA256", environment)
-        self.assertEqual(4, len(update_sources))
+        self.assertEqual(5, len(update_sources))
         self.assertEqual("FetchURL", update_sources[0]["UpdateSource"])
         self.assertEqual("Both", ports[0]["Protocol"])
         self.assertEqual("ServerPort", ports[0]["Ref"])
         self.assertIn("{{$ServerPort}}", values["App.EnvironmentVariables"])
         self.assertEqual("arcanemp.kvp", values["Meta.ConfigRoot"])
         self.assertEqual("2.8.0.10", values["Meta.MinAMPVersion"])
-        source_refs = [entry["UpdateSourceData"].split("/")[-2] for entry in update_sources[:3]]
+        self.assertEqual(["FetchURL"] * 4, [entry["UpdateSource"] for entry in update_sources[:4]])
+        source_refs = [entry["UpdateSourceData"].split("/")[-2] for entry in update_sources[:4]]
         self.assertEqual(1, len(set(source_refs)))
         self.assertRegex(source_refs[0], r"^[0-9a-f]{40}$")
-        update_args = update_sources[3]["UpdateSourceArgs"]
+        update_args = update_sources[-1]["UpdateSourceArgs"]
         self.assertIn("HMP_AMP_FOUNDATIONS_MODE", update_args)
         self.assertIn("HMP_AMP_RESOURCE_HMP_CORE_ENABLED", update_args)
         self.assertIn("HMP_AMP_ENABLE_DATABASE_FOR_CUSTOM_RESOURCES={{EnableDatabaseForCustomResources}}", update_args)
@@ -938,16 +1109,23 @@ class TemplateTests(unittest.TestCase):
         self.assertIn("HMP_AMP_IMPORT_ARCHIVE_SHA256={{ImportArchiveSHA256}}", update_args)
         self.assertNotIn("HMP_MYSQL_PASSWORD", update_args)
         self.assertNotIn("HMP_ADMIN_BOOTSTRAP_SECRET", update_args)
+        academy = json.loads(Path("academy-resources.json").read_text(encoding="utf-8"))
+        academy_source = update_sources[3]["UpdateSourceData"]
+        self.assertTrue(academy_source.endswith("/academy-resources.json"))
+        self.assertIn("raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/", academy_source)
+        self.assertTrue(academy["sourceUrl"].endswith(f"/{academy['sourceCommit']}.zip"))
+        self.assertIn("HMP_AMP_ACADEMY_ACADEMY_UI_ENABLED={{AcademyResource_academy_ui_Enabled}}", update_args)
+        self.assertIn("HMP_AMP_ACADEMY_ACADEMY_UI_REPLACEMENT={{AcademyResource_academy_ui_Replacement}}", update_args)
 
     def test_update_management_uses_supported_amp_update_task(self):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
         action = next(setting for setting in config if setting["FieldName"] == "UpdateAction")
         self.assertEqual("Server and Framework Updates", action["Category"])
         self.assertEqual("reconcile", action["DefaultValue"])
-        self.assertEqual({"check-updates", "reconcile", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations", "check-database", "backup-database"}, set(action["EnumValues"].values()))
+        self.assertEqual({"check-updates", "reconcile", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations", "check-database", "backup-database", "check-academy", "install-academy", "rollback-academy"}, set(action["EnumValues"].values()))
         self.assertIn("Status > Update", action["Description"])
-        self.assertTrue(any(setting["FieldName"] == "ImportArchivePath" and setting["Category"] == action["Category"] for setting in config))
-        self.assertTrue(any(setting["FieldName"] == "ImportArchiveSHA256" and setting["Category"] == action["Category"] for setting in config))
+        self.assertTrue(any(setting["FieldName"] == "ImportArchivePath" and setting["Category"] == "Getting Started" for setting in config))
+        self.assertTrue(any(setting["FieldName"] == "ImportArchiveSHA256" and setting["Category"] == "Getting Started" for setting in config))
         self.assertTrue(any(setting["FieldName"] == "FoundationsVersion" and setting["Category"] == "Foundations" for setting in config))
         update_sources = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))
         executable = update_sources[-1]
@@ -972,6 +1150,10 @@ class TemplateTests(unittest.TestCase):
             token = "{{" + name + "}}"
             self.assertTrue(any(value == token for value in environment.values()) or token in update,
                             f"AMP custom setting {name} is not propagated to startup/update")
+        for setting in config:
+            if setting["FieldName"].startswith("AcademyResource_"):
+                self.assertIn("{{" + setting["FieldName"] + "}}", update,
+                              f"Academy setting {setting['FieldName']} is missing from the Status > Update task")
         self.assertIn("{{$FullBaseDir}}", values["App.CommandLineArgs"])
         self.assertIn("{{$ServerPort}}", environment["HMP_AMP_SERVER_PORT"])
         self.assertIn('--action "{{UpdateAction}}"', update)
@@ -1136,7 +1318,37 @@ class TemplateTests(unittest.TestCase):
             path.write_text(json.dumps({"host": "127.0.0.1", "port": 27015, "mod": {"enabled": True}}))
             with patch.dict(os.environ, {"HMP_AMP_SERVER_PORT": "28015"}, clear=False):
                 amp.update_server_config(root)
-            self.assertEqual({"host": "127.0.0.1", "port": 28015, "map": "", "maxplayers": 32, "server-token": "", "mod": {"enabled": True}}, json.loads(path.read_text()))
+            self.assertEqual({"host": "127.0.0.1", "port": 28015, "map": "", "maxplayers": 32, "server-token": "", "password": "", "package-secret": "", "mod": {"enabled": True}}, json.loads(path.read_text()))
+
+    def test_amp_identity_settings_apply_without_exposing_tokens_and_preserve_package_secret(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / "server.json"
+            path.write_text(json.dumps({"host": "0.0.0.0", "port": 27015, "maxplayers": 32, "server-token": "old", "password": "", "package-secret": "preserve-this", "download-url": "https://cdn.example.test", "mod": {"curseforge": {"mods": []}}}))
+            token = "masterlist-secret-!$\\\""
+            password = "join-secret"
+            values = {"HMP_AMP_APPLY_SERVER_SETTINGS": "1", "HMP_AMP_SERVER_HOST": "127.0.0.1", "HMP_AMP_MAX_PLAYERS": "42", "HMP_AMP_SERVER_TOKEN": token, "HMP_AMP_JOIN_PASSWORD": password, "HMP_AMP_SERVER_PORT": "28015"}
+            with patch.dict(os.environ, values, clear=False):
+                amp.update_server_config(root)
+            result = json.loads(path.read_text())
+            self.assertEqual("127.0.0.1", result["host"])
+            self.assertEqual(28015, result["port"])
+            self.assertEqual(42, result["maxplayers"])
+            self.assertEqual(token, result["server-token"])
+            self.assertEqual(password, result["password"])
+            self.assertEqual("preserve-this", result["package-secret"])
+            self.assertEqual("https://cdn.example.test", result["download-url"])
+            self.assertIn("curseforge", result["mod"])
+            self.assertNotIn(token, str(result))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / "server.json"
+            original = {"host":"0.0.0.0", "port":27015, "maxplayers":32, "server-token":"keep", "password":"", "package-secret":"keep"}
+            path.write_text(json.dumps(original))
+            with patch.dict(os.environ, {"HMP_AMP_APPLY_SERVER_SETTINGS":"1", "HMP_AMP_JOIN_PASSWORD":"bad\npassword"}, clear=False):
+                with self.assertRaisesRegex(amp.IntegrationError, "newlines"):
+                    amp.update_server_config(root)
+            self.assertEqual(original, json.loads(path.read_text()))
 
     def test_vanilla_launch_does_not_check_database(self):
 
@@ -1224,7 +1436,7 @@ class TemplateTests(unittest.TestCase):
             root = Path(temp)
             (root / "ArcaneMPServer").write_bytes(b"fixture")
             (root / "ArcaneMPServer").chmod(0o755)
-            with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "1"}, clear=False), \
+            with patch.dict(os.environ, {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_FRAMEWORK_SELECTION": "foundations", "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "1"}, clear=False), \
                  patch("amp_arcanemp.os.geteuid", return_value=1000, create=True), \
                  patch("amp_arcanemp.check_database") as check_database:
                 with self.assertRaisesRegex(amp.IntegrationError, "selected but missing"):
@@ -1242,7 +1454,7 @@ class TemplateTests(unittest.TestCase):
             state = amp.read_state(root)
             state.update({"managed_resources":sorted(amp.FOUNDATION_RESOURCES), "foundations_version":"v0.12.0", "compatibility_foundations_version":"v0.12.0", "compatibility_runtime_sha256":"123", "compatibility_arcane_version":"1.15.1", "compatibility_framework_version":"16.2.0", "compatibility_node_version":"26.12.1"})
             amp.write_state(root, state)
-            environment = {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "1", "HMP_AMP_FOUNDATIONS_MODE":"full", "HMP_AMP_FOUNDATIONS_VERSION":"v0.12.0"}
+            environment = {"HMP_AMP_ENABLE_FOUNDATIONS": "1", "HMP_AMP_FRAMEWORK_SELECTION": "foundations", "HMP_AMP_ENABLE_CUSTOM_RESOURCES": "1", "HMP_AMP_FOUNDATIONS_MODE":"full", "HMP_AMP_FOUNDATIONS_VERSION":"v0.12.0"}
             with patch.dict(os.environ, environment, clear=False), \
                  patch("amp_arcanemp.os.geteuid", return_value=1000, create=True), \
                  patch("amp_arcanemp.os.chdir"), patch("amp_arcanemp.compatible_runtime_info", return_value=runtime), \

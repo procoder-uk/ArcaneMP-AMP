@@ -33,7 +33,7 @@ The regression test for repository metadata checks only our source URLs, IDs, fi
 - The template now uses literal relative paths `App.RootDir=./GenericApplication/` and `App.BaseDirectory=./GenericApplication/`, with `App.WorkingDir=.`. All three FetchURL stages omit both `UpdateSourceTarget` and `UpdateSourceArgs`; AMP downloads each URL basename directly into RootDir. The `server.json` stage retains `OverwriteExistingFiles=false`.
 - This layout follows current CubeCoders examples: the [Generic Module guide](https://github.com/CubeCoders/AMP/wiki/Configuring-the-%27Generic%27-AMP-module) defines `RootDir` as the app execution root, permits `WorkingDir` relative to it, defines FetchURL as writing to RootDir by default, and calls `UpdateSourceTarget` a directory override. The official [Python App Runner KVP](https://github.com/CubeCoders/AMPTemplates/blob/main/python-app-runner.kvp) and [update stages](https://github.com/CubeCoders/AMPTemplates/blob/main/python-app-runnerupdates.json) use relative `RootDir`/`BaseDirectory`, a separate working directory, FetchURL downloads, and Python `Executable` update stages. [OpenTTD](https://github.com/CubeCoders/AMPTemplates/blob/main/openttd.kvp) and [Big Ambitions](https://github.com/CubeCoders/AMPTemplates/blob/main/bigambitionsupdates.json) show the same relative-root and `FullBaseDir` argument patterns. `FullBaseDir` remains only in executable arguments, where the first live test confirmed AMP expands it; it is no longer used in the root or FetchURL target settings.
 - In AMP's main instance, fetch `procoder-uk/ArcaneMP-AMP:main` from **Configuration → Instance Deployment → Configuration Repositories**. Existing instances may keep their copied configuration. Before retrying, inspect the failed instance's stored template values: RootDir and BaseDirectory must both be `./GenericApplication/`, WorkingDir must be `.`, and all three FetchURL entries must have no target or filename argument. Do not manually create or use the old literal-token folder.
-- Then keep Foundations disabled, set **Uploaded ArcaneMP Linux ZIP path** to the uploaded archive's instance-relative path, select **Install / Update ArcaneMP from uploaded ZIP**, save, and click **Status → Update**. The updater executable receives `{{$FullBaseDir}}amp_arcanemp.py` and `--root "{{$FullBaseDir}}"`, so it operates on the same application directory. If `server.json` already exists, the non-overwriting FetchURL stage preserves it. Back up the instance before removing any old stray files.
+- Then keep Foundations disabled, set **Getting Started → Install Server → Uploaded ArcaneMP Linux ZIP path** to the uploaded archive's instance-relative path, select **Install / Update ArcaneMP from uploaded ZIP** under Server and Framework Updates, save, and click **Status → Update**. The updater executable receives `{{$FullBaseDir}}amp_arcanemp.py` and `--root "{{$FullBaseDir}}"`, so it operates on the same application directory. If `server.json` already exists, the non-overwriting FetchURL stage preserves it. Back up the instance before removing any old stray files.
 
 ### ArcaneMP path layout
 
@@ -63,7 +63,7 @@ The Generic Module template and helper use these instance-scoped paths consisten
 
 ## Update cannot find/import `server-linux.zip`
 
-- In **Configuration → Server and Framework Updates**, set **Uploaded ArcaneMP Linux ZIP path** to an instance-relative path such as `uploads/server-linux.zip`, select **Install / Update ArcaneMP from uploaded ZIP**, save, then click **Status → Update**. AMP Generic Module does not document custom per-template action buttons; use its built-in Update action.
+- In **Getting Started → Install Server**, set **Uploaded ArcaneMP Linux ZIP path** to an instance-relative path such as `uploads/server-linux.zip`; then select **Install / Update ArcaneMP from uploaded ZIP** under **Server and Framework Updates**, save, and click **Status → Update**. AMP Generic Module does not document custom per-template action buttons; use its built-in Update action.
 - Confirm the archive was uploaded into this instance's own File Manager path. The helper rejects paths outside the instance, symlinks, traversal paths, special members, duplicate files, incomplete runtime layouts, empty runtimes, and archives/extractions above 500 MiB.
 - If you entered **Uploaded ArcaneMP ZIP SHA-256**, compare all 64 characters with the digest in the official announcement. The helper will not change files if it differs. If no official checksum/signature exists, the helper can validate archive structure and runtime architecture but cannot independently verify publisher authenticity.
 - The official archive must contain `ArcaneMPServer`, `crashpad_handler`, and exactly one versioned `libnode.so.*` at ZIP root or under `server-linux/`.
@@ -137,6 +137,23 @@ The Generic Module template and helper use these instance-scoped paths consisten
 - The template uses readable/writable STDIO and sends `stop` as the AMP exit string. Confirm the upstream server still supports this command and that console output is not redirected by another wrapper.
 - Use AMP's normal stop action, not `kill -9`; inspect the final output for the ArcaneMP shutdown confirmation.
 - If the server process exits but AMP shows stale state, capture AMP's instance and ADS logs with secrets removed. This requires live AMP diagnosis; repository tests cannot exercise AMP's process supervisor.
+
+## Existing Foundations instance is blocked after template refresh
+
+- The new **Getting Started → Choose Framework** selector defaults to Vanilla on newly created instances. It does not silently disable or park an already configured Foundations pack.
+- If the helper reports that Enable Foundations is on while the selector is not HMP Foundations, set the selector to **HMP Foundations**, save, and retry **Status → Update**. No resources, database, config or player data were changed by the refusal.
+- To change to Academy, stop ArcaneMP, turn Enable Foundations off, choose Eternal Academy RP, review source authorization, and then install/validate. Never enable both framework toggles together.
+- See [Getting Started](GETTING-STARTED.md) for the non-destructive migration procedure.
+
+## Academy install, dependency or startup validation fails
+
+- Check **Update operation → Validate Academy selection** output. It names missing inferred dependencies; enable all listed resources or disable the dependent module. Upstream manifests do not declare these edges, so they remain source-inspection inference.
+- Ensure the server is stopped before install/update/rollback and that **Enable Foundations** is off. Academy and Foundations cannot both run in the active discovery path.
+- Confirm **AcademyVersion** remains the pinned commit in the template catalog. Arbitrary current `main` code is not selected. No upstream release archive or `.fwpak` was available at the audit pin.
+- The upstream has no LICENSE file. Installation is blocked unless the operator has independent permission. This control is not a license grant.
+- `academy-management` is intentionally refused: its pinned source hard-codes `reiss1892` as an administrator, reads `/opt/arcanemp/academy-whitelist-api.secret`, and depends on missing whitelist modules. Do not manually enable it.
+- The installer excludes upstream data directories, server player data, backups, hidden files and secret-like files. It preserves local resource data and JSON config during updates/rollback. First install excludes source data files, so source code that expects a repository-provided data default may need upstream clarification before production.
+- A successful manifest/archive validation does not prove ArcaneMP 1.15.1 scripting API compatibility or client behavior. Capture the sanitized console error and test on a disposable instance/client. Do not expose API logs, tokens, database passwords or player data.
 
 
 

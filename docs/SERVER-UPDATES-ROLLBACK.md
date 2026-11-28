@@ -5,8 +5,8 @@ AMP Generic Module templates do not provide a documented extension point for arb
 ## ArcaneMP runtime
 
 1. Obtain the official Linux ZIP from ArcaneMP's Discord.
-2. Upload it through the instance's AMP File Manager to a path inside that instance, such as `uploads/server-linux.zip`.
-3. Set **Uploaded ArcaneMP Linux ZIP path** and optional official SHA-256. Select **Install / Update ArcaneMP from uploaded ZIP**.
+2. Upload it through the instance's AMP File Manager to the `GenericApplication/` application root, such as `uploads/server-linux.zip`.
+3. Set **Getting Started → Install Server → Uploaded ArcaneMP Linux ZIP path** and optional official SHA-256. Select **Install / Update ArcaneMP from uploaded ZIP** under **Server and Framework Updates**.
 4. Save, then click **Status → Update**. Review logs for archive validation, staged install and the detected runtime fingerprint.
 5. Use **Rollback ArcaneMP runtime** followed by **Status → Update** if the imported runtime needs to be reverted.
 

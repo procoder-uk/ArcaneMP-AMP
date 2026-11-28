@@ -2,6 +2,8 @@
 
 This guide prepares one ArcaneMP instance on the stated Ubuntu 24.04.5 host. It does not make any changes to the OVH server. Foundations stays disabled until the vanilla server has been checked.
 
+For the in-panel upload, identity, framework selector, static launch checklist and Foundation-to-selector migration steps, see [Getting Started](GETTING-STARTED.md). For the separate Academy source/security review and test boundary, see [Eternal Academy RP](ETERNAL-ACADEMY-RP.md).
+
 ## Network and host policy
 
 - Keep AMP's web panel reachable through Tailscale only. Do not create a public OVH firewall or UFW rule for AMP's web port, ADS/API ports, SSH, or the database. Confirm actual listeners with `sudo ss -lntup` and the AMP configuration before changing firewall rules; do not assume a port from an example is the current panel listener.
@@ -29,7 +31,7 @@ This guide prepares one ArcaneMP instance on the stated Ubuntu 24.04.5 host. It 
 1. Choose **Create Instance** and select **ArcaneMP - Hogwarts Legacy Multiplayer**.
 2. Give the instance a distinct name, for example `ArcaneMP-Vanilla-01`.
 3. Assign an unused game port. Start with **27015** only after confirming it is unused in AMP and on the host. The AMP port definition reserves TCP and UDP for that same number.
-4. Keep **Enable Foundations** off. Keep **Automatically install Foundations** and **Automatically update Foundations** off.
+4. In **Getting Started → Choose Framework**, leave **Vanilla** selected. Keep **Enable Foundations** and **Enable Eternal Academy RP** off. Keep the Foundations automatic install/update controls off.
 5. Leave the database settings empty/default. The vanilla path does not contact a database.
 6. Create the instance and ensure its AMP instance account owns its files. The runtime helper refuses to start as root.
 
@@ -44,15 +46,15 @@ This guide prepares one ArcaneMP instance on the stated Ubuntu 24.04.5 host. It 
    ```
 
    The current official guide mentions `libnode.so.141`; the supplied 1.15.1 archive contains its matching `libnode.so.147`. Keep the included library beside the executable. Do not rename or replace it.
-3. Open the new ArcaneMP instance's AMP **File Manager**, create an `uploads` folder below the instance root, and upload the archive as `uploads/server-linux.zip`.
-4. In **Configuration → Server and Framework Updates**, set **Uploaded ArcaneMP Linux ZIP path** to:
+3. Open the new ArcaneMP instance's AMP **File Manager**, create an `uploads` folder under its `GenericApplication/` application root, and upload the archive as `uploads/server-linux.zip`.
+4. In **Getting Started → Install Server**, set **Uploaded ArcaneMP Linux ZIP path** to:
 
    ```text
    uploads/server-linux.zip
    ```
 
    Relative paths are resolved inside this instance, and paths outside the instance are rejected. If the official Discord announcement publishes a SHA-256 digest, copy it into **Uploaded ArcaneMP ZIP SHA-256**. A mismatch refuses the import. If no official digest or signature is published, the helper reports that archive authenticity could not be independently verified.
-5. In the same category choose **Install / Update ArcaneMP from uploaded ZIP** and save the configuration.
+5. In **Server and Framework Updates**, choose **Install / Update ArcaneMP from uploaded ZIP** and save the configuration.
 6. Open **Status** and click AMP's built-in **Update** action. Read the update output. The helper validates the archive before changing files, checks the Linux x86-64 executable/library headers, saves the current executable and supporting libraries under `backups/arcanemp-runtime/`, then installs only the known runtime files. A successful import reports detected build and Node.js information. Repeating the same import validates and leaves the installed files unchanged.
 7. After success, clear the ZIP path and checksum, and remove the uploaded ZIP through AMP if you no longer need it. Keep a separately verified archival copy outside the instance if you need to import it again.
 8. If startup reports a missing shared library, inspect the runtime with `ldd ArcaneMPServer` as the instance owner. Install only the missing Ubuntu 24.04 runtime packages identified by `ldd`; do not copy libraries from unrelated hosts. The matching `libnode.so.*` must remain beside `ArcaneMPServer`.
@@ -61,7 +63,7 @@ To inspect current runtime and compatible framework versions later, set **Update
 
 ## 4. Configure and start vanilla mode
 
-1. Under **Server**, set **Maximum players**, **Server bind host**, and optionally **Join password**. Keep the masterlist **Server token** empty for an unlisted/private test server; AMP stores these values as instance settings, so restrict AMP access.
+1. Under **Getting Started → Server Identity**, set **Maximum players**, **Server bind address**, and optionally **Join password**. Under **MafiaHub Listing**, keep the listing key empty for an unlisted/private test server; restrict AMP access.
 2. `server.json` is created from the default file only if absent. ArcaneMP is authoritative for its complete schema. The helper changes only the AMP allocated `port` field and preserves other keys.
 3. Review `server.json` in the AMP file manager before startup. Keep `host` at `0.0.0.0` only if the machine should accept connections on all interfaces. If you choose a private bind address, it must be an address configured on the host.
 4. Start the instance. Wait for the AMP ready state and the ArcaneMP `Server successfully started` output. The adapter launches the native server in its instance root, keeps its console attached, and queries the local game-port information API to record ArcaneMP and MafiaHub Framework versions for this exact binary.

@@ -1,5 +1,7 @@
 # Framework installation, switching, and recovery
 
+Foundation checks the latest stable GitHub release. Install and update require a compatible catalog and verified archive checksums. **Foundation — Check for Updates** reports availability. **Foundation — Update** is the manual update action. Applying settings keeps an existing Foundation version.
+
 ## Normal installation
 
 1. Install ArcaneMP and upload the official Linux runtime ZIP to this instance.

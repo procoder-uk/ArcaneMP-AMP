@@ -741,6 +741,20 @@ class TemplateTests(unittest.TestCase):
             if param:
                 self.assertIn(param, server)
 
+    def test_foundation_latest_release_requires_a_compatible_catalog(self):
+        runtime = {}
+        with patch("amp_arcanemp.api_json", return_value={"tag_name": "v0.12.0"}) as api, \
+             patch("amp_arcanemp.validate_foundations_compatibility") as validate:
+            self.assertEqual("v0.12.0", amp.resolve_foundations_version("latest", runtime))
+            api.assert_called_once_with("https://api.github.com/repos/arcane-mp/foundations/releases/latest")
+            validate.assert_called_once_with("v0.12.0", runtime)
+            api.return_value = {"tag_name": "v0.13.0"}
+            with self.assertRaisesRegex(amp.IntegrationError, "requires a compatible resource catalog"):
+                amp.resolve_foundations_version("latest", runtime)
+            api.return_value = {"tag_name": "v0.12.0", "prerelease": True}
+            with self.assertRaisesRegex(amp.IntegrationError, "no published stable"):
+                amp.resolve_foundations_version("latest", runtime)
+
     def test_foundations_settings_use_one_framework_tab_and_preserve_controls(self):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
         catalog = amp.foundations_catalog()

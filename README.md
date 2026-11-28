@@ -1,5 +1,7 @@
 # Hogwarts Legacy MP AMP Generic Module
 
+Foundation checks the latest stable GitHub release. Install and update require a compatible catalog and verified archive checksums. **Foundation — Check for Updates** reports availability. **Foundation — Update** is the manual update action. Applying settings keeps an existing Foundation version.
+
 This repository provides a CubeCoders AMP Generic Module template for **Hogwarts Legacy MP**, powered by the ArcaneMP Linux dedicated server. It supports Vanilla, Foundation, Academy, Custom Resources, and reviewed Mixed selections.
 
 > Linux x86-64 is the supported template platform. No ArcaneMP server binaries are included. Automated tests do not replace live AMP and multiplayer validation.

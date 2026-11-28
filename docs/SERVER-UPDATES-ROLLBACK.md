@@ -14,7 +14,7 @@ Status checks write `resource-manager/status.json` and `resource-manager/STATUS.
 - GitHub registry entries: public repo, latest release or selected branch commit can be observed from `api.github.com`; this is discovery only. It does not download or install a third-party archive. Rate limits, private repositories, deleted sources and API/network failure are reported as failed checks.
 - Uploaded resources: show the installed version when available; manual update review is required.
 
-Automatic update installation is not enabled. Foundation has its existing opt-in automatic pinned update behavior, default off and guarded by compatibility checks/database backup. Custom-resource auto-update is only registry metadata and does not activate an automatic updater.
+Automatic update installation is not enabled. Custom-resource auto-update is only registry metadata and does not activate an automatic updater.
 
 ## ArcaneMP runtime install/update
 
@@ -41,3 +41,5 @@ Custom resources can be installed from a reviewed uploaded ZIP or a public GitHu
 
 Do not kill AMP during a runtime/Foundation transaction. The helper uses its instance-local operation lock and journal to recover runtime/framework swaps on the next operation. An interrupted custom resource ZIP extraction remains in a hidden `.amp-custom-stage-*` directory and is not activated; inspect it while the server is stopped before manually removing it. The uploaded source archive, player data, configurations and existing backups are not erased by preparation or disablement.
 
+
+Foundation checks the latest stable GitHub release. Install and update require a compatible catalog and verified archive checksums. **Foundation — Check for Updates** reports availability. **Foundation — Update** is the manual update action. Applying settings keeps an existing Foundation version.

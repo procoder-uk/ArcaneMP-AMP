@@ -2091,26 +2091,24 @@ def compatible_runtime_info(root: Path) -> dict[str, str]:
     return runtime_info
 
 
+def latest_foundations_release_tag() -> str:
+    release = api_json(f"https://api.github.com/repos/{FOUNDATIONS_REPO}/releases/latest")
+    tag = release.get("tag_name") if isinstance(release, dict) else None
+    if (not isinstance(tag, str) or not re.fullmatch(r"v\d+\.\d+\.\d+", tag)
+            or release.get("draft") or release.get("prerelease")):
+        raise IntegrationError("Foundation has no published stable GitHub release with a valid version tag")
+    return tag
+
+
 def resolve_foundations_version(preference: str, runtime: dict[str, str]) -> str:
-    catalog_version = foundations_catalog()["foundationsVersion"]
     requested = preference.strip().lower()
-    if requested in {"", "auto", "automatic"}:
-        # Automatic selection is limited to releases for which this integration has a pinned,
-        # manifest-by-manifest compatibility catalog. Unknown future tags are never guessed.
-        releases = api_json(f"https://api.github.com/repos/{FOUNDATIONS_REPO}/releases?per_page=100")
-        tags = {item.get("tag_name") for item in releases if isinstance(item, dict) and not item.get("draft") and not item.get("prerelease")}
-        target = "v" + catalog_version
-        if target not in tags:
-            raise IntegrationError(f"Automatic Foundation selection found no published, catalog-verified compatible release (expected {target})")
-        validate_foundations_compatibility(target, runtime)
-        foundations_release(target)
-        print(f"Foundation release selection: auto resolved to catalog-verified {target}; the published HogwartsMP 1.11+ matrix baseline is met by ArcaneMP {runtime['arcane_version']} under the product-lineage assumption. MafiaHub Framework {runtime['mafiahub_framework_version']} / Node.js {runtime['node_version']} pass their published baselines; live runtime compatibility is not established by this check.")
-        return target
-    normalized = preference if preference.startswith("v") else "v" + preference
-    if normalized != "v" + catalog_version:
-        raise IntegrationError(f"Unsupported Foundation upgrade {normalized}; this integration currently supports only catalog-verified v{catalog_version}. Update the integration catalog before selecting newer releases.")
-    validate_foundations_compatibility(normalized, runtime)
-    return normalized
+    target = latest_foundations_release_tag() if requested in {"", "auto", "automatic", "latest"} else requested
+    target = target if target.startswith("v") else "v" + target
+    supported = "v" + foundations_catalog()["foundationsVersion"]
+    if target != supported:
+        raise IntegrationError(f"Foundation release {target} requires a compatible resource catalog and verified archive checksums. This template supports {supported}.")
+    validate_foundations_compatibility(target, runtime)
+    return target
 
 
 def cached_foundations_version(preference: str, runtime: dict[str, str], state: dict) -> str:
@@ -4411,22 +4409,15 @@ def report_update_status(root: Path) -> None:
             except IntegrationError:
                 installed = "manifest invalid"
         status_rows.append({"name": framework_name + " (" + resource_name + ")", "installed": installed, "available": pinned, "status": "framework compatibility still requires live validation", "source": "pinned framework source"})
-    print("The reviewed Academy source pin has no LICENSE file; installation requires separate operator authorization. New upstream resources and code are not part of the reviewed pin. The legacy hogwarts-rp resource is excluded; academy-management remains blocked by its security findings.")
-    catalog_version = foundations_catalog()["foundationsVersion"]
+    print("Academy installation requires separate operator authorization. The legacy hogwarts-rp resource is excluded and academy-management remains blocked.")
     try:
-        release_list = api_json(f"https://api.github.com/repos/{FOUNDATIONS_REPO}/releases?per_page=100")
-        released = {item.get("tag_name") for item in release_list if isinstance(item, dict) and not item.get("draft") and not item.get("prerelease")}
-        supported = "v" + catalog_version
-        if supported in released:
-            foundations_release(supported)
-            runtime_info = compatible_runtime_info(root)
-            validate_foundations_compatibility(supported, runtime_info)
-            print(f"Available verified Foundation release: {supported} (catalog and runtime checks pass; live API behavior remains unverified).")
-        else:
-            print(f"Available verified Foundation releases: none; the pinned catalog supports {supported}, which is not currently published as a stable release.")
-        unsupported = sorted(tag for tag in released if isinstance(tag, str) and tag.startswith("v") and tag != supported)
-        if unsupported:
-            print("Other upstream tags are not offered because this template has no verified catalog for them: " + ", ".join(unsupported[:10]))
+        tag = latest_foundations_release_tag()
+        foundation_row = next(row for row in status_rows if row["name"] == "Foundation")
+        foundation_row["available"] = tag
+        runtime_info = compatible_runtime_info(root)
+        resolve_foundations_version(tag, runtime_info)
+        foundations_release(tag)
+        print(f"Latest stable Foundation release: {tag}. Catalog and runtime checks passed; use Foundation — Update to install it.")
     except IntegrationError as exc:
         print(f"Foundation release status unavailable or incompatible: {exc}")
     print("ArcaneMP binaries are distributed by the official ArcaneMP Discord; this template does not download or redistribute them. Upload the official ZIP through AMP to install/update.")
@@ -4491,7 +4482,7 @@ def _update_action_impl(root: Path, action: str) -> None:
             write_state(root, state)
             if action == "install-foundations":
                 runtime = compatible_runtime_info(root)
-                tag = resolve_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), runtime)
+                tag = resolve_foundations_version("latest", runtime)
                 check_database()
                 install_foundations(root, tag, update=False)
                 if foundations_enabled():
@@ -4511,7 +4502,7 @@ def _update_action_impl(root: Path, action: str) -> None:
             want_academy = academy_installed if update_all else (True if action == "update-academy" else academy_enabled())
             if want_foundations:
                 runtime = compatible_runtime_info(root)
-                tag = resolve_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), runtime)
+                tag = resolve_foundations_version("latest", runtime)
                 check_database()
                 install_foundations(root, tag, update=True)
                 if foundations_enabled():
@@ -4672,7 +4663,7 @@ def _update_action_impl(root: Path, action: str) -> None:
             if not foundations_enabled():
                 raise IntegrationError("Select Foundation or Mixed mode with Foundation included before choosing Foundation — Update")
             runtime = compatible_runtime_info(root)
-            tag = resolve_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), runtime)
+            tag = resolve_foundations_version("latest", runtime)
             # An update is a privileged framework operation even when no code
             # is currently installed (or SQL backup is disabled). Validate the
             # database first so AMP reports connectivity failures before any
@@ -4781,15 +4772,17 @@ def reconcile(root: Path) -> None:
         matching = [item for item in binary_info.get("runtime_builds", []) if item.get("version") == runtime.get("arcane_version")]
         if not matching or runtime.get("runtime_commit") not in {item.get("commit") for item in matching}:
             raise IntegrationError("ArcaneMP version reported by its local API differs from the imported runtime binary; refusing an unverified Foundation combination")
-        selected_tag = resolve_foundations_version(os.environ.get("HMP_AMP_FOUNDATIONS_VERSION", "auto"), runtime)
+        selected_tag = read_state(root).get("foundations_version")
+        if selected_tag:
+            validate_foundations_compatibility(selected_tag, runtime)
+        else:
+            selected_tag = resolve_foundations_version("latest", runtime)
         selected_present = set(selection) <= {name for name in resource_dirs(root) if name.startswith("hmp-")}
         if not selected_present:
             check_database()
             install_foundations(root, selected_tag, update=False)
-        elif flag("HMP_AMP_AUTO_UPDATE_FOUNDATIONS"):
-            install_foundations(root, selected_tag, update=True)
         if gamemodes:
-            install_gamemodes(root, selected_tag, set(gamemodes), update=flag("HMP_AMP_AUTO_UPDATE_FOUNDATIONS"))
+            install_gamemodes(root, selected_tag, set(gamemodes), update=False)
         sync_foundations_state(root, True)
         reconcile_resource_selection(root, mode, selection)
         reconcile_gamemode_selection(root, gamemodes)

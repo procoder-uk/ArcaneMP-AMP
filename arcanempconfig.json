@@ -494,8 +494,8 @@
     "Order": 90
   },
   {
-    "DisplayName": "Automatically update Foundation",
-    "Description": "On AMP Update, update the installed pack to the selected pinned release. Database migrations are forward-only; take and retain backups.",
+    "DisplayName": "Legacy Foundation automatic update setting",
+    "Description": "Migration only. Foundation updates require an explicit maintenance operation.",
     "FieldName": "AutoUpdateFoundations",
     "InputType": "checkbox",
     "Category": "03 Framework",
@@ -665,8 +665,8 @@
     "Order": 61
   },
   {
-    "DisplayName": "Foundation release",
-    "Description": "Automatic chooses only a release with a pinned manifest catalog and verified compatibility metadata. Currently v0.12.0 is the only supported catalog entry.",
+    "DisplayName": "Legacy Foundation version setting",
+    "Description": "Migration only. Foundation install and update check the latest published stable release.",
     "FieldName": "FoundationsVersion",
     "InputType": "enum",
     "Category": "03 Framework",
@@ -676,7 +676,8 @@
     },
     "DefaultValue": "auto",
     "Subcategory": "Foundation:extension:2",
-    "Order": 5
+    "Order": 5,
+    "Hidden": true
   },
   {
     "DisplayName": "hmp-blips custom replacement path",

@@ -61,7 +61,7 @@
   },
   {
     "DisplayName": "Selected framework",
-    "Description": "Select Vanilla, Foundations, Academy, Custom, or Mixture (Experimental). Selection does not install resources. Save and run validation through the maintenance operation. Mixture is currently blocked because no cross-framework set is verified.",
+    "Description": "Legacy field retained for existing AMP instance compatibility. Framework mode is derived from the independent Enable Foundations, Enable ArcaneMP Academy and Enable Custom Resources toggles below; no separate Vanilla state is needed.",
     "FieldName": "FrameworkSelection",
     "InputType": "enum",
     "Category": "03 Framework",
@@ -69,12 +69,13 @@
     "Subcategory": "General:settings:1",
     "Order": 1,
     "EnumValues": {
-      "Vanilla": "vanilla",
-      "HMP Foundations": "foundations",
-      "Eternal Academy RP": "academy",
-      "Custom Resources": "custom",
-      "Mixture (Experimental)": "mixture"
-    }
+      "vanilla": "Vanilla",
+      "foundations": "HMP Foundations",
+      "academy": "Eternal Academy RP",
+      "custom": "Custom Resources",
+      "mixture": "Mixture (Experimental)"
+    },
+    "Hidden": true
   },
   {
     "DisplayName": "Apply AMP identity settings to server.json",
@@ -91,38 +92,38 @@
     "Order": 8
   },
   {
-    "DisplayName": "Runtime and resource maintenance operation",
-    "Description": "One authoritative operation selector. Save settings, then use AMP Status > Update (Status → Update). AMP Generic Module does not document per-category shared controls or live dynamic status fields; results print in console and resource-manager/STATUS.md.",
+    "DisplayName": "Maintenance action",
+    "Description": "Choose the operation, save settings, then run AMP Status > Update. Apply Configuration is the default. AMP has one operation selector; detailed custom-resource operations remain available here.",
     "FieldName": "UpdateAction",
     "InputType": "enum",
     "Category": "01 Getting Started",
     "EnumValues": {
-      "Check versions and compatibility": "check-updates",
-      "Validate / reconcile settings": "reconcile",
-      "Install / Update ArcaneMP from uploaded ZIP": "install-update-server",
-      "Rollback ArcaneMP runtime": "rollback-server",
-      "Update Foundations": "update-foundations",
-      "Rollback Foundations code": "rollback-foundations",
-      "Validate database connection": "check-database",
-      "Back up database now": "backup-database",
-      "Install / Update Eternal Academy RP": "install-academy",
-      "Rollback Eternal Academy RP": "rollback-academy",
-      "Validate Academy selection": "check-academy",
-      "Check custom resource registry": "check-custom-resources",
-      "Install approved uploaded resources": "install-uploaded-resources",
-      "Reconcile custom resource enablement": "reconcile-custom-resources",
-      "Register custom resource": "register-custom-resource",
-      "Inspect GitHub repository resources": "inspect-custom-repository",
-      "Inspect registered source": "inspect-custom-resource",
-      "Approve reviewed source": "approve-custom-resource",
-      "Install approved custom resource": "install-custom-resource",
-      "Update approved custom resource": "update-custom-resource",
-      "Rollback custom resource code": "rollback-custom-resource",
-      "Remove custom resource code to backup": "remove-custom-resource-code",
-      "Remove custom resource registration": "remove-custom-resource-registration",
-      "Discover custom configuration": "discover-custom-config",
-      "Validate custom configuration": "validate-custom-config",
-      "Apply custom configuration": "apply-custom-config"
+      "check-updates": "Check for Updates",
+      "reconcile": "Apply Configuration",
+      "install-update-server": "Install or Update ArcaneMP",
+      "rollback-server": "Rollback ArcaneMP runtime",
+      "update-foundations": "Update Foundations",
+      "rollback-foundations": "Rollback Foundations code",
+      "check-database": "Validate database connection",
+      "backup-database": "Back up database now",
+      "install-academy": "Install / Update Eternal Academy RP",
+      "rollback-academy": "Rollback Eternal Academy RP",
+      "check-academy": "Validate Academy selection",
+      "check-custom-resources": "Check custom resource registry",
+      "install-uploaded-resources": "Install approved uploaded resources",
+      "reconcile-custom-resources": "Reconcile custom resource enablement",
+      "register-custom-resource": "Register custom resource",
+      "inspect-custom-repository": "Inspect GitHub repository resources",
+      "inspect-custom-resource": "Inspect registered source",
+      "approve-custom-resource": "Approve reviewed source",
+      "install-custom-resource": "Install approved custom resource",
+      "update-custom-resource": "Update approved custom resource",
+      "rollback-custom-resource": "Rollback custom resource code",
+      "remove-custom-resource-code": "Remove custom resource code to backup",
+      "remove-custom-resource-registration": "Remove custom resource registration",
+      "discover-custom-config": "Discover custom configuration",
+      "validate-custom-config": "Validate custom configuration",
+      "apply-custom-config": "Apply custom configuration"
     },
     "DefaultValue": "reconcile",
     "Subcategory": "General:settings:1",
@@ -359,7 +360,7 @@
       "False": "0",
       "True": "1"
     },
-    "DefaultValue": "0",
+    "DefaultValue": "1",
     "Subcategory": "Foundations:extension:2",
     "Order": 2
   },
@@ -610,8 +611,8 @@
     "InputType": "enum",
     "Category": "03 Framework",
     "EnumValues": {
-      "Full": "full",
-      "Custom": "custom"
+      "full": "Full",
+      "custom": "Custom"
     },
     "DefaultValue": "full",
     "Subcategory": "Foundations:extension:2",
@@ -648,7 +649,7 @@
     "InputType": "enum",
     "Category": "03 Framework",
     "EnumValues": {
-      "Automatic": "auto",
+      "auto": "Automatic",
       "v0.12.0": "v0.12.0"
     },
     "DefaultValue": "auto",
@@ -1787,7 +1788,7 @@
   },
   {
     "DisplayName": "Enable custom resources",
-    "Description": "Allows independent resources under resources/. For the current file-based manager, edit resource-manager/registry.json in AMP File Manager, review code, then use the maintenance operation. Framework module selection remains in Framework → General.",
+    "Description": "Enable independently managed custom resources. When all component toggles are off, the server runs vanilla ArcaneMP.",
     "FieldName": "EnableCustomResources",
     "InputType": "checkbox",
     "Category": "03 Framework",
@@ -1795,7 +1796,7 @@
       "False": "0",
       "True": "1"
     },
-    "DefaultValue": "1",
+    "DefaultValue": "0",
     "Subcategory": "Custom:widgets:4",
     "Order": 1
   },
@@ -1853,8 +1854,8 @@
     "Subcategory": "Registration:widgets:2",
     "Order": 153,
     "EnumValues": {
-      "GitHub repository": "github",
-      "Uploaded ZIP": "uploaded"
+      "github": "GitHub repository",
+      "uploaded": "Uploaded ZIP"
     }
   },
   {
@@ -1917,10 +1918,10 @@
     "Subcategory": "Registration:widgets:2",
     "Order": 159,
     "EnumValues": {
-      "Vanilla": "vanilla",
-      "HMP Foundations": "foundations",
-      "Academy": "academy",
-      "Custom": "custom"
+      "vanilla": "Vanilla",
+      "foundations": "HMP Foundations",
+      "academy": "Academy",
+      "custom": "Custom"
     }
   },
   {
@@ -1938,4 +1939,3 @@
     }
   }
 ]
-

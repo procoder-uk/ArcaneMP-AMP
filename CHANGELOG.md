@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Populate AMP-supported subcategories for Getting Started, Database and Arcane Admin so their single-tab settings render. Use verified Material icon identifiers and numeric subcategory ordering; preserve all 160 field records and runtime metadata.
 - Follow Academy's upstream rename to `Reissmc/ArcaneMP-Academy`. Verified the existing pinned commit is present, updated the immutable archive URL/root, and added update discovery against the renamed repository. Compared the reviewed pin with the observed head: seven new resource manifests, existing package manifests unchanged, but source/data changes remain unreviewed. No license was found at either tree; authorization and the `academy-management` block remain.
 - Complete the next custom-resource manager phase: discover multiple real ArcaneMP resources in public GitHub repositories; register one exact module at a time; inspect and explicitly approve a source pinned to a full commit and archive SHA-256; install/update with backup, dependency validation and journaled rollback; safely remove code into backups; and validate/apply only metadata-declared custom configuration while preserving unknown keys and redacting sensitive values.
 - Keep third-party source updates manual. GitHub checks report available refs but never install code; each commit/digest needs fresh review. Preserve existing registry selections, migrate schema v1 with a private backup, and clear old unbound approvals.

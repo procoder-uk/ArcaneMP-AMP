@@ -788,7 +788,7 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual({"ImportArchivePath", "ImportArchiveSHA256", "ServerHost", "MaxPlayers", "ServerToken", "JoinPassword", "ApplyServerSettings", "UpdateAction", "PackageSecret"}, {item["FieldName"] for item in fields})
         self.assertEqual("vanilla", next(item["DefaultValue"] for item in config if item["FieldName"] == "FrameworkSelection"))
         for item in fields:
-            self.assertEqual("", item.get("Subcategory", ""), item["FieldName"])
+            self.assertEqual("General:settings:1", item["Subcategory"], item["FieldName"])
         self.assertEqual("uploads/server-linux.zip", next(item["DefaultValue"] for item in fields if item["FieldName"] == "ImportArchivePath"))
         self.assertEqual("MafiaHub Listing — Masterlist / Server Push Key", next(item["DisplayName"] for item in fields if item["FieldName"] == "ServerToken"))
         token = next(item for item in fields if item["FieldName"] == "ServerToken")
@@ -1489,9 +1489,30 @@ class ConsolidationAndResourceManagerTests(unittest.TestCase):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
         categories = {item["Category"] for item in config}
         self.assertEqual({"01 Getting Started", "02 Database", "03 Framework", "04 Arcane Admin", "05 Custom Resources"}, categories)
-        self.assertEqual({""}, {item.get("Subcategory", "") for item in config if item["Category"] in {"01 Getting Started", "02 Database", "04 Arcane Admin"}})
+        self.assertEqual(160, len(config), "The existing AMP settings must not be lost")
+        self.assertEqual(160, len({item["FieldName"] for item in config}), "FieldName identifiers must remain unique")
+        expected_single_tabs = {
+            "01 Getting Started": ("General:settings:1", 9),
+            "02 Database": ("Database Settings:database:1", 7),
+            "04 Arcane Admin": ("Administration:admin_panel_settings:1", 1),
+        }
+        for category, (subcategory, expected_count) in expected_single_tabs.items():
+            with self.subTest(category=category):
+                fields = [item for item in config if item["Category"] == category]
+                self.assertEqual(expected_count, len(fields))
+                self.assertEqual({subcategory}, {item["Subcategory"] for item in fields})
+        self.assertTrue(all(isinstance(item.get("Subcategory"), str) and item["Subcategory"].strip() for item in config))
+        for item in config:
+            with self.subTest(field=item["FieldName"]):
+                self.assertRegex(item["Subcategory"], r"^[A-Za-z][A-Za-z0-9 _-]*:[a-z][a-z0-9_]*:[1-9][0-9]*$")
+        unchanged_fields = [{key: value for key, value in item.items() if key != "Subcategory"} for item in config]
+        unchanged_digest = hashlib.sha256(json.dumps(unchanged_fields, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+        self.assertEqual("791cf862b72d6c0aa5c0fdc129126113127c376da3a7a1e248ea669dc91bdf0e", unchanged_digest,
+                         "Only Subcategory values may change in this UI fix")
         framework_tabs = {item["Subcategory"].split(":", 1)[0] for item in config if item["Category"] == "03 Framework"}
         self.assertEqual({"General", "Foundations", "Academy", "Custom"}, framework_tabs)
+        custom_resource_tabs = {item["Subcategory"].split(":", 1)[0] for item in config if item["Category"] == "05 Custom Resources"}
+        self.assertEqual({"General", "Registration", "Source"}, custom_resource_tabs)
         self.assertEqual("05 Custom Resources", next(item["Category"] for item in config if item["FieldName"] == "ReviewCustomResourceCode"))
         self.assertEqual("0", next(item["DefaultValue"] for item in config if item["FieldName"] == "ReviewCustomResourceCode"))
         self.assertEqual("mixture", next(item for item in config if item["FieldName"] == "FrameworkSelection")["EnumValues"]["Mixture (Experimental)"])

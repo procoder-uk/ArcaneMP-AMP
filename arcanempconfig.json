@@ -6,7 +6,7 @@
     "InputType": "text",
     "Category": "01 Getting Started",
     "DefaultValue": "uploads/server-linux.zip",
-    "Subcategory": "",
+    "Subcategory": "General:settings:1",
     "Order": 1
   },
   {
@@ -16,7 +16,7 @@
     "InputType": "text",
     "Category": "01 Getting Started",
     "DefaultValue": "",
-    "Subcategory": "",
+    "Subcategory": "General:settings:1",
     "Order": 2
   },
   {
@@ -26,7 +26,7 @@
     "InputType": "text",
     "Category": "01 Getting Started",
     "DefaultValue": "0.0.0.0",
-    "Subcategory": "",
+    "Subcategory": "General:settings:1",
     "Order": 3
   },
   {
@@ -36,7 +36,7 @@
     "InputType": "number",
     "Category": "01 Getting Started",
     "DefaultValue": "32",
-    "Subcategory": "",
+    "Subcategory": "General:settings:1",
     "Order": 4
   },
   {
@@ -46,7 +46,7 @@
     "InputType": "password",
     "Category": "01 Getting Started",
     "DefaultValue": "",
-    "Subcategory": "",
+    "Subcategory": "General:settings:1",
     "Order": 5
   },
   {
@@ -56,7 +56,7 @@
     "InputType": "password",
     "Category": "01 Getting Started",
     "DefaultValue": "",
-    "Subcategory": "",
+    "Subcategory": "General:settings:1",
     "Order": 6
   },
   {
@@ -87,7 +87,7 @@
       "True": "1"
     },
     "DefaultValue": "1",
-    "Subcategory": "",
+    "Subcategory": "General:settings:1",
     "Order": 8
   },
   {
@@ -125,7 +125,7 @@
       "Apply custom configuration": "apply-custom-config"
     },
     "DefaultValue": "reconcile",
-    "Subcategory": "",
+    "Subcategory": "General:settings:1",
     "Order": 9
   },
   {
@@ -135,7 +135,7 @@
     "InputType": "text",
     "Category": "02 Database",
     "DefaultValue": "127.0.0.1",
-    "Subcategory": "",
+    "Subcategory": "Database Settings:database:1",
     "Order": 1
   },
   {
@@ -146,7 +146,7 @@
     "minValue": "1",
     "maxValue": "65535",
     "DefaultValue": "3306",
-    "Subcategory": ""
+    "Subcategory": "Database Settings:database:1"
   },
   {
     "DisplayName": "Database name",
@@ -154,7 +154,7 @@
     "InputType": "text",
     "Category": "02 Database",
     "DefaultValue": "hogwartsmp",
-    "Subcategory": ""
+    "Subcategory": "Database Settings:database:1"
   },
   {
     "DisplayName": "Database username",
@@ -162,7 +162,7 @@
     "InputType": "text",
     "Category": "02 Database",
     "DefaultValue": "hogwartsmp",
-    "Subcategory": ""
+    "Subcategory": "Database Settings:database:1"
   },
   {
     "DisplayName": "Database password",
@@ -171,7 +171,7 @@
     "InputType": "password",
     "Category": "02 Database",
     "DefaultValue": "",
-    "Subcategory": ""
+    "Subcategory": "Database Settings:database:1"
   },
   {
     "DisplayName": "Back up database before updates",
@@ -184,7 +184,7 @@
       "True": "1"
     },
     "DefaultValue": "1",
-    "Subcategory": ""
+    "Subcategory": "Database Settings:database:1"
   },
   {
     "DisplayName": "Enable database for standalone custom resources",
@@ -197,7 +197,7 @@
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": ""
+    "Subcategory": "Database Settings:database:1"
   },
   {
     "DisplayName": "Enable Foundations",
@@ -686,7 +686,7 @@
     "InputType": "password",
     "Category": "04 Arcane Admin",
     "DefaultValue": "",
-    "Subcategory": "",
+    "Subcategory": "Administration:admin_panel_settings:1",
     "Order": 1
   },
   {
@@ -1806,7 +1806,7 @@
     "InputType": "password",
     "Category": "01 Getting Started",
     "DefaultValue": "",
-    "Subcategory": "",
+    "Subcategory": "General:settings:1",
     "Order": 7
   },
   {

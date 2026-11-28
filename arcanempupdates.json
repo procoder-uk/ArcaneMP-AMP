@@ -3,7 +3,7 @@
     "UpdateStageName": "Fetch ArcaneMP AMP helper",
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
-    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/b68fe0b80cd431942d63448351bc8bffcd81214b/amp_arcanemp.py",
+    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/5633993cee88a394f8e4d4bebb9e3b5a1ef2b277/amp_arcanemp.py",
     "OverwriteExistingFiles": true,
     "SkipOnFailure": false
   },
@@ -11,7 +11,7 @@
     "UpdateStageName": "Create ArcaneMP server.json when absent",
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
-    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/b68fe0b80cd431942d63448351bc8bffcd81214b/server.json",
+    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/5633993cee88a394f8e4d4bebb9e3b5a1ef2b277/server.json",
     "OverwriteExistingFiles": false,
     "SkipOnFailure": false
   },
@@ -19,7 +19,7 @@
     "UpdateStageName": "Fetch pinned Foundation manifest catalog",
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
-    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/b68fe0b80cd431942d63448351bc8bffcd81214b/foundations-resources.json",
+    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/5633993cee88a394f8e4d4bebb9e3b5a1ef2b277/foundations-resources.json",
     "OverwriteExistingFiles": true,
     "SkipOnFailure": false
   },
@@ -27,7 +27,7 @@
     "UpdateStageName": "Fetch pinned Academy resource catalog",
     "UpdateSourcePlatform": "Linux",
     "UpdateSource": "FetchURL",
-    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/b68fe0b80cd431942d63448351bc8bffcd81214b/academy-resources.json",
+    "UpdateSourceData": "https://raw.githubusercontent.com/procoder-uk/ArcaneMP-AMP/5633993cee88a394f8e4d4bebb9e3b5a1ef2b277/academy-resources.json",
     "OverwriteExistingFiles": true,
     "SkipOnFailure": false
   },

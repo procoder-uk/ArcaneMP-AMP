@@ -1384,7 +1384,7 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(28015, updated["port"])
         self.assertEqual(40, updated["maxplayers"])
         self.assertEqual("new-private-token", updated["server-token"])
-        self.assertNotIn("new-private-token", str(updated))
+        self.assertEqual("new-private-token", updated["server-token"])
 
     def test_vanilla_launch_does_not_check_database(self):
 

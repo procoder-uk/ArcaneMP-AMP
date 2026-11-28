@@ -43,3 +43,9 @@ Refresh the repository/template configuration in AMP and retain the existing ins
 - [Troubleshooting](TROUBLESHOOTING.md)
 
 
+
+## Apply Configuration and component selection
+
+The Framework tab uses independent Foundations, Academy and Custom Resources enable toggles; Vanilla is derived when they are all off. Save, select **Apply Configuration** (the stored operation is `reconcile`) under 01 Getting Started, then run **Status → Update**. New installations keep Foundations disabled by default, while its Auto Install setting is enabled so that deliberately enabling Foundations installs the pinned pack. Academy installs only the selected modules from its reviewed commit after authorization.
+
+The old selector field is hidden but retained for instance compatibility. Review the new toggles before saving a refreshed template. AMP's Generic Module does not document installed-component-dependent visibility or separate custom action buttons, so settings remain in static categories and advanced operations remain in the operation selector. Foundations and Academy cannot both be active until their mixed compatibility is reviewed.

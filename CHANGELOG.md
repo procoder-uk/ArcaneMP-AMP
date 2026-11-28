@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix every AMP dropdown to use canonical stored values as enum keys and human-readable labels as values, with exact legacy operation-label normalization. Make the framework mode derive from independent component toggles, retain the old selector hidden for compatibility, and have Apply Configuration install missing authorized Academy selections. Default new Foundations installations to auto-install while keeping Foundations itself disabled. Switch AMP stop handling to the documented SIGTERM path, forward shutdown signals to the isolated server process group, and report forced SIGKILL separately.
+
 - Expand the MafiaHub listing investigation. Document ArcaneMP's token-only runtime settings, the authenticated dashboard boundary, local information API limits, manual registration/listing checks, and the distinction between ArcaneMP documentation and KCDC's documented registration metadata. No speculative AMP fields, management API calls, or listing diagnostics were added.
 - Audit ArcaneMP server identity against its current configuration reference, official hosting example and masterlist guide. Confirmed that no server-name override or editable listing metadata fields are documented; do not add a nonfunctional AMP Server Name field or guessed JSON property. Document supported visibility via `server-token` and preserve existing unrecognized `server.json` metadata.
 - Rename the user-facing AMP application and Create Instance template to **Hogwarts Legacy MP** while retaining ArcaneMP as the underlying server software.

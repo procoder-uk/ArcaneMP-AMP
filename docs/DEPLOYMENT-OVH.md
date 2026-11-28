@@ -1,6 +1,6 @@
 # Controlled first deployment: OVH dedicated server
 
-This guide prepares one ArcaneMP instance on the stated Ubuntu 24.04.5 host. It does not make any changes to the OVH server. Foundations stays disabled until the vanilla server has been checked.
+This guide prepares one **Hogwarts Legacy MP** AMP instance, powered by ArcaneMP, on the stated Ubuntu 24.04.5 host. It does not make any changes to the OVH server. Foundations stays disabled until the vanilla server has been checked.
 
 For the in-panel upload, identity, framework selector, static launch checklist and Foundation-to-selector migration steps, see [Getting Started](GETTING-STARTED.md). For the separate Academy source/security review and test boundary, see [Eternal Academy RP](ETERNAL-ACADEMY-RP.md).
 
@@ -24,12 +24,12 @@ For the in-panel upload, identity, framework selector, static launch checklist a
    ```
 
 4. Save it, then use AMP's refresh/reload action for available templates. If the list does not update, check the main instance log for repository fetch/manifest errors and confirm the host can reach GitHub over HTTPS.
-5. The repository uses the current Generic Module files at the repository root: `arcanemp.kvp`, `arcanempconfig.json`, `arcanempmetaconfig.json`, `arcanempports.json`, and `arcanempupdates.json`. AMP should list **ArcaneMP - Hogwarts Legacy Multiplayer** under Create Instance. This listing has not been tested on the live AMP panel yet.
+5. The repository uses the current Generic Module files at the repository root: `arcanemp.kvp`, `arcanempconfig.json`, `arcanempmetaconfig.json`, `arcanempports.json`, and `arcanempupdates.json`. The manifest's user-facing name is **Hogwarts Legacy MP**. Verify the listing in AMP's Create Instance menu after refreshing templates.
 
 ## 2. Create the first isolated instance
 
-1. Choose **Create Instance** and select **ArcaneMP - Hogwarts Legacy Multiplayer**.
-2. Give the instance a distinct name, for example `ArcaneMP-Vanilla-01`.
+1. Choose **Create Instance** and select **Hogwarts Legacy MP**.
+2. Give the new instance a distinct name, for example `HogwartsLegacyMP-Vanilla-01`.
 3. Assign an unused game port. Start with **27015** only after confirming it is unused in AMP and on the host. The AMP port definition reserves TCP and UDP for that same number.
 4. In **03 Framework → General**, leave **Vanilla** selected. Keep **Enable Foundations** and **Enable Eternal Academy RP** off. Keep the Foundations automatic install/update controls off.
 5. Leave the database settings empty/default. The vanilla path does not contact a database.
@@ -46,7 +46,7 @@ For the in-panel upload, identity, framework selector, static launch checklist a
    ```
 
    The current official guide mentions `libnode.so.141`; the supplied 1.15.1 archive contains its matching `libnode.so.147`. Keep the included library beside the executable. Do not rename or replace it.
-3. Run AMP **Status → Update** once to automatically prepare instance directories. Open the new ArcaneMP instance's **File Manager** and upload either a prepared Linux `server-linux.zip` or the complete release ZIP under `GenericApplication/uploads/`.
+3. Run AMP **Status → Update** once to automatically prepare instance directories. Open the new instance's **File Manager** and upload either a prepared Linux `server-linux.zip` or the complete release ZIP under `GenericApplication/uploads/`.
 4. In **01 Getting Started**, set **Uploaded ArcaneMP Linux ZIP path** to:
 
    ```text
@@ -150,6 +150,7 @@ To roll back the ArcaneMP executable and supporting libraries, first disable Fou
 - [ ] A second instance uses a distinct port and isolated data/database.
 
 Passing the repository's unit tests does not substitute for this live AMP acceptance run.
+
 
 
 

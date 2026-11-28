@@ -3,7 +3,7 @@
 ## First instance
 
 1. Add `procoder-uk/ArcaneMP-AMP:main` through AMP **Configuration → Instance Deployment → Configuration Repositories**, fetch the repository, and refresh the template list.
-2. Create an ArcaneMP instance. Keep Foundations, Academy and custom resources disabled for the first vanilla boot.
+2. Create a **Hogwarts Legacy MP** instance. Keep Foundations, Academy and custom resources disabled for the first vanilla boot. ArcaneMP is the dedicated server software it runs.
 3. Run AMP **Status → Update** once. Before the runtime is installed this operation now prepares `uploads/`, `resources/`, `data/`, `logs/`, `backups/`, `configuration/`, `resource-manager/`, `uploads/resources/`, and non-overwriting instructions/registry files. A missing binary is an upload prompt, not a destructive failure.
 
 ## Get the official ArcaneMP Linux server ZIP
@@ -45,4 +45,5 @@ Keep Vanilla selected while first booting. Only after that succeeds should you r
 - [Arcane Admin limitations](ARCANE-ADMIN.md).
 
 The requested configuration category order uses numeric prefixes (`01`–`05`) because AMP sorts alphabetically and the Generic Module guide does not document a category order setting. Existing setting identifiers have been retained; verify the saved values when refreshing an existing instance and do not recreate it.
+
 

@@ -11,7 +11,7 @@
 
 1. In AMP ADS, open **Configuration → Instance Deployment → Configuration Repositories**.
 2. Add `procoder-uk/ArcaneMP-AMP:main` (owner/repository:branch), then fetch it.
-3. Refresh the browser/template list. ArcaneMP should appear in Create Instance under the template prefix/variant naming AMP derives from the repository manifest.
+3. Refresh the browser/template list. The template is named **Hogwarts Legacy MP** and should appear in Create Instance with that name.
 4. Create the instance. Do not recreate an existing one to apply an update.
 
 ## First Update and official runtime
@@ -41,4 +41,5 @@ Refresh the repository/template configuration in AMP and retain the existing ins
 - [Academy](ETERNAL-ACADEMY-RP.md)
 - [Custom resources](CUSTOM-RESOURCES.md)
 - [Troubleshooting](TROUBLESHOOTING.md)
+
 

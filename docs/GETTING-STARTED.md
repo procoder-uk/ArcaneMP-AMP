@@ -23,7 +23,7 @@ Upload using the ArcaneMP instance's AMP File Manager to `GenericApplication/upl
 2. Select **Install / Update ArcaneMP from uploaded ZIP** under **Runtime and resource maintenance operation**.
 3. Save settings and click AMP **Status → Update**.
 4. Confirm output reports archive validation, staging, imported executable/libraries and successful runtime detection. Do not proceed if it reports an incomplete/ambiguous archive or checksum mismatch.
-5. Select **Validate / reconcile settings**, save, then **Status → Update** again. Start the instance in vanilla mode.
+5. Select **Apply Configuration**, save, then run **Status → Update** again. Start the instance in vanilla mode.
 
 ## MafiaHub registration, server name and public listing
 

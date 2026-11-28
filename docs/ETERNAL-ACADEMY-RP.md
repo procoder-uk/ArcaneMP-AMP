@@ -85,3 +85,7 @@ The legacy `hogwarts-rp` monolith is not installed alongside modular resources. 
 - Static manifest and extraction tests do not establish live AMP UI behavior or runtime compatibility.
 
 
+
+## Applying Academy settings
+
+Enable Academy, confirm its separate source authorization, select the intended modules, save, then choose **Apply Configuration** and run AMP Status → Update. Missing selected modules are installed from the reviewed immutable commit. Existing unowned resource directories are never overwritten. Academy and Foundations may both be installed only when a safe staging model exists; simultaneous activation remains blocked by compatibility validation.

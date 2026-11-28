@@ -48,3 +48,10 @@
 When sharing logs, remove tokens, password values, database hosts/credentials, admin bootstrap secrets and player identifiers.
 
 
+
+## AMP update and shutdown errors
+
+- **Unknown update operation shows a readable label:** refresh the template and helper from the repository, save the maintenance selection, then run Status → Update again. The helper accepts only exact known legacy labels and canonical operation IDs; arbitrary values still fail closed.
+- **AMP stop ends with status -9:** this is a forced SIGKILL and is reported as a failed stop. The template now requests SIGTERM, which ArcaneMP documents as a graceful shutdown signal, and the wrapper forwards signals to the isolated server process group. Check the first ArcaneMP error in the console and `logs/hogwarts-mp.log`; do not treat SIGKILL as success.
+- **Framework selector no longer appears:** use the Foundations, Academy and Custom Resources enable toggles. Vanilla is derived when all are off. Existing selector state is retained but is not authoritative; review toggles before applying.
+- **Apply Configuration will not enable Foundations and Academy together:** mixed activation is blocked pending compatibility review. Disabling a framework parks its managed code; the installation itself remains on disk.

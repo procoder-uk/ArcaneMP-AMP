@@ -53,7 +53,7 @@ MafiaHub's authenticated dashboard and public directory are linked in [Getting S
 
 ## Frameworks
 
-`Framework → General → Selected framework` is the canonical selector. Selection alone does not install or start a framework. Keep Foundation and Academy toggles off for a vanilla first start.
+The Framework page uses independent Foundations, Academy and Custom Resources toggles; Vanilla is derived when all are off. Keep all three off for a vanilla first start. Apply Configuration (Status → Update) validates and reconciles the selected state.
 
 - **Vanilla** — no framework database dependency.
 - **Foundations** — official v0.12.0 release, complete resource set pinned together. Read [compatibility and resource details](docs/FOUNDATIONS-COMPATIBILITY.md) and [database setup](docs/DATABASE.md) before enabling.
@@ -125,3 +125,13 @@ CI validates JSON/KVP files and helper tests on Ubuntu. Tests do not run AMP or 
 - [Changelog](CHANGELOG.md)
 
 
+
+## Framework selection and Apply Configuration
+
+The Framework page uses independent enable toggles for Foundations, Academy and custom resources. Vanilla is derived when all three are disabled. The old `FrameworkSelection` field is retained as a hidden compatibility setting; the helper does not use it to re-enable a component. Existing instances should retain their current enable toggles. If a legacy selector disagrees with those toggles, review the toggles before applying settings.
+
+Save the settings, choose **Apply Configuration** (stored operation ID `reconcile`) in **01 Getting Started**, then use **Status → Update**. A selected Foundations installation uses the pinned v0.12.0 pack and its Auto Install option (enabled by default on new configurations). An enabled Academy selection installs missing selected modules from the already reviewed immutable commit after source authorization. Reconciliation does not silently move to newer upstream commits.
+
+The AMP Generic Module supports fixed Hidden fields and category tabs, but its documented manifest does not provide conditional visibility tied to installed components. Foundations, Academy and custom resource settings therefore remain in static tabs. AMP also exposes one update operation selector, so this release retains detailed custom-resource operations there; a separate action-button UI is not implemented.
+
+For safety, simultaneous Foundations and Academy activation remains blocked until mixed resource compatibility has been reviewed. This change does not add package-only installation, selected-component removal, a factory reset, or a dual-framework resource activation model. Disabling a managed component continues to park known-managed code and preserve data; do not remove files manually.

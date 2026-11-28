@@ -20,6 +20,7 @@
 - Rename the AMP settings category to **Server and Framework Updates** and add selector-safety tests for every category and field identifier.
 - Fix AMP custom-setting interpolation: use `{{SettingName}}` for Generic Module `AppSettings` in environment variables and update executable arguments, retain `$` only for built-in AMP values, and fail clearly when AMP passes unresolved placeholders or invalid booleans.
 - Add regression coverage for update-action selection, all Foundations toggles/replacements, empty optional fields, paths containing spaces, special-character database passwords, unresolved tokens, and launch/update setting propagation.
+- Fix Academy rollback status reporting and correct CI assertions for the migrated Custom Resources setting, ordered Getting Started tabs, source-license wording, and failed-update test environment.
 - Repin the three AMP FetchURL source files to the immutable commit containing the corrected helper and configuration.
 - Fix the underlying AMP directory composition by using literal instance-relative `./GenericApplication/` for `App.RootDir` and `App.BaseDirectory`, and omitting `UpdateSourceTarget` so FetchURL writes directly to RootDir. Remove redundant slashes from `FullBaseDir` script arguments and model AMP's root + target + URL basename behavior in regression tests.
 

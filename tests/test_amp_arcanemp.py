@@ -781,13 +781,16 @@ class TemplateTests(unittest.TestCase):
         by_name = {setting["FieldName"]: setting for setting in foundation_settings}
         expected_defaults = {
             "EnableFoundations": "0", "AutoInstallFoundations": "0", "AutoUpdateFoundations": "0",
-            "EnableCustomResources": "1", "FoundationsMode": "full", "AdminBootstrapSecret": "",
+            "FoundationsMode": "full", "AdminBootstrapSecret": "",
             "FoundationsVersion": "auto",
         }
         for field_name, default_value in expected_defaults.items():
             self.assertEqual(default_value, by_name[field_name]["DefaultValue"], field_name)
         self.assertEqual("General Settings:settings:1", by_name["AutoUpdateFoundations"]["Subcategory"])
         self.assertEqual("General Settings:settings:1", by_name["FoundationsVersion"]["Subcategory"])
+        by_all_names = {setting["FieldName"]: setting for setting in config}
+        self.assertEqual("Custom Resources", by_all_names["EnableCustomResources"]["Category"])
+        self.assertEqual("1", by_all_names["EnableCustomResources"]["DefaultValue"])
         for setting in foundation_settings:
             if setting["FieldName"].endswith("_Replacement"):
                 self.assertEqual("", setting["DefaultValue"], setting["FieldName"])
@@ -799,7 +802,7 @@ class TemplateTests(unittest.TestCase):
         fields = [item for item in config if item["Category"] == "Getting Started"]
         self.assertEqual({"ImportArchivePath", "ImportArchiveSHA256", "ServerHost", "MaxPlayers", "ServerToken", "JoinPassword", "FrameworkSelection"}, {item["FieldName"] for item in fields})
         self.assertEqual("vanilla", next(item["DefaultValue"] for item in fields if item["FieldName"] == "FrameworkSelection"))
-        order = {name: index for index, name in enumerate(("Install Server", "Server Identity", "MafiaHub Listing", "Choose Framework"), 1)}
+        order = {name: index for index, name in enumerate(("Install Server", "Server Identity", "MafiaHub Listing", "Choose Framework"), 2)}
         for item in fields:
             tab = item["Subcategory"].split(":", 1)[0]
             self.assertIn(tab, order)
@@ -817,7 +820,7 @@ class TemplateTests(unittest.TestCase):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
         self.assertEqual(30, len(catalog["resources"]))
         self.assertRegex(catalog["sourceCommit"], r"^[0-9a-f]{40}$")
-        self.assertIn("no LICENSE", catalog["licenseStatus"])
+        self.assertRegex(catalog["licenseStatus"], r"(?i)no license")
         self.assertEqual(["hogwarts-rp"], catalog["legacyResources"])
         self.assertTrue(catalog["resources"])
         self.assertTrue(catalog["blockedResources"]["academy-management"])
@@ -953,7 +956,7 @@ class TemplateTests(unittest.TestCase):
                 if Path(source).parent.name.startswith(".academy-stage-") and Path(destination).parent.name=="resources":
                     raise OSError("simulated Academy replacement failure")
                 return real_replace(source, destination)
-            with patch("amp_arcanemp.check_disk_space"), patch("amp_arcanemp.download", side_effect=make_download("second")), patch("amp_arcanemp.os.replace", side_effect=fail_resource_swap):
+            with patch.dict(os.environ, values, clear=False), patch("amp_arcanemp.check_disk_space"), patch("amp_arcanemp.download", side_effect=make_download("second")), patch("amp_arcanemp.os.replace", side_effect=fail_resource_swap):
                 with self.assertRaisesRegex(OSError, "simulated Academy replacement failure"):
                     amp.install_academy(root)
             self.assertEqual(original, (resource / "client/main.js").read_text())

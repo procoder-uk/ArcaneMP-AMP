@@ -1437,7 +1437,7 @@ def rollback_academy(root: Path) -> None:
         restore_academy_snapshot(root, current, preserve_from=current)
         journal.unlink(missing_ok=True)
         raise
-    print(f"Restored Academy resource code from {backup.relative_to(root)}. Database contents were not changed; current resources were retained in {current.relative_to(root)}.")
+    print(f"Restored Academy resource code from {backup.relative_to(root)}. Existing resource data and JSON configuration were preserved where present; database contents were not changed.")
 
 
 def restore_academy_snapshot(root: Path, backup: Path, preserve_from: Path | None = None) -> None:
@@ -1492,7 +1492,7 @@ def restore_academy_snapshot(root: Path, backup: Path, preserve_from: Path | Non
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(item, dest)
     write_state(root, saved_state)
-    print(f"Restored Academy resource code from {backup.relative_to(root)}. Database contents were not changed; current resources were retained in {current.relative_to(root)}.")
+    print(f"Restored Academy resource code from {backup.relative_to(root)}. Existing resource data and JSON configuration were preserved where present; database contents were not changed.")
 
 
 def load_manifest(path: Path) -> dict:

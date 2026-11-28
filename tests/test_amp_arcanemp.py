@@ -4,6 +4,7 @@ import os
 import re
 import stat
 import subprocess
+import shutil
 import tempfile
 import unittest
 import zipfile
@@ -846,12 +847,12 @@ class TemplateTests(unittest.TestCase):
             stage = Path(temp)
             archive_data = BytesIO()
             with zipfile.ZipFile(archive_data, "w") as archive:
-                prefix = f"Eternal-Academy-RP-{commit}/resources/academy-ui/"
+                prefix = f"ArcaneMP-Academy-{commit}/resources/academy-ui/"
                 archive.writestr(prefix + "package.json", json.dumps({"name": "academy-ui", "version": "1.0.0", "mafiahub": {"clientScripts": ["client/main.js"], "files": ["ui/**"]}}))
                 archive.writestr(prefix + "client/main.js", "// client")
                 archive.writestr(prefix + "ui/index.html", "<body></body>")
                 archive.writestr(prefix + "data/player.json", '{"private":true}')
-                archive.writestr(f"Eternal-Academy-RP-{commit}/server/data/profile.json", '{"private":true}')
+                archive.writestr(f"ArcaneMP-Academy-{commit}/server/data/profile.json", '{"private":true}')
             archive_data.seek(0)
             with zipfile.ZipFile(archive_data) as archive:
                 amp.academy_archive_resources(archive, selected, stage)
@@ -862,7 +863,7 @@ class TemplateTests(unittest.TestCase):
             stage = Path(temp)
             archive_data = BytesIO()
             with zipfile.ZipFile(archive_data, "w") as archive:
-                archive.writestr(f"Eternal-Academy-RP-{commit}/resources/academy-ui/../../evil.js", "bad")
+                archive.writestr(f"ArcaneMP-Academy-{commit}/resources/academy-ui/../../evil.js", "bad")
             archive_data.seek(0)
             with zipfile.ZipFile(archive_data) as archive, self.assertRaisesRegex(amp.IntegrationError, "Unsafe ZIP path"):
                 amp.academy_archive_resources(archive, selected, stage)
@@ -922,7 +923,7 @@ class TemplateTests(unittest.TestCase):
             def make_download(content):
                 def fake_download(_url, destination, _limit):
                     with zipfile.ZipFile(destination, "w") as archive:
-                        prefix=f"Eternal-Academy-RP-{amp.academy_catalog()['sourceCommit']}/resources/academy-ui/"
+                        prefix=f"ArcaneMP-Academy-{amp.academy_catalog()['sourceCommit']}/resources/academy-ui/"
                         archive.writestr(prefix+"package.json", json.dumps({"name":"academy-ui", "version":"1.0.0", "mafiahub":{"clientScripts":["client/main.js"], "files":["ui/**"]}}))
                         archive.writestr(prefix+"client/main.js", content)
                         archive.writestr(prefix+"ui/index.html", "<body></body>")
@@ -1107,7 +1108,7 @@ class TemplateTests(unittest.TestCase):
         action = next(setting for setting in config if setting["FieldName"] == "UpdateAction")
         self.assertEqual("01 Getting Started", action["Category"])
         self.assertEqual("reconcile", action["DefaultValue"])
-        self.assertEqual({"check-updates", "reconcile", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations", "check-database", "backup-database", "check-academy", "install-academy", "rollback-academy", "check-custom-resources", "install-uploaded-resources", "reconcile-custom-resources"}, set(action["EnumValues"].values()))
+        self.assertEqual(amp.UPDATE_ACTIONS, set(action["EnumValues"].values()))
         self.assertIn("Status > Update", action["Description"])
         self.assertTrue(any(setting["FieldName"] == "ImportArchivePath" and setting["Category"] == "01 Getting Started" for setting in config))
         self.assertTrue(any(setting["FieldName"] == "ImportArchiveSHA256" and setting["Category"] == "01 Getting Started" for setting in config))
@@ -1454,6 +1455,36 @@ class TemplateTests(unittest.TestCase):
 
 
 class ConsolidationAndResourceManagerTests(unittest.TestCase):
+    def test_reviewed_archive_path_rejects_symlink_components(self):
+        with tempfile.TemporaryDirectory() as temp, tempfile.TemporaryDirectory() as outside:
+            root = Path(temp)
+            try:
+                (root / "uploads").symlink_to(Path(outside), target_is_directory=True)
+            except OSError as exc:
+                self.skipTest(f"Symlink creation is unavailable in this environment: {exc}")
+            with self.assertRaisesRegex(amp.IntegrationError, "must not pass through a symlink"):
+                amp.safe_instance_relative_path(root, "uploads/resource.zip", "Reviewed archive path")
+
+    def test_academy_renamed_repository_keeps_verified_commit_and_checks_new_source(self):
+        catalog = amp.academy_catalog()
+        self.assertEqual("Reissmc/ArcaneMP-Academy", catalog["sourceRepository"])
+        self.assertEqual("https://github.com/Reissmc/ArcaneMP-Academy/archive/1b8043d52ce7eb81a5568ab0241c260a25970756.zip", catalog["sourceUrl"])
+        self.assertEqual("Reissmc/ArcaneMP-Academy", amp.ACADEMY_REPO)
+        helper = Path("amp_arcanemp.py").read_text(encoding="utf-8")
+        for path in ("README.md", "academy-resources.json", "amp_arcanemp.py", "docs/ETERNAL-ACADEMY-RP.md"):
+            self.assertNotIn("Eternal-Academy-RP", Path(path).read_text(encoding="utf-8"), path)
+        with tempfile.TemporaryDirectory() as temp:
+            responses = [
+                {"default_branch": "main"},
+                {"sha": "82e9e3314d59dcc8b8399c88eb78b6a369f408c9"},
+            ]
+            with patch("amp_arcanemp.api_json", side_effect=responses) as api:
+                row = amp.academy_source_status(Path(temp))
+            self.assertEqual("new commit available; source review required", row["status"])
+            self.assertEqual("Reissmc/ArcaneMP-Academy", api.call_args_list[0].args[0].rsplit("/repos/", 1)[-1])
+            self.assertEqual("82e9e3314d59dcc8b8399c88eb78b6a369f408c9", row["availableCommit"])
+        self.assertIn('prefix = f"ArcaneMP-Academy-{catalog[\'sourceCommit\']}"', helper)
+
     def test_amp_has_exactly_five_categories_and_one_page_where_requested(self):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
         categories = {item["Category"] for item in config}
@@ -1524,13 +1555,17 @@ class ConsolidationAndResourceManagerTests(unittest.TestCase):
             with zipfile.ZipFile(archive_path, "w") as archive:
                 archive.writestr("sample-status/package.json", json.dumps({"name":"sample-status","version":"1.0.0","mafiahub":{"serverScripts":["server/main.js"]}}))
                 archive.writestr("sample-status/server/main.js", "// reviewed fixture")
-            registry = {"schemaVersion":1,"resources":[{"id":"sample", "displayName":"Sample", "sourceType":"uploaded", "archivePath":"uploads/resources/sample.zip", "resourceName":"sample-status", "enabled":True, "approved":True, "requiredFramework":"vanilla", "dependencies":[], "conflicts":[], "autoUpdate":False}]}
+            registry = {"schemaVersion":2,"resources":[{"id":"sample", "displayName":"Sample", "sourceType":"uploaded", "archivePath":"uploads/resources/sample.zip", "resourceName":"sample-status", "resourcePath":"", "enabled":True, "approved":False, "approvalCommit":"", "approvalArchiveSha256":"", "reviewArchivePath":"", "reviewedVersion":"", "requiredFramework":"vanilla", "dependencies":[], "conflicts":[], "autoUpdate":False}]}
             (root / "resource-manager/registry.json").write_text(json.dumps(registry))
-            amp.update_custom_resources(root, install=True)
+            with patch.dict(os.environ, {"HMP_AMP_CUSTOM_RESOURCE_CODE_REVIEWED":"1"}, clear=False):
+                amp.inspect_custom_resource(root, "sample")
+                amp.approve_custom_resource(root, "sample")
+                amp.install_approved_custom_resource(root, "sample")
             active = root / "resources/sample-status"
             self.assertTrue(active.is_dir())
             (active / "data").mkdir()
             (active / "data/player.json").write_text("player data")
+            registry = json.loads((root / "resource-manager/registry.json").read_text())
             registry["resources"][0]["enabled"] = False
             (root / "resource-manager/registry.json").write_text(json.dumps(registry))
             amp.update_custom_resources(root, install=False)
@@ -1583,6 +1618,25 @@ class ConsolidationAndResourceManagerTests(unittest.TestCase):
         with self.assertRaisesRegex(amp.IntegrationError, "depends on missing resource not-installed"):
             amp.validate_dependency_order(manifests)
 
+    def test_resource_loader_aliases_and_string_dependencies_match_official_arcane_contract(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            library = root / "lib-resource"
+            consumer = root / "sample-resource"
+            for path in (library, consumer):
+                path.mkdir()
+            (library / "package.json").write_text(json.dumps({"name":"lib-resource","version":"1.2.0","mafiahub":{"server":"server/main.js"}}))
+            (library / "server").mkdir(); (library / "server/main.js").write_text("// server")
+            (consumer / "package.json").write_text(json.dumps({"name":"sample-resource","mafiahub":{"server":"server/main.js","client":"client/main.js","clientFiles":["web/index.html"],"resourceDependencies":["lib-resource",{"name":"optional-missing","optional":True}]}}))
+            (consumer / "server").mkdir(); (consumer / "server/main.js").write_text("// server")
+            (consumer / "client").mkdir(); (consumer / "client/main.js").write_text("// client")
+            (consumer / "web").mkdir(); (consumer / "web/index.html").write_text("<main></main>")
+            lib_manifest=amp.load_manifest(library)
+            consumer_manifest=amp.load_manifest(consumer)
+            amp.validate_manifest_runtime_files("lib-resource", library, lib_manifest)
+            amp.validate_manifest_runtime_files("sample-resource", consumer, consumer_manifest)
+            amp.validate_dependency_order({"lib-resource":lib_manifest,"sample-resource":consumer_manifest})
+
     def test_academy_inferred_event_cycle_is_not_mistaken_for_loader_cycle(self):
         selected = {"HMP_AMP_ENABLE_ACADEMY":"1", "HMP_AMP_FRAMEWORK_SELECTION":"academy", "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED":"1"}
         names = set(amp.academy_resource_map()) - {"academy-management"}
@@ -1604,9 +1658,123 @@ class ConsolidationAndResourceManagerTests(unittest.TestCase):
             with self.assertRaisesRegex(amp.IntegrationError, "unsupported keys"):
                 amp.validate_resource_metadata("sample-status", resource, manifest)
 
+    def test_custom_resource_fields_are_mapped_into_environment_and_update_args(self):
+        config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
+        kvp = dict(line.split("=", 1) for line in Path("arcanemp.kvp").read_text(encoding="utf-8").splitlines() if "=" in line and not line.startswith("#"))
+        env = json.loads(kvp["App.EnvironmentVariables"])
+        update_args = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))[-1]["UpdateSourceArgs"]
+        fields = [item for item in config if item["FieldName"].startswith("CustomResource")]
+        for item in fields:
+            identifier = item["FieldName"]
+            env_key = next(key for key, value in amp.amp_setting_field_map().items() if value == identifier)
+            self.assertIn(identifier, amp.amp_setting_field_map().values())
+            self.assertEqual("{{" + identifier + "}}", env[env_key])
+            self.assertIn(f'{env_key}={{{{{identifier}}}}}', update_args)
+            self.assertIn(env_key, amp.update_setting_allowlist())
+        self.assertIn("Register custom resource", next(item for item in config if item["FieldName"] == "UpdateAction")["EnumValues"])
+
+    def test_custom_github_multi_resource_install_update_rollback_preserves_data(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            amp.prepare_directories(root)
+            with patch.dict(os.environ, {
+                "HMP_AMP_CUSTOM_RESOURCE_ID":"sample", "HMP_AMP_CUSTOM_RESOURCE_NAME":"sample-status",
+                "HMP_AMP_CUSTOM_RESOURCE_SOURCE_TYPE":"github", "HMP_AMP_CUSTOM_RESOURCE_REPOSITORY_URL":"https://github.com/Example/Resources",
+                "HMP_AMP_CUSTOM_RESOURCE_REF":"main", "HMP_AMP_CUSTOM_RESOURCE_PATH":"resources/sample-status",
+                "HMP_AMP_CUSTOM_RESOURCE_FRAMEWORK":"vanilla", "HMP_AMP_CUSTOM_RESOURCE_ENABLED":"1",
+                "HMP_AMP_CUSTOM_RESOURCE_CODE_REVIEWED":"1", "HMP_AMP_ENABLE_CUSTOM_RESOURCES":"1",
+            }, clear=False):
+                amp.register_custom_resource(root)
+                commits = ["1" * 40, "2" * 40]
+                archives = {}
+                for version, commit in zip(("1.0.0", "2.0.0"), commits):
+                    archive_path = root / f"{version}.zip"
+                    with zipfile.ZipFile(archive_path, "w") as archive:
+                        prefix = f"repo-{commit}/resources/sample-status"
+                        archive.writestr(f"{prefix}/package.json", json.dumps({"name":"sample-status", "version":version, "mafiahub":{"serverScripts":["server/main.js"]}}))
+                        archive.writestr(f"{prefix}/server/main.js", f"// {version}")
+                        archive.writestr(f"{prefix}/config/settings.json", '{"upstream":true}')
+                        archive.writestr(f"repo-{commit}/resources/other/package.json", json.dumps({"name":"other", "mafiahub":{"serverScripts":["server/main.js"]}}))
+                        archive.writestr(f"repo-{commit}/resources/other/server/main.js", "// other")
+                    archives[commit] = archive_path
+                def fetch(owner, repo, commit, destination):
+                    shutil.copyfile(archives[commit], destination)
+                with patch("amp_arcanemp.resolve_github_commit", side_effect=[("Example", "Resources", commits[0]), ("Example", "Resources", commits[1])]), patch("amp_arcanemp.download_github_archive", side_effect=fetch):
+                    first = amp.inspect_custom_resource(root, "sample")
+                    self.assertEqual(commits[0], first["commit"])
+                    amp.approve_custom_resource(root, "sample")
+                    amp.install_approved_custom_resource(root, "sample")
+                    active = root / "resources/sample-status"
+                    (active / "data").mkdir()
+                    (active / "data/player.json").write_text("player persistent data")
+                    second = amp.inspect_custom_resource(root, "sample")
+                    self.assertEqual(commits[1], second["commit"])
+                    amp.approve_custom_resource(root, "sample")
+                    amp.install_approved_custom_resource(root, "sample")
+                    self.assertEqual("2.0.0", json.loads((active / "package.json").read_text())["version"])
+                    self.assertEqual("player persistent data", (active / "data/player.json").read_text())
+                    owner = amp.read_state(root)["custom_resource_owners"]["sample-status"]
+                    self.assertTrue(owner["backupHistory"])
+                    amp.rollback_custom_resource(root, "sample")
+                    self.assertEqual("1.0.0", json.loads((active / "package.json").read_text())["version"])
+                    self.assertEqual("player persistent data", (active / "data/player.json").read_text())
+                    self.assertFalse((root / amp.CUSTOM_RESOURCE_OPERATION_JOURNAL).exists())
+
+    def test_custom_resource_declared_config_is_validated_applied_and_redacted(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            amp.prepare_directories(root)
+            archive_path = root / "uploads/resources/settings.zip"
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                prefix = "sample-settings"
+                archive.writestr(f"{prefix}/package.json", json.dumps({"name":"sample-settings", "version":"1.0.0", "mafiahub":{"serverScripts":["server/main.js"]}}))
+                archive.writestr(f"{prefix}/server/main.js", "// sample")
+                archive.writestr(f"{prefix}/config/settings.json", '{"operatorKey":"keep-me"}')
+                metadata = {"schemaVersion":1,"resourceName":"sample-settings","displayName":"Settings","version":"1.0.0","description":"Fixture","frameworks":["vanilla"],"dependencies":[],"conflicts":[],"configuration":[{"path":"config/settings.json","fields":[{"name":"enabled","type":"boolean"},{"name":"webhook","type":"password","sensitive":True}]}]}
+                archive.writestr(f"{prefix}/arcanemp-amp.json", json.dumps(metadata))
+            registry = {"schemaVersion":2,"resources":[{"id":"settings","resourceName":"sample-settings","displayName":"Settings","sourceType":"uploaded","archivePath":"uploads/resources/settings.zip","resourcePath":"","enabled":True,"approved":False,"approvalCommit":"","approvalArchiveSha256":"","reviewArchivePath":"","reviewedVersion":"","requiredFramework":"vanilla","dependencies":[],"conflicts":[],"autoUpdate":False}]}
+            (root / "resource-manager/registry.json").write_text(json.dumps(registry))
+            with patch.dict(os.environ, {"HMP_AMP_CUSTOM_RESOURCE_CODE_REVIEWED":"1"}, clear=False):
+                amp.inspect_custom_resource(root, "settings")
+                amp.approve_custom_resource(root, "settings")
+                amp.install_approved_custom_resource(root, "settings")
+            secret = "hidden-webhook-secret"
+            values_path = root / "resource-manager/configuration/settings.json"
+            values_path.write_text(json.dumps({"config/settings.json":{"enabled":True,"webhook":secret}}))
+            output = StringIO()
+            with patch("sys.stdout", output):
+                result = amp.validate_custom_config(root, "settings")
+            self.assertEqual(1, result["sensitive"])
+            self.assertNotIn(secret, output.getvalue())
+            amp.apply_custom_config(root, "settings")
+            applied = json.loads((root / "resources/sample-settings/config/settings.json").read_text())
+            self.assertEqual({"operatorKey":"keep-me","enabled":True,"webhook":secret}, applied)
+            values_path.write_text(json.dumps({"config/settings.json":{"unknown":True}}))
+            with self.assertRaisesRegex(amp.IntegrationError, "undeclared custom fields"):
+                amp.validate_custom_config(root, "settings")
+
+    def test_managed_resource_journal_recovers_interrupted_swap_and_preserves_old_copy(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            amp.prepare_directories(root)
+            active = root / "resources/sample-status"
+            active.mkdir()
+            (active / "keep.txt").write_text("old code and data")
+            swap = root / "resource-manager/staging/sample-old-test"
+            os.replace(active, swap)
+            staged = root / "resource-manager/staging/sample-new"
+            staged.mkdir()
+            (staged / "keep.txt").write_text("new code")
+            os.replace(staged, active)
+            amp.atomic_json(root / amp.CUSTOM_RESOURCE_OPERATION_JOURNAL, {"kind":"custom-resource-swap","phase":"old-moved","resourceName":"sample-status","stage":"resource-manager/staging/sample-new","target":"resources/sample-status","oldSwap":"resource-manager/staging/sample-old-test","oldLocation":"resources/sample-status","owner":{"id":"sample"}})
+            amp.recover_managed_resource_operation(root)
+            self.assertEqual("old code and data", (active / "keep.txt").read_text())
+            self.assertFalse((root / amp.CUSTOM_RESOURCE_OPERATION_JOURNAL).exists())
+
 
 if __name__ == "__main__":
     unittest.main()
+
 
 
 

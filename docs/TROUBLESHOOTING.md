@@ -5,7 +5,7 @@
 - **ArcaneMP template is missing:** add `procoder-uk/ArcaneMP-AMP:main` as an AMP configuration repository, fetch, refresh template list, then refresh browser. Do not type a beta tag.
 - **Category tabs appear numbered:** this is intentional. AMP Generic Module does not document top-level category ordering; the observed sidebar is alphabetical. Prefixes 01–05 preserve the desired sequence.
 - **A setting is not present in multiple pages:** AMP Generic Module has no documented shared setting binding. There is one canonical control per identifier; the linked page is named in the description.
-- **Dynamic resources do not appear as AMP form fields:** AMP does not document per-instance dynamic manifest creation. Edit the instance-local `resource-manager/registry.json` with File Manager and inspect the status report instead.
+- **Dynamic resources do not appear as AMP form fields:** AMP does not document per-instance dynamic manifest creation. Use the fixed fields in `05 Custom Resources` with the operation selector, or edit the instance-local registry/config values using File Manager as documented in [Custom Resource Manager](CUSTOM-RESOURCES.md).
 - **AMP doesn't resolve a custom setting:** custom fields use `{{SettingName}}` in this template, not `{{$SettingName}}`. The update helper rejects unresolved placeholders rather than silently applying defaults.
 
 ## First installation and runtime
@@ -28,7 +28,11 @@
 
 ## Custom resources
 
-- **Resource install refused:** check exact `package.json` name, archive member paths, client/server scripts and the registry's exact archive path. Only one approved upload per operation is supported. Unknown executable-mode files and unmanaged name collisions are refused.
+- **Resource install refused:** check exact `package.json` name, the selected resource path, declared client/server scripts and client `files`, dependency versions, source approval SHA, license/permission, and the registry's instance-relative archive path. Only one resource installs per operation. Unknown executable-mode files, path traversal, symlinks and unmanaged name collisions are refused.
+- **GitHub source not updated:** move the selected branch/tag to the desired revision, choose **Inspect registered source**, review the new commit and archive SHA, reapprove, then use **Update approved custom resource**. A status check never installs code. Private GitHub repositories are unsupported.
+- **Resource update fails or is interrupted:** keep the server stopped and rerun **Check custom resource registry**; the next update/start attempts journal recovery. If reported paths conflict, preserve all copies and inspect the journal and `backups/custom-resources/<resource>/` before manual recovery.
+- **Custom configuration validation fails:** confirm `arcanemp-amp.json` declares the exact relative path and typed field names; remove undeclared keys from the submitted values JSON. Values for sensitive fields are intentionally omitted from console reports.
+- **Resource rollback does not restore database behavior:** rollback restores resource code and local files only. Database schema migrations are not reversed; restore the matching SQL backup using your database administrator's procedure.
 - **Dependency cycle/missing dependency:** check actual MafiaHub `resourceDependencies` and the registry dependency entries. A matching folder name alone does not satisfy requirements.
 - **GitHub update check fails:** verify public repository URL, ref, branch and API availability. Private repositories are unsupported and no GitHub credentials are stored. A passing check does not approve code for installation.
 - **Custom file not active after disable:** disabled code is parked under `custom-resources-disabled/`. Set registry `enabled` true and reconcile while the server is stopped.
@@ -42,4 +46,5 @@
 - Use a client matching the installed ArcaneMP release. CI cannot verify the external player handshake or client asset delivery.
 
 When sharing logs, remove tokens, password values, database hosts/credentials, admin bootstrap secrets and player identifiers.
+
 

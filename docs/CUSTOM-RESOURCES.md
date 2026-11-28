@@ -2,68 +2,60 @@
 
 ## AMP interface boundary
 
-AMP Generic Module manifests provide fixed settings. The official Generic Module guide does not document repeatable fields, per-instance generated field definitions, shared controls, custom buttons, or live dynamic resource tables. This integration therefore keeps a single per-instance JSON registry at `GenericApplication/resource-manager/registry.json`, editable using AMP File Manager. Update operations are selected in **01 Getting Started** and run through **Status → Update**. Status is written to `resource-manager/status.json` and `resource-manager/STATUS.md`.
+AMP's Generic Module interface exposes fixed configuration fields and the standard **Status → Update** task. Its published interface does not document generated per-resource controls or custom action buttons. This integration uses fields in **05 Custom Resources** and one selected operation in **01 Getting Started**. The instance-local registry is `resource-manager/registry.json`; helper-generated review and status reports are under `resource-manager/`. There is no fixed resource count limit.
 
-Directory preparation is idempotent and creates the registry only if absent. It never replaces an existing registry or README. The same applies to `uploads/resources/README.txt`.
+The manager is opt-in at install time, never performs automatic third-party installation or updates, and requires the server to be stopped for source mutation. Every GitHub source is resolved to an immutable full commit SHA, downloaded over HTTPS from GitHub's archive service, checked for safe paths and a SHA-256 digest, and staged inside the owning AMP instance. Each approval is bound to that exact commit and archive digest.
 
-## Register an uploaded resource
+## Register a source
 
-1. Review the resource's source code and confirm that you have permission to use it. JavaScript runs as the ArcaneMP instance account.
-2. Prepare a ZIP containing the selected resource directory and its real MafiaHub `package.json`; do not include unrelated files, an installation script, credentials, player data, or a database dump.
-3. Upload it through this AMP instance's File Manager into `uploads/resources/`.
-4. Edit the `resources` array in `resource-manager/registry.json`. Example:
+Set **Enable custom resources** in `03 Framework → Custom` to on. In `05 Custom Resources`, supply a safe registration ID, exact package name, display name, source type, framework, and enabled state. For GitHub, provide a public URL and optional branch/tag/full commit. For uploaded ZIPs, upload the archive through this instance's AMP File Manager under `uploads/resources/` and set its instance-relative path. GitHub private repositories and arbitrary download URLs are unsupported.
+
+For a GitHub repository with multiple resources, choose **Inspect GitHub repository resources** and run **Status → Update**. The helper lists every recognized `package.json` resource with its exact relative path and pinned commit in `resource-manager/repository-inspection.md`. This only inspects source; it does not register or install any resource. Register one exact resource and set its `CustomResourcePath` when a repository contains multiple candidate copies.
+
+After setting the form fields, choose **Register custom resource** and run **Status → Update**. Re-registering the same ID updates its source description and clears prior approval. It never takes ownership of installed files with a matching name.
+
+## Review, approve, and install
+
+1. Choose **Inspect registered source** and run **Status → Update**.
+2. Read `resource-manager/reviews/<id>.md`; open the exact staged archive and review its source, data handling, dependencies, client-delivered code/assets, license, and permission to use it. The report includes the exact source commit, selected resource path, version, and archive SHA-256.
+3. Confirm you have the rights and authorization to use/distribute the resource. Public repository visibility is not a license. This integration does not determine whether third-party license terms permit your use.
+4. Enable **I have reviewed custom resource code before installation** and choose **Approve reviewed source**. Approval only covers the exact commit and digest printed in the report.
+5. Choose **Install approved custom resource** and run **Status → Update**. Check the console and `resource-manager/STATUS.md`; run a controlled server start before admitting players.
+
+Only one resource is installed or updated per operation. A valid resource has a real ArcaneMP `package.json` with non-empty server/client/shared script lists or client files. Every declared script and client file pattern must resolve inside the selected resource. The helper does not run shell commands, package-manager scripts, build steps, or archive executables. It rejects traversal, symlinks, hidden/secret-like files, native binaries, executable-mode files, oversized archives and unsafe collisions. It extracts only the selected resource directory and excludes data, backups, logs, caches and `node_modules`.
+
+The manifest's `resourceDependencies` determines ArcaneMP loading order and must point to installed resources at compatible versions. Missing dependencies, version mismatches and cycles prevent install/start. Registry `dependencies` and `conflicts` add explicit operator-declared constraints. If the interface between two modules is behavioral rather than in the manifest, document and validate it manually; a matching name is not proof of compatibility.
+
+## Update and rollback
+
+For GitHub, select the new branch/tag/commit, choose **Inspect registered source**, review the newly generated report and code, enable the review confirmation, choose **Approve reviewed source**, then choose **Update approved custom resource**. A moving branch is only a discovery input; installation remains pinned to the resolved commit and downloaded archive digest. An unchanged commit and digest is a no-op. Uploaded updates require uploading the new ZIP and repeating inspection and approval. Update checks never modify installed code.
+
+Before replacing existing manager-owned code, the helper checks free disk space, validates the complete planned dependency graph, preserves resource `data/`, `config/`, and metadata-declared configuration files, and creates a dated code/data/config backup under `backups/custom-resources/<resource>/`. An operation journal allows recovery after an interrupted directory swap. A failed install restores the previous resource. Choose **Rollback custom resource code** to restore the previous source snapshot; player data/configuration is retained. Database migrations and third-party external data stores cannot be reversed by restoring resource code—use the matching database backup if needed.
+
+**Remove custom resource code to backup** refuses if an enabled resource depends on it. It moves the entire installed resource directory (code, data and config) to `backups/custom-resources/<resource>/` rather than deleting it. **Remove custom resource registration** works only after code is out of active/parked resource discovery and retains all backups. These actions do not drop database tables. To temporarily disable/re-enable a manager-owned resource, set its registry `enabled` field and choose **Reconcile custom resource enablement**; the entire directory is parked under `custom-resources-disabled/` and restored on enable.
+
+## Configuration discovery and edits
+
+AMP does not create per-resource controls from an uploaded manifest. An optional `arcanemp-amp.json` can declare relative config files and typed fields. Choose **Discover custom configuration** to report how many declared files/fields are available, then edit `resource-manager/configuration/<id>.json` in the instance File Manager using a JSON object keyed by declared file path. Example:
 
 ```json
 {
-  "schemaVersion": 1,
-  "resources": [
-    {
-      "id": "sample-status",
-      "displayName": "Sample Status",
-      "sourceType": "uploaded",
-      "archivePath": "uploads/resources/sample-status.zip",
-      "resourceName": "sample-status",
-      "enabled": true,
-      "approved": true,
-      "requiredFramework": "vanilla",
-      "dependencies": [],
-      "conflicts": [],
-      "autoUpdate": false
-    }
-  ]
+  "config/settings.json": {
+    "enabled": true,
+    "staffWebhook": "secret value"
+  }
 }
 ```
 
-5. Stop the game instance if running. Select **Install approved uploaded resources**, save, then run **Status → Update**.
-6. Check the AMP console and the `resources/sample-status/` files. Start the server only after resource review and validation.
+Choose **Validate custom configuration** before **Apply custom configuration**. Only declared fields and types are accepted; sensitive values are not printed. Application merges declared values into the resource's own JSON config while preserving unrecognized existing keys. It snapshots the affected files and restores them if an apply fails. Keep configuration values private; File Manager access is governed by AMP instance permissions. For unsupported formats or resources without metadata, edit only after manual review and backup.
 
-The archive can contain the resource at its root or below a path such as `resources/sample-status/`; the helper identifies exactly one `package.json` whose `name` matches `resourceName` and extracts only files below that directory. Traversal, symlink, special-file, duplicate-name, executable-mode entries, missing client/server scripts and oversized archives are rejected. Build scripts and package-manager lifecycle hooks are never run.
+## File registry and migration
 
-Install one approved upload per operation. Existing resource names are never taken over or overwritten. The manager keeps the original ZIP hash, source path and installed version in AMP state. A resource without a verified source release reports that a manual update check is required; repeat installation is not an update operation.
+The registry uses schema version 2. Existing schema version 1 files migrate in place with a private `resource-manager/registry-backups/registry-v1-*.json` copy. Old approvals that were not bound to both a full commit (or uploaded marker) and archive SHA-256 are cleared; their registrations remain. Review and approve them again before installation. Registry edits are validated on each operation. Do not put passwords, tokens, database dumps or player data in registry entries or source archives.
 
-The **05 Custom Resources** page includes a separate code-review confirmation checkbox. It defaults off. Enable it only after reviewing the archive; the registry's per-entry `approved: true` must also be set. This is a second explicit operator gate, not a security scan.
+AMP's fixed Update selector includes each manager operation. Save configuration changes before every action. `Check custom resource registry` validates current registrations and enablement. `Check versions and compatibility` reports GitHub release/ref metadata and installed state; it never installs or updates source. Third-party resources execute with the ArcaneMP instance account and may access that instance's files/network, so source review and least-privilege isolation remain essential.
 
-## Disable and re-enable
+## Developer requirements for replacement resources
 
-Set the entry's `enabled` property to `false`, save it, select **Reconcile custom resource enablement**, and run **Status → Update** while stopped. Its complete directory is moved to `custom-resources-disabled/`; the helper does not delete it. Change back to `true` and reconcile to restore it. Existing resource data travels with its directory. This is code parking, not a player data backup.
-
-There is no automatic permanent uninstall. For removal, stop the instance, back up the directory and any application-specific data, remove the registry entry deliberately, then archive the parked resource outside active AMP discovery. Never delete a resource's database tables from this helper.
-
-## GitHub registry entries
-
-An entry may use `sourceType: "github"`, `repositoryUrl: "https://github.com/owner/repository"`, a `resourceName`, optional `ref`, and `enabled: false`. The check operation queries public GitHub repository/release/ref metadata and records observed version/commit. It does not fetch resource archives or install/execute code. Private repositories, deleted repositories, rate limiting, or moved/redirected API resources may fail visibly. There is no GitHub credential support.
-
-Do not mark a GitHub registration as installed by merely adding a name. For the current implementation, prepare and review a ZIP yourself, then register it as an uploaded resource. Automatic repository install/update/rollback is deferred until an allow-listed archive flow and operation journal can be tested.
-
-## Dependencies, conflicts and frameworks
-
-Registry dependencies and conflicts are declarative and validated. Resource `package.json` `mafiahub.resourceDependencies` are authoritative for actual loader order and are validated against installed manifests. A custom registry can currently install uploaded packages with a `package.json`; it does not rewrite third-party metadata. Required framework should match the selected framework. Cross-framework Mixture remains blocked. Keep one owner per provider such as character selection, inventory, economy, HUD, radial menu, chat or administration.
-
-The helper currently treats the HMP and Academy names as reserved and refuses custom registry ownership of `hmp-*`, `academy-*`, or legacy `hogwarts-rp`. Use the framework's own replacement controls for supported Foundation/Academy replacements. Custom replacement compatibility is never inferred from a matching directory name alone.
-
-## Configuration
-
-Configuration does not automatically become AMP controls. AMP has no documented safe instance-specific configuration field generator. If a resource includes optional `arcanemp-amp.json`, the helper validates its schema and paths; it does not automatically edit its settings or expose arbitrary JSON as AMP controls. Use AMP File Manager to edit reviewed config files while excluding player records, inventories, credentials, tokens, database dumps, caches and runtime state. Run a controlled test restart after config changes.
-
-For metadata format, see [RESOURCE-METADATA.md](RESOURCE-METADATA.md). For author guidance, see [CUSTOM-RESOURCE-DEVELOPMENT.md](CUSTOM-RESOURCE-DEVELOPMENT.md).
+Use the exact ArcaneMP manifest name and declare ordered `serverScripts`, `clientScripts`, `sharedScripts`, and client-delivered `files` explicitly. Keep secrets and authoritative database work in server-only scripts. Declare every hard dependency and compatible version in `mafiahub.resourceDependencies`; avoid cyclic dependencies. Do not rely on load priority in place of dependency declarations. Document licenses, external services, migrations, backups, restart needs, supported ArcaneMP versions and interfaces. If supplying `arcanemp-amp.json`, use the schema in `arcanemp-amp.schema.json`; keep paths resource-relative and exclude player data or secrets from defaults. See [Resource Metadata](RESOURCE-METADATA.md) and [Custom Resource Development](CUSTOM-RESOURCE-DEVELOPMENT.md).
 

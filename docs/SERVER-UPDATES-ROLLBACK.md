@@ -35,9 +35,10 @@ Check versions without mutation. To update the pinned Foundations stack, set Ena
 
 Academy installation is explicit, requires source authorization, uses the immutable pin and retains a code rollback. Upstream lacks a license and verified runtime compatibility. The helper does not update it to a moving branch. `academy-management` remains blocked.
 
-Uploaded custom resource installation is available one approved archive per operation. Reinstall/update/individual code rollback is not yet supported; changing a ZIP does not replace installed code. GitHub repository installs and arbitrary remote archive downloads are disabled. Disable a manager-owned resource by toggling its `enabled` value in `resource-manager/registry.json` and reconciling; it is parked outside active resource discovery, not deleted.
+Custom resources can be installed from a reviewed uploaded ZIP or a public GitHub source resolved to an immutable commit. Inspect and explicitly approve every new source and archive digest; no resource auto-installs or auto-updates. Updates create a local code/data/config backup, stage and validate the new manifest, then swap directories under an operation journal. Individual code rollback restores a previous snapshot; database migrations and external service data are not reversed. Custom resource removal moves the entire directory into `backups/custom-resources/` and never drops database tables. Use the **05 Custom Resources** actions documented in [Custom Resource Manager](CUSTOM-RESOURCES.md); AMP still uses the standard **Status → Update** task.
 
 ## Transaction recovery
 
 Do not kill AMP during a runtime/Foundations transaction. The helper uses its instance-local operation lock and journal to recover runtime/framework swaps on the next operation. An interrupted custom resource ZIP extraction remains in a hidden `.amp-custom-stage-*` directory and is not activated; inspect it while the server is stopped before manually removing it. The uploaded source archive, player data, configurations and existing backups are not erased by preparation or disablement.
+
 

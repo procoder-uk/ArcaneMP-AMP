@@ -2,10 +2,14 @@
 
 ## Unreleased
 
+- Follow Academy's upstream rename to `Reissmc/ArcaneMP-Academy`. Verified the existing pinned commit is present, updated the immutable archive URL/root, and added update discovery against the renamed repository. Compared the reviewed pin with the observed head: seven new resource manifests, existing package manifests unchanged, but source/data changes remain unreviewed. No license was found at either tree; authorization and the `academy-management` block remain.
+- Complete the next custom-resource manager phase: discover multiple real ArcaneMP resources in public GitHub repositories; register one exact module at a time; inspect and explicitly approve a source pinned to a full commit and archive SHA-256; install/update with backup, dependency validation and journaled rollback; safely remove code into backups; and validate/apply only metadata-declared custom configuration while preserving unknown keys and redacting sensitive values.
+- Keep third-party source updates manual. GitHub checks report available refs but never install code; each commit/digest needs fresh review. Preserve existing registry selections, migrate schema v1 with a private backup, and clear old unbound approvals.
+- Add tests for GitHub archive inspection/install/update/rollback, multiple manifests, upload and registry migration, dependency safety, backup/data preservation, interrupted operations, custom configuration, AMP field/setting propagation, and the renamed Academy source.
 - Consolidate AMP configuration into five ordered, selector-safe categories with one-page Getting Started/Database pages and Framework tabs. Preserve existing field identifiers/defaults; add optional `PackageSecret` and move the existing Foundations admin bootstrap secret under Arcane Admin.
 - Prepare instance directories and upload instructions safely on first Update. New Linux instances default to `uploads/server-linux.zip`; refreshing existing values does not replace an operator-configured path.
 - Accept the full official ArcaneMP release ZIP as well as a prepared Linux server ZIP, selecting only the Linux runtime subtree.
-- Add per-instance custom-resource registry/status snapshots, GitHub release/ref metadata checks, and safe installation/parking for one reviewed uploaded resource at a time. Remote custom GitHub installation and updates remain disabled.
+- Add the initial per-instance custom-resource registry/status snapshots and uploaded archive support (superseded by the reviewed GitHub/upload manager above).
 - Add declarative `arcanemp-amp.json` schema, sample and validator. AMP dynamic config controls remain unsupported and are not claimed.
 - Document MariaDB networking, Arcane Admin, mixed frameworks and Windows platform limits. Keep Windows unsupported and Mixture blocked.
 - Treat Academy's inferred event/callback cycles as co-selection references rather than topological loader dependencies; actual package manifest dependencies remain validated.
@@ -76,6 +80,7 @@
 - Add safe manual archive import, AMP-managed port configuration, and live stdio integration.
 - Add optional Foundations installation, pinned releases, dependency checks, database validation, backups, and reversible disable behavior.
 - Add CI and integration helper tests.
+
 
 
 

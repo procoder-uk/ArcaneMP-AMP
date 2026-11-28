@@ -26,7 +26,7 @@ The helper identifies Node from the one embedded Node 22+ semver candidate in th
 
 ## Actual v0.12.0 resource catalog
 
-This table is generated from the 30 upstream v0.12.0 resource `package.json` manifests. Declared dependencies and load priorities are checked at validation time. Client script/file fields indicate whether a resource declares a client bundle or streamed files. Resource web views depend on host support for streaming/mounting and MafiaHub Framework 16.2.0+.
+This table is generated from the 30 upstream v0.12.0 resource `package.json` manifests. Declared dependencies and cycles are checked at validation time. The listed priority is copied from upstream metadata for reference; ArcaneMP's documented loader orders by declared dependencies, so priority is not treated as a load-order guarantee. Client script/file fields indicate whether a resource declares a client bundle or streamed files. Resource web views depend on host support for streaming/mounting and MafiaHub Framework 16.2.0+.
 
 | Resource | AMP category | Upstream purpose | Direct dependencies | Priority | Client content |
 |---|---|---|---|---:|---|
@@ -76,7 +76,7 @@ These manifests are separate from the core pack's 30 resources but are cataloged
 
 - **Disabled**: turn off Enable Foundations. The helper parks every active top-level `hmp-*` directory under `foundations-disabled/`; it does not require a DB and does not erase files, player data, configs or database tables. Vanilla standalone resources outside the reserved `hmp-*` namespace remain available when Enable custom resources is on.
 - **Full**: activates all 30 official core resources from the one pinned v0.12.0 pack. Individual core toggles are ignored in this mode by design. Optional gamemodes remain independently selectable in **03 Framework → Foundations**.
-- **Custom**: each core resource has an enable toggle and optional replacement source path. The core trio `hmp-mysql`, `hmp-lib`, and `hmp-core` is mandatory. Optional core resources and gamemodes are accepted only when every transitive dependency is enabled and its version agrees. Missing resources, version mismatch, cycles, invalid load priority or undeclared replacement requirements fail AMP Update/startup with a resource-specific message.
+- **Custom**: each core resource has an enable toggle and optional replacement source path. The core trio `hmp-mysql`, `hmp-lib`, and `hmp-core` is mandatory. Optional core resources and gamemodes are accepted only when every transitive dependency is enabled and its version agrees. Missing resources, version mismatch, cycles or undeclared replacement requirements fail AMP Update/startup with a resource-specific message.
 
 AMP's settings manifest exposes all 30 core resources, optional gamemodes, version/mode controls and replacement paths in the single **03 Framework → Foundations** tab. Ordered field values put Enable Foundations first, then general controls and resource groups. AMP has no dependable dynamic control dependency UI here, so the helper enforces dependency closure and emits actionable errors. Settings remain visible when the master toggle is off; the helper enforces the disabled mode. Selection is stored in AMP settings and adapter state, and survives process restarts.
 
@@ -86,7 +86,7 @@ The [Generic Module guide](https://github.com/CubeCoders/AMP/wiki/Configuring-th
 
 In Custom mode, set a resource's replacement field to a directory relative to that AMP instance, outside `resources/` and `foundations-disabled/` (for example `custom-replacements/hmp-inventory`). Its directory and manifest name must be the canonical upstream resource name. The helper checks that its manifest declares every upstream export and dependency at the pinned version, validates all manifest scripts and files, rejects symlinks and keeps the source directory out of update paths. On activation it snapshots any previous active variant under `backups/resource-variants/`. The external replacement source is never edited or automatically updated.
 
-Manifest declarations only prove that a replacement claims the expected interface. They cannot establish behavioral/API equivalence. Replacement developers should target the v0.12.0 exported API, dependency versions, priority, entrypoint role, asset scheme and current ArcaneMP scripting capabilities; validate it in a disposable server and client before production. A matching name is insufficient.
+Manifest declarations only prove that a replacement claims the expected interface. They cannot establish behavioral/API equivalence. Replacement developers should target the v0.12.0 exported API, dependency versions, entrypoint role, asset scheme and current ArcaneMP scripting capabilities; use declared dependencies to express startup requirements and validate in a disposable server and client before production. A matching name is insufficient.
 
 ## Database, settings and data protection
 
@@ -104,7 +104,7 @@ Upstream installation documentation warns against loading its demonstration reso
 
 ## Client delivery and loading
 
-The upstream manifests use `mafiahub.clientScripts`, `mafiahub.files`, and dependency/priority declarations. The catalog validates every declared entrypoint and verifies `files` globs resolve to non-symlink client assets. It leaves automatic resource discovery and actual load execution to ArcaneMP. Static validation does not prove ArcaneMP streamed or mounted those files; verify UI, fonts, icons and resource web views with a real Windows client.
+The upstream manifests use `mafiahub.clientScripts`, `mafiahub.files`, and dependency declarations. ArcaneMP also accepts the legacy `client`, `server`, and `clientFiles` aliases and string-form dependency names; the integration validates these forms alongside the newer fields. The catalog validates every declared entrypoint and verifies `files` globs resolve to non-symlink client assets. It leaves automatic resource discovery and actual load execution to ArcaneMP. Static validation does not prove ArcaneMP streamed or mounted those files; verify UI, fonts, icons and resource web views with a real Windows client.
 
 ## Status output and test boundary
 
@@ -120,5 +120,6 @@ Automated tests validate configuration rendering, dependency and cycle rules, cu
 - [HMP Foundations database guide](https://github.com/arcane-mp/foundations/blob/v0.12.0/DATABASE.md)
 - [HMP Foundations v0.12.0 source and manifests](https://github.com/arcane-mp/foundations/tree/v0.12.0/resources)
 - [Foundations release v0.12.0](https://github.com/arcane-mp/foundations/releases/tag/v0.12.0)
+
 
 

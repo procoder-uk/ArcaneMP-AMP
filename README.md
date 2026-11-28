@@ -13,7 +13,7 @@ A custom [CubeCoders AMP](https://cubecoders.com/AMP) Generic Module template fo
 - Foundations v0.12.0 stays pinned as a cohesive pack. Installation, validation, opt-in updates, rollback and module parking are integrated.
 - Academy source stays on its reviewed immutable commit, requires operator authorization, and retains its `academy-management` exclusion. The upstream source has no license; this integration does not grant rights to install or redistribute it.
 - Database connection validation and explicit SQL backups; the helper does not provision MariaDB, schemas, accounts or firewall rules.
-- A per-instance `resource-manager/registry.json` can install one reviewed uploaded resource archive at a time and safely park/re-enable installed resources.
+- A per-instance custom resource manager supports uploaded ZIPs and public GitHub sources, multi-resource discovery, immutable source approvals, controlled install/update/rollback, dependency validation, safe configuration application, and reversible removal. Third-party code is never installed automatically.
 - GitHub repository metadata can be checked through the public GitHub API. Remote third-party archive installation and automatic third-party updates are disabled.
 - Optional declarative `arcanemp-amp.json` resource metadata schema. It is validated as data and never executed.
 
@@ -25,7 +25,7 @@ The custom sidebar has five categories. AMP's Generic Module documentation says 
 2. `02 Database` — one page; the existing database setting IDs are unchanged.
 3. `03 Framework` — `General`, `Foundations`, `Academy`, and `Custom` tabs.
 4. `04 Arcane Admin` — the canonical optional Foundations admin bootstrap secret. The actual hmp-admin and academy-admin enablement controls remain with their respective framework resources.
-5. `05 Custom Resources` — per-instance third-party code-review gate for uploaded resource installs; the underlying custom-resource enable toggle is in `Framework → Custom`.
+5. `05 Custom Resources` — per-instance GitHub/uploaded resource registration, source review, explicit approval, install/update/rollback, configuration discovery and code removal; the global custom-resource enable toggle remains in `Framework → Custom`.
 
 The AMP Generic Module manifest has no documented shared field bindings, generated dynamic controls, conditional visibility, live read-only status tables, or custom action buttons. Each setting therefore has one authoritative `FieldName`. Use the maintenance selector in `01 Getting Started`, save configuration, then click **Status → Update**. Results are printed to the console and, for status checks, written to `resource-manager/status.json` and `resource-manager/STATUS.md`.
 
@@ -47,7 +47,7 @@ See [Getting Started and runtime install](docs/GETTING-STARTED.md) and [controll
 
 - **Vanilla** — no framework database dependency.
 - **Foundations** — official v0.12.0 release, complete resource set pinned together. Read [compatibility and resource details](docs/FOUNDATIONS-COMPATIBILITY.md) and [database setup](docs/DATABASE.md) before enabling.
-- **Academy** — pinned source, explicit permission confirmation, static manifest/resource checks and rollback. The repository has no license or release metadata and runtime compatibility is unverified. See [Academy source audit](docs/ETERNAL-ACADEMY-RP.md).
+- **Academy** — pinned source from [Reissmc/ArcaneMP-Academy](https://github.com/Reissmc/ArcaneMP-Academy), explicit permission confirmation, static manifest/resource checks and rollback. The repository has no license or release metadata and runtime compatibility is unverified. Newer upstream commits are discovered for review but are not installed automatically. See [Academy source audit](docs/ETERNAL-ACADEMY-RP.md).
 - **Custom** — standalone resource enablement, with the registry workflow described below.
 - **Mixture (Experimental)** — selection is present for visibility but deliberately fails closed: no Foundation/Academy combination is verified against duplicate providers, events, exports, load order, client assets, or database behavior.
 
@@ -61,9 +61,11 @@ Database settings keep their existing AMP field identifiers. The `hmp-mysql` res
 
 ## Custom Resources
 
-AMP does not document a dynamic repeatable-resource configuration UI. Use AMP File Manager to edit `resource-manager/registry.json`; there is no five-entry limit. A registration may describe a public GitHub repository for update metadata checks, or an uploaded ZIP. For installation, upload the ZIP under `uploads/resources/`, review the source code, set `approved: true`, enable **I have reviewed custom resource code before installation**, then select **Install approved uploaded resources** and run **Status → Update**. Only one approved upload is installed per operation; the resource must contain a matching MafiaHub `package.json`. The helper does not execute scripts/build steps and refuses unmanaged name collisions. Set `enabled: false` and run **Reconcile custom resource enablement** to park its code outside active discovery; set true to restore it. Permanent uninstall is deliberately manual.
+AMP does not document a dynamic repeatable-resource configuration UI or custom action buttons. Use the fields under **05 Custom Resources** with the **Runtime and resource maintenance operation** selector, then run **Status → Update**. Choose **Inspect GitHub repository resources** to list actual ArcaneMP manifests in a repository. Register one exact resource at a time, choose **Inspect registered source**, inspect `resource-manager/reviews/<id>.md` and source code, confirm permission/license rights, enable **I have reviewed custom resource code before installation**, and choose **Approve reviewed source**. Then choose **Install approved custom resource**. For a later version, change the selected ref, inspect again, review and approve the new immutable commit and archive SHA-256, then choose **Update approved custom resource**. Each operation handles one resource; the repository inspection can discover many resources. Private GitHub repositories are unsupported. The helper never runs build scripts or npm lifecycle hooks.
 
-Registered GitHub sources are checked using `api.github.com` release/ref metadata. Rate limits, private repositories, or deleted sources are reported as check failures. Their archives are not downloaded or installed. Uploaded resources without a source version require manual update checks. Third-party code runs with the ArcaneMP instance account; review it before approval. See [Custom Resource Manager](docs/CUSTOM-RESOURCES.md), [resource metadata schema](docs/RESOURCE-METADATA.md), and [resource authoring safety](docs/CUSTOM-RESOURCE-DEVELOPMENT.md).
+Use **Discover custom configuration**, edit `resource-manager/configuration/<id>.json` through this instance's File Manager only for fields declared in the resource's `arcanemp-amp.json`, then run **Validate custom configuration** and **Apply custom configuration**. Unknown JSON keys in existing config are preserved; sensitive values are not printed. AMP cannot create dynamic configuration controls. **Rollback custom resource code** restores the previous code and keeps data/configuration; database migrations require their own database restore. **Remove custom resource code to backup** moves its entire directory, including data and configuration, out of discovery under `backups/custom-resources/`. Registration removal never deletes backups. Reconcile enablement parks/restores code under `custom-resources-disabled/`.
+
+Every GitHub install uses an archive resolved to one full commit SHA and checks its archive SHA-256. Approval is invalidated when the source changes. Rate limits, private repositories, missing/deleted sources, unlicensed code, or rights uncertainty are surfaced as errors or review requirements. Third-party JavaScript runs as the ArcaneMP instance account. See [Custom Resource Manager](docs/CUSTOM-RESOURCES.md), [resource metadata schema](docs/RESOURCE-METADATA.md), and [resource authoring safety](docs/CUSTOM-RESOURCE-DEVELOPMENT.md).
 
 ## Administration
 
@@ -82,7 +84,7 @@ Runtime and framework rollback preserve code snapshots. Resource code is changed
 - Secrets are excluded from helper update CLI arguments and status reports. `package-secret` is optional and blank preserves an existing server.json value.
 - Registry data and resource metadata are untrusted. They do not define commands. Uploaded resource source code itself is executable JavaScript and remains a trust decision for the operator.
 - Foundations is version-pinned to v0.12.0. Do not replace that pin with an upstream tag until its compatibility matrix, migrations, assets and resource changes are reviewed.
-- Windows support and mixed framework mode are unsupported. Remote arbitrary GitHub archive installation, generated AMP resource controls, administrator user management, and database provisioning are deferred.
+- Windows support and mixed framework mode are unsupported. Private GitHub sources, arbitrary download URLs, generated AMP resource controls, administrator user management, and database provisioning are unsupported. Public GitHub resource installation is supported only through pinned commit/digest review and explicit operator approval.
 
 ## Validation
 
@@ -111,4 +113,5 @@ CI validates JSON/KVP files and helper tests on Ubuntu. Tests do not run AMP or 
 - [Server update and rollback](docs/SERVER-UPDATES-ROLLBACK.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
 - [Changelog](CHANGELOG.md)
+
 

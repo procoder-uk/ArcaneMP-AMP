@@ -1,5 +1,11 @@
 # Eternal Academy RP source audit
 
+## Renamed upstream repository
+
+The upstream project is now published at [Reissmc/ArcaneMP-Academy](https://github.com/Reissmc/ArcaneMP-Academy). The reviewed source object `1b8043d52ce7eb81a5568ab0241c260a25970756` exists in that repository, and the archive root at that immutable commit is `ArcaneMP-Academy-1b8043d52ce7eb81a5568ab0241c260a25970756/`. The installer/catalog URL has been updated to the renamed repository while retaining the same commit pin.
+
+The repository API reported no declared license, and no `LICENSE` file was present at the reviewed commit or the observed upstream head (`82e9e3314d59dcc8b8399c88eb78b6a369f408c9`, checked 2026-11-28). Installation therefore continues to require separate operator authorization; public visibility does not grant redistribution rights. The observed head was 149 commits ahead of the reviewed pin and has seven additional resource manifests (38 versus 31). All 31 existing resource `package.json` blobs were identical in the compared trees; runtime code and data changed, and the live head also contains newer player/state data. The integration does not adopt that moving head. Review a new immutable commit, security changes, manifest/API compatibility and license before changing the pin.
+
 ## Findings and support boundary
 
 This integration pins the modular source repository to commit `1b8043d52ce7eb81a5568ab0241c260a25970756`. It does not follow the moving `main` branch and does not vendor or redistribute the source. No published GitHub release or `.fwpak` package was present at the pinned revision; source modules use `resources/<name>/package.json` with MafiaHub `serverScripts`, `clientScripts` and `files`, so the installer consumes source resource directories rather than treating them as `.fwpak` archives.
@@ -77,4 +83,5 @@ The legacy `hogwarts-rp` monolith is not installed alongside modular resources. 
 - Upstream still needs a license/permission clarification, stable release/version policy, documented dependencies, and a safe replacement for `academy-management`.
 - ArcaneMP scripting API compatibility, Node runtime/API usage, first-install data defaults, module interactions, and client resource delivery need a live test using a disposable AMP instance and client.
 - Static manifest and extraction tests do not establish live AMP UI behavior or runtime compatibility.
+
 

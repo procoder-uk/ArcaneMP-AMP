@@ -110,7 +110,19 @@
       "Validate Academy selection": "check-academy",
       "Check custom resource registry": "check-custom-resources",
       "Install approved uploaded resources": "install-uploaded-resources",
-      "Reconcile custom resource enablement": "reconcile-custom-resources"
+      "Reconcile custom resource enablement": "reconcile-custom-resources",
+      "Register custom resource": "register-custom-resource",
+      "Inspect GitHub repository resources": "inspect-custom-repository",
+      "Inspect registered source": "inspect-custom-resource",
+      "Approve reviewed source": "approve-custom-resource",
+      "Install approved custom resource": "install-custom-resource",
+      "Update approved custom resource": "update-custom-resource",
+      "Rollback custom resource code": "rollback-custom-resource",
+      "Remove custom resource code to backup": "remove-custom-resource-code",
+      "Remove custom resource registration": "remove-custom-resource-registration",
+      "Discover custom configuration": "discover-custom-config",
+      "Validate custom configuration": "validate-custom-config",
+      "Apply custom configuration": "apply-custom-config"
     },
     "DefaultValue": "reconcile",
     "Subcategory": "",
@@ -1799,7 +1811,7 @@
   },
   {
     "DisplayName": "I have reviewed custom resource code before installation",
-    "Description": "Per-instance approval gate for the uploaded-resource installer. Review the JavaScript source and permissions first; resource code runs as the ArcaneMP instance user. This is a workflow confirmation, not a malware scan or safety guarantee.",
+    "Description": "Review the exact source commit, archive SHA-256, dependencies, client-delivered code, data handling, license and permission to use it before approval. Third-party code runs as the ArcaneMP instance account. This is an explicit operator gate, not a malware scan or safety guarantee.",
     "FieldName": "ReviewCustomResourceCode",
     "InputType": "checkbox",
     "Category": "05 Custom Resources",
@@ -1810,6 +1822,120 @@
     "DefaultValue": "0",
     "Subcategory": "General:widgets:1",
     "Order": 1
+  },
+  {
+    "DisplayName": "Custom resource registration ID",
+    "Description": "Safe identifier used for the per-instance registry, review report and config values file. Use lowercase letters, digits, dots, underscores and hyphens.",
+    "FieldName": "CustomResourceID",
+    "InputType": "text",
+    "Category": "05 Custom Resources",
+    "DefaultValue": "",
+    "Subcategory": "Registration:widgets:2",
+    "Order": 151
+  },
+  {
+    "DisplayName": "Custom resource display name",
+    "Description": "Operator-facing name; letters, digits, spaces, dots, underscores and hyphens only.",
+    "FieldName": "CustomResourceDisplayName",
+    "InputType": "text",
+    "Category": "05 Custom Resources",
+    "DefaultValue": "",
+    "Subcategory": "Registration:widgets:2",
+    "Order": 152
+  },
+  {
+    "DisplayName": "Custom resource source type",
+    "Description": "GitHub checks out an immutable commit; Uploaded uses a ZIP from this instance File Manager.",
+    "FieldName": "CustomResourceSourceType",
+    "InputType": "enum",
+    "Category": "05 Custom Resources",
+    "DefaultValue": "github",
+    "Subcategory": "Registration:widgets:2",
+    "Order": 153,
+    "EnumValues": {
+      "GitHub repository": "github",
+      "Uploaded ZIP": "uploaded"
+    }
+  },
+  {
+    "DisplayName": "Exact package.json resource name",
+    "Description": "Must match the unique ArcaneMP package.json name exactly. HMP and Academy resource namespaces remain reserved.",
+    "FieldName": "CustomResourceName",
+    "InputType": "text",
+    "Category": "05 Custom Resources",
+    "DefaultValue": "",
+    "Subcategory": "Registration:widgets:2",
+    "Order": 154
+  },
+  {
+    "DisplayName": "GitHub repository URL",
+    "Description": "Public HTTPS GitHub repository URL only, for example https://github.com/owner/repository. Private repositories are not supported.",
+    "FieldName": "CustomResourceRepositoryURL",
+    "InputType": "text",
+    "Category": "05 Custom Resources",
+    "DefaultValue": "",
+    "Subcategory": "Source:widgets:3",
+    "Order": 155
+  },
+  {
+    "DisplayName": "GitHub branch, tag or commit",
+    "Description": "Optional ref used only to discover and stage code. Every approval binds to its resolved full commit SHA and archive SHA-256. A moving ref never updates installed code automatically.",
+    "FieldName": "CustomResourceRef",
+    "InputType": "text",
+    "Category": "05 Custom Resources",
+    "DefaultValue": "",
+    "Subcategory": "Source:widgets:3",
+    "Order": 156
+  },
+  {
+    "DisplayName": "Resource directory within source",
+    "Description": "Optional path to select one resource from a repository/archive containing multiple resources. Leave empty only when the exact resource name occurs once.",
+    "FieldName": "CustomResourcePath",
+    "InputType": "text",
+    "Category": "05 Custom Resources",
+    "DefaultValue": "",
+    "Subcategory": "Source:widgets:3",
+    "Order": 157
+  },
+  {
+    "DisplayName": "Uploaded ZIP path",
+    "Description": "Instance-relative path under uploads/resources/. GitHub sources ignore this field. Never include secrets or player data in the ZIP.",
+    "FieldName": "CustomResourceArchivePath",
+    "InputType": "text",
+    "Category": "05 Custom Resources",
+    "DefaultValue": "",
+    "Subcategory": "Source:widgets:3",
+    "Order": 158
+  },
+  {
+    "DisplayName": "Required framework",
+    "Description": "Compatibility label checked against the selected framework. This is not proof of resource behavior.",
+    "FieldName": "CustomResourceFramework",
+    "InputType": "enum",
+    "Category": "05 Custom Resources",
+    "DefaultValue": "vanilla",
+    "Subcategory": "Registration:widgets:2",
+    "Order": 159,
+    "EnumValues": {
+      "Vanilla": "vanilla",
+      "HMP Foundations": "foundations",
+      "Academy": "academy",
+      "Custom": "custom"
+    }
+  },
+  {
+    "DisplayName": "Activate after install",
+    "Description": "If off, approved resource code is parked outside ArcaneMP resource discovery until enabled.",
+    "FieldName": "CustomResourceEnabled",
+    "InputType": "checkbox",
+    "Category": "05 Custom Resources",
+    "DefaultValue": "0",
+    "Subcategory": "Registration:widgets:2",
+    "Order": 160,
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    }
   }
 ]
 

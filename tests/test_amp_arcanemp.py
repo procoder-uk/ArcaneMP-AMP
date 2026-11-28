@@ -691,6 +691,7 @@ class ResourceAndConfigTests(unittest.TestCase):
 
 
 class TemplateTests(unittest.TestCase):
+    @unittest.skipIf(os.name == "nt", "The published integration target is Linux; Windows subprocess auditing runs in Ubuntu CI.")
     def test_repository_does_not_track_runtime_binaries_or_private_data(self):
         tracked = subprocess.run(["git", "ls-files", "-z"], check=True, capture_output=True).stdout.split(b"\0")
         paths = [item.decode("utf-8", "strict") for item in tracked if item]
@@ -717,11 +718,11 @@ class TemplateTests(unittest.TestCase):
         framework = [setting for setting in config if setting.get("FieldName") == "EnableFoundations"]
         self.assertTrue(framework)
         self.assertEqual("0", framework[0]["DefaultValue"])
-        self.assertEqual("Foundations", framework[0]["Category"])
-        self.assertEqual("General Settings:settings:1", framework[0]["Subcategory"])
+        self.assertEqual("03 Framework", framework[0]["Category"])
+        self.assertEqual("Foundations:extension:2", framework[0]["Subcategory"])
         categories = {setting.get("Category") for setting in config}
-        self.assertEqual({"Getting Started", "Server Settings", "Server and Framework Updates", "Foundations", "Database Setup", "Eternal Academy RP", "Custom Resources"}, categories)
-        self.assertEqual("Getting Started", next(setting["Category"] for setting in config))
+        self.assertEqual({"01 Getting Started", "02 Database", "03 Framework", "04 Arcane Admin", "05 Custom Resources"}, categories)
+        self.assertEqual("01 Getting Started", next(setting["Category"] for setting in config))
         self.assertEqual("server.json", meta[0]["ConfigFile"])
         self.assertEqual("", repository["prefix"])
         kvp = Path("arcanemp.kvp").read_text(encoding="utf-8")
@@ -732,34 +733,20 @@ class TemplateTests(unittest.TestCase):
             if param:
                 self.assertIn(param, server)
 
-    def test_foundations_settings_use_one_category_with_ordered_sections(self):
+    def test_foundations_settings_use_one_framework_tab_and_preserve_controls(self):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
         catalog = amp.foundations_catalog()
-        expected_sections = [
-            "General Settings", "Database Settings", "Core Resources",
-            "Administration Resources", "Characters and Players", "Communication Resources",
-            "Economy Resources", "Gameplay Resources", "Inventory Resources",
-            "User Interface Resources", "Gamemodes", "Custom Resource Replacements",
-        ]
-        section_order = dict(zip(expected_sections, range(1, len(expected_sections) + 1), strict=True))
-        foundation_settings = [setting for setting in config if setting["Category"] == "Foundations"]
+        foundation_settings = [setting for setting in config if setting["Category"] == "03 Framework" and setting.get("Subcategory", "").startswith("Foundations:")]
         self.assertTrue(foundation_settings)
-
-        actual_sections = sorted(
-            {setting["Subcategory"].split(":", 1)[0] for setting in foundation_settings},
-            key=lambda section: int(next(setting["Subcategory"].rsplit(":", 1)[1]
-                                         for setting in foundation_settings
-                                         if setting["Subcategory"].split(":", 1)[0] == section)),
-        )
-        self.assertEqual(expected_sections, actual_sections)
+        self.assertEqual({"Foundations:extension:2"}, {setting["Subcategory"] for setting in foundation_settings})
         master_toggle = next(setting for setting in foundation_settings if setting["FieldName"] == "EnableFoundations")
-        self.assertEqual("General Settings:settings:1", master_toggle["Subcategory"])
+        self.assertEqual("Foundations:extension:2", master_toggle["Subcategory"])
         self.assertEqual(1, master_toggle["Order"])
         self.assertEqual("0", master_toggle["DefaultValue"])
 
         expected_fields = {
             "EnableFoundations", "AutoInstallFoundations", "AutoUpdateFoundations",
-            "FoundationsMode", "AdminBootstrapSecret",
+            "FoundationsMode",
             "FoundationsVersion",
         }
         for resource in catalog["resources"]:
@@ -771,9 +758,6 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(expected_fields, {setting["FieldName"] for setting in foundation_settings})
 
         for setting in foundation_settings:
-            section, icon, order_text = setting["Subcategory"].split(":")
-            self.assertEqual(section_order[section], int(order_text))
-            self.assertTrue(icon)
             self.assertIsInstance(setting["Order"], int)
             self.assertNotIn("VisibleWhen", setting)
             self.assertNotIn("Collapsible", setting)
@@ -781,15 +765,15 @@ class TemplateTests(unittest.TestCase):
         by_name = {setting["FieldName"]: setting for setting in foundation_settings}
         expected_defaults = {
             "EnableFoundations": "0", "AutoInstallFoundations": "0", "AutoUpdateFoundations": "0",
-            "FoundationsMode": "full", "AdminBootstrapSecret": "",
+            "FoundationsMode": "full",
             "FoundationsVersion": "auto",
         }
         for field_name, default_value in expected_defaults.items():
             self.assertEqual(default_value, by_name[field_name]["DefaultValue"], field_name)
-        self.assertEqual("General Settings:settings:1", by_name["AutoUpdateFoundations"]["Subcategory"])
-        self.assertEqual("General Settings:settings:1", by_name["FoundationsVersion"]["Subcategory"])
+        self.assertEqual("Foundations:extension:2", by_name["AutoUpdateFoundations"]["Subcategory"])
+        self.assertEqual("Foundations:extension:2", by_name["FoundationsVersion"]["Subcategory"])
         by_all_names = {setting["FieldName"]: setting for setting in config}
-        self.assertEqual("Custom Resources", by_all_names["EnableCustomResources"]["Category"])
+        self.assertEqual("03 Framework", by_all_names["EnableCustomResources"]["Category"])
         self.assertEqual("1", by_all_names["EnableCustomResources"]["DefaultValue"])
         for setting in foundation_settings:
             if setting["FieldName"].endswith("_Replacement"):
@@ -798,20 +782,18 @@ class TemplateTests(unittest.TestCase):
     def test_getting_started_fields_order_mappings_and_safe_migration(self):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
         first_category = next(setting["Category"] for setting in config)
-        self.assertEqual("Getting Started", first_category)
-        fields = [item for item in config if item["Category"] == "Getting Started"]
-        self.assertEqual({"ImportArchivePath", "ImportArchiveSHA256", "ServerHost", "MaxPlayers", "ServerToken", "JoinPassword", "FrameworkSelection"}, {item["FieldName"] for item in fields})
-        self.assertEqual("vanilla", next(item["DefaultValue"] for item in fields if item["FieldName"] == "FrameworkSelection"))
-        order = {name: index for index, name in enumerate(("Install Server", "Server Identity", "MafiaHub Listing", "Choose Framework"), 2)}
+        self.assertEqual("01 Getting Started", first_category)
+        fields = [item for item in config if item["Category"] == "01 Getting Started"]
+        self.assertEqual({"ImportArchivePath", "ImportArchiveSHA256", "ServerHost", "MaxPlayers", "ServerToken", "JoinPassword", "ApplyServerSettings", "UpdateAction", "PackageSecret"}, {item["FieldName"] for item in fields})
+        self.assertEqual("vanilla", next(item["DefaultValue"] for item in config if item["FieldName"] == "FrameworkSelection"))
         for item in fields:
-            tab = item["Subcategory"].split(":", 1)[0]
-            self.assertIn(tab, order)
-            self.assertEqual(order[tab], int(item["Subcategory"].rsplit(":", 1)[1]))
-        self.assertEqual("MafiaHub Masterlist / Server Push Key", next(item["DisplayName"] for item in fields if item["FieldName"] == "ServerToken"))
+            self.assertEqual("", item.get("Subcategory", ""), item["FieldName"])
+        self.assertEqual("uploads/server-linux.zip", next(item["DefaultValue"] for item in fields if item["FieldName"] == "ImportArchivePath"))
+        self.assertEqual("MafiaHub Listing — Masterlist / Server Push Key", next(item["DisplayName"] for item in fields if item["FieldName"] == "ServerToken"))
         token = next(item for item in fields if item["FieldName"] == "ServerToken")
         self.assertIn("server-token", token["Description"])
         self.assertIn("package-secret", token["Description"])
-        self.assertEqual("Custom Resources", next(item["Category"] for item in config if item["FieldName"] == "EnableCustomResources"))
+        self.assertEqual("03 Framework", next(item["Category"] for item in config if item["FieldName"] == "EnableCustomResources"))
         self.assertEqual("1", next(item["DefaultValue"] for item in config if item["FieldName"] == "ApplyServerSettings"))
         self.assertEqual(len({item["FieldName"] for item in config}), len(config))
 
@@ -825,7 +807,7 @@ class TemplateTests(unittest.TestCase):
         self.assertTrue(catalog["resources"])
         self.assertTrue(catalog["blockedResources"]["academy-management"])
         self.assertNotIn("hogwarts-rp", {item["name"] for item in catalog["resources"]})
-        settings = {item["FieldName"]: item for item in config if item["Category"] == "Eternal Academy RP"}
+        settings = {item["FieldName"]: item for item in config if item["Category"] == "03 Framework" and item.get("Subcategory", "").startswith("Academy:")}
         for resource in catalog["resources"]:
             slug = resource["name"].replace("-", "_")
             enabled = settings[f"AcademyResource_{slug}_Enabled"]
@@ -833,7 +815,7 @@ class TemplateTests(unittest.TestCase):
             self.assertEqual("0", enabled["DefaultValue"])
             self.assertTrue(enabled["Description"])
             self.assertEqual("", replacement["DefaultValue"])
-            self.assertEqual("Eternal Academy RP", enabled["Category"])
+            self.assertEqual("03 Framework", enabled["Category"])
         update = next(item for item in config if item["FieldName"] == "UpdateAction")
         self.assertEqual("install-academy", update["EnumValues"]["Install / Update Eternal Academy RP"])
         self.assertEqual("rollback-academy", update["EnumValues"]["Rollback Eternal Academy RP"])
@@ -966,7 +948,7 @@ class TemplateTests(unittest.TestCase):
 
     def test_database_setup_category_preserves_database_identifiers_and_hmp_mysql_resource(self):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
-        db_settings = [item for item in config if item["Category"] == "Database Setup"]
+        db_settings = [item for item in config if item["Category"] == "02 Database"]
         self.assertEqual(1, len({item["Category"] for item in db_settings}))
         self.assertEqual({
             "DatabaseHost", "DatabasePort", "DatabaseName", "DatabaseUsername",
@@ -980,8 +962,8 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual("", by_name["DatabasePassword"]["DefaultValue"])
         self.assertEqual("1", by_name["BackupDatabaseBeforeUpdates"]["DefaultValue"])
         self.assertEqual("0", by_name["EnableDatabaseForCustomResources"]["DefaultValue"])
-        self.assertEqual("Foundations", by_name["Resource_hmp_mysql_Enabled"]["Category"])
-        self.assertEqual("Database Settings:dns:2", by_name["Resource_hmp_mysql_Enabled"]["Subcategory"])
+        self.assertEqual("03 Framework", by_name["Resource_hmp_mysql_Enabled"]["Category"])
+        self.assertEqual("Foundations:extension:2", by_name["Resource_hmp_mysql_Enabled"]["Subcategory"])
 
     def test_database_setup_controls_are_mapped_and_update_operation_is_available(self):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
@@ -1123,13 +1105,13 @@ class TemplateTests(unittest.TestCase):
     def test_update_management_uses_supported_amp_update_task(self):
         config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
         action = next(setting for setting in config if setting["FieldName"] == "UpdateAction")
-        self.assertEqual("Server and Framework Updates", action["Category"])
+        self.assertEqual("01 Getting Started", action["Category"])
         self.assertEqual("reconcile", action["DefaultValue"])
-        self.assertEqual({"check-updates", "reconcile", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations", "check-database", "backup-database", "check-academy", "install-academy", "rollback-academy"}, set(action["EnumValues"].values()))
+        self.assertEqual({"check-updates", "reconcile", "install-update-server", "rollback-server", "update-foundations", "rollback-foundations", "check-database", "backup-database", "check-academy", "install-academy", "rollback-academy", "check-custom-resources", "install-uploaded-resources", "reconcile-custom-resources"}, set(action["EnumValues"].values()))
         self.assertIn("Status > Update", action["Description"])
-        self.assertTrue(any(setting["FieldName"] == "ImportArchivePath" and setting["Category"] == "Getting Started" for setting in config))
-        self.assertTrue(any(setting["FieldName"] == "ImportArchiveSHA256" and setting["Category"] == "Getting Started" for setting in config))
-        self.assertTrue(any(setting["FieldName"] == "FoundationsVersion" and setting["Category"] == "Foundations" for setting in config))
+        self.assertTrue(any(setting["FieldName"] == "ImportArchivePath" and setting["Category"] == "01 Getting Started" for setting in config))
+        self.assertTrue(any(setting["FieldName"] == "ImportArchiveSHA256" and setting["Category"] == "01 Getting Started" for setting in config))
+        self.assertTrue(any(setting["FieldName"] == "FoundationsVersion" and setting["Category"] == "03 Framework" for setting in config))
         update_sources = json.loads(Path("arcanempupdates.json").read_text(encoding="utf-8"))
         executable = update_sources[-1]
         self.assertEqual("Executable", executable["UpdateSource"])
@@ -1397,6 +1379,7 @@ class TemplateTests(unittest.TestCase):
             self.assertEqual("custom-secret", env["HMP_MYSQL_PASSWORD"])
             self.assertEqual("customdb", env["HMP_MYSQL_DATABASE"])
 
+    @unittest.skipIf(os.name == "nt", "POSIX backup permission bits are verified in the Ubuntu CI environment.")
     def test_manual_database_backup_is_explicit_and_password_stays_out_of_argv(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -1470,8 +1453,161 @@ class TemplateTests(unittest.TestCase):
             execute.assert_called_once()
 
 
+class ConsolidationAndResourceManagerTests(unittest.TestCase):
+    def test_amp_has_exactly_five_categories_and_one_page_where_requested(self):
+        config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
+        categories = {item["Category"] for item in config}
+        self.assertEqual({"01 Getting Started", "02 Database", "03 Framework", "04 Arcane Admin", "05 Custom Resources"}, categories)
+        self.assertEqual({""}, {item.get("Subcategory", "") for item in config if item["Category"] in {"01 Getting Started", "02 Database", "04 Arcane Admin"}})
+        framework_tabs = {item["Subcategory"].split(":", 1)[0] for item in config if item["Category"] == "03 Framework"}
+        self.assertEqual({"General", "Foundations", "Academy", "Custom"}, framework_tabs)
+        self.assertEqual("05 Custom Resources", next(item["Category"] for item in config if item["FieldName"] == "ReviewCustomResourceCode"))
+        self.assertEqual("0", next(item["DefaultValue"] for item in config if item["FieldName"] == "ReviewCustomResourceCode"))
+        self.assertEqual("mixture", next(item for item in config if item["FieldName"] == "FrameworkSelection")["EnumValues"]["Mixture (Experimental)"])
+        self.assertEqual("04 Arcane Admin", next(item for item in config if item["FieldName"] == "AdminBootstrapSecret")["Category"])
+
+    def test_default_archive_path_and_package_secret_are_safe_and_mapped(self):
+        config = json.loads(Path("arcanempconfig.json").read_text(encoding="utf-8"))
+        self.assertEqual("uploads/server-linux.zip", next(item["DefaultValue"] for item in config if item["FieldName"] == "ImportArchivePath"))
+        self.assertEqual("", next(item["DefaultValue"] for item in config if item["FieldName"] == "PackageSecret"))
+        values = dict(line.split("=", 1) for line in Path("arcanemp.kvp").read_text(encoding="utf-8").splitlines() if "=" in line and not line.startswith("#"))
+        env = json.loads(values["App.EnvironmentVariables"])
+        self.assertEqual("{{PackageSecret}}", env["HMP_AMP_PACKAGE_SECRET"])
+        self.assertEqual("{{ReviewCustomResourceCode}}", env["HMP_AMP_CUSTOM_RESOURCE_CODE_REVIEWED"])
+        self.assertEqual("ReviewCustomResourceCode", amp.amp_setting_field_map()["HMP_AMP_CUSTOM_RESOURCE_CODE_REVIEWED"])
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "server.json").write_text(json.dumps({"host":"0.0.0.0","port":27015,"maxplayers":32,"server-token":"","password":"","package-secret":"existing-secret"}))
+            with patch.dict(os.environ, {"HMP_AMP_APPLY_SERVER_SETTINGS":"1", "HMP_AMP_PACKAGE_SECRET":""}, clear=False):
+                amp.update_server_config(root)
+            self.assertEqual("existing-secret", json.loads((root / "server.json").read_text())["package-secret"])
+            with patch.dict(os.environ, {"HMP_AMP_APPLY_SERVER_SETTINGS":"1", "HMP_AMP_PACKAGE_SECRET":"new-secret"}, clear=False):
+                amp.update_server_config(root)
+            self.assertEqual("new-secret", json.loads((root / "server.json").read_text())["package-secret"])
+
+    def test_prepare_directories_is_idempotent_and_preserves_operator_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            amp.prepare_directories(root)
+            instruction = root / "HOW-TO-INSTALL.txt"
+            instruction.write_text("operator edits")
+            registry = root / "resource-manager" / "registry.json"
+            registry.write_text('{"schemaVersion":1,"resources":[{"id":"keep"}]}')
+            amp.prepare_directories(root)
+            for name in ("uploads", "resources", "data", "logs", "backups", "configuration", "resource-manager", "uploads/resources", "custom-resources-disabled"):
+                self.assertTrue((root / name).is_dir(), name)
+            self.assertEqual("operator edits", instruction.read_text())
+            self.assertIn('"keep"', registry.read_text())
+            self.assertTrue((root / "uploads/resources/README.txt").is_file())
+            self.assertTrue((root / "resource-manager/STATUS.md").is_file())
+
+    def test_full_official_release_archive_selects_only_linux_server_tree(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "ArcaneMP-1.15.1.zip"
+            helper = ArchiveTests()
+            with zipfile.ZipFile(path, "w") as archive:
+                for file in ("ArcaneMPServer", "crashpad_handler", "libnode.so.147"):
+                    archive.writestr("ArcaneMP-1.15.1/server-linux/" + file, helper.fake_x64_elf(b"fixture"))
+                archive.writestr("ArcaneMP-1.15.1/client/client.exe", b"client")
+                archive.writestr("ArcaneMP-1.15.1/server/ArcaneMPServer.exe", b"wrong platform")
+            with zipfile.ZipFile(path) as archive:
+                members = amp.server_archive_members(archive)
+            self.assertEqual({"ArcaneMPServer", "crashpad_handler", "libnode.so.147"}, set(members))
+            self.assertTrue(all("server-linux/" in item.filename for item in members.values()))
+
+    def test_uploaded_resource_registry_install_disable_and_reenable_preserves_data(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            amp.prepare_directories(root)
+            archive_path = root / "uploads/resources/sample.zip"
+            archive_path.parent.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr("sample-status/package.json", json.dumps({"name":"sample-status","version":"1.0.0","mafiahub":{"serverScripts":["server/main.js"]}}))
+                archive.writestr("sample-status/server/main.js", "// reviewed fixture")
+            registry = {"schemaVersion":1,"resources":[{"id":"sample", "displayName":"Sample", "sourceType":"uploaded", "archivePath":"uploads/resources/sample.zip", "resourceName":"sample-status", "enabled":True, "approved":True, "requiredFramework":"vanilla", "dependencies":[], "conflicts":[], "autoUpdate":False}]}
+            (root / "resource-manager/registry.json").write_text(json.dumps(registry))
+            amp.update_custom_resources(root, install=True)
+            active = root / "resources/sample-status"
+            self.assertTrue(active.is_dir())
+            (active / "data").mkdir()
+            (active / "data/player.json").write_text("player data")
+            registry["resources"][0]["enabled"] = False
+            (root / "resource-manager/registry.json").write_text(json.dumps(registry))
+            amp.update_custom_resources(root, install=False)
+            parked = root / "custom-resources-disabled/sample-status"
+            self.assertTrue(parked.is_dir())
+            self.assertEqual("player data", (parked / "data/player.json").read_text())
+            registry["resources"][0]["enabled"] = True
+            (root / "resource-manager/registry.json").write_text(json.dumps(registry))
+            amp.update_custom_resources(root, install=False)
+            self.assertEqual("player data", (active / "data/player.json").read_text())
+            self.assertTrue(amp.read_state(root)["custom_resource_owners"]["sample-status"]["archiveSha256"])
+
+    def test_registry_allows_many_valid_repositories_and_rejects_non_github_sources(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            amp.prepare_directories(root)
+            entries = [{"id":f"repo-{i}","resourceName":f"res-{i}","sourceType":"github","repositoryUrl":f"https://github.com/Example/Repo{i}","enabled":False,"approved":False,"dependencies":[],"conflicts":[]} for i in range(8)]
+            path=root/"resource-manager/registry.json"; path.write_text(json.dumps({"schemaVersion":1,"resources":entries}))
+            self.assertEqual(8, len(amp.resource_registry(root)["resources"]))
+            entries[0]["repositoryUrl"]="http://127.0.0.1/internal"
+            path.write_text(json.dumps({"schemaVersion":1,"resources":entries}))
+            with self.assertRaisesRegex(amp.IntegrationError, "GitHub repository URL"):
+                amp.resource_registry(root)
+
+    def test_mixture_is_visible_but_fails_closed(self):
+        with patch.dict(os.environ, {"HMP_AMP_FRAMEWORK_SELECTION":"mixture"}, clear=False):
+            with self.assertRaisesRegex(amp.IntegrationError, "Mixture mode is experimental and blocked"):
+                amp.validate_framework_selection()
+
+    def test_custom_resource_review_confirmation_is_required_by_update_operation(self):
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, {
+            "HMP_AMP_ENABLE_CUSTOM_RESOURCES":"1", "HMP_AMP_CUSTOM_RESOURCE_CODE_REVIEWED":"0"
+        }, clear=False), patch("amp_arcanemp.require_server_stopped"), patch("amp_arcanemp.recover_interrupted_update"), patch("amp_arcanemp.prepare_directories"), patch("amp_arcanemp.operation_lock") as lock:
+            from contextlib import nullcontext
+            lock.return_value = nullcontext()
+            with self.assertRaisesRegex(amp.IntegrationError, "Review the uploaded resource source"):
+                amp.update_action(Path(temp), "install-uploaded-resources")
+
+    def test_manifest_dependencies_support_optional_edges_and_version_ranges(self):
+        manifests = {
+            "consumer": {"mafiahub":{"resourceDependencies":[{"name":"lib","version":">=1.2.0"},{"name":"not-installed","optional":True}]}},
+            "lib": {"version":"1.3.0","mafiahub":{}},
+        }
+        amp.validate_dependency_order(manifests)
+        manifests["lib"]["version"]="1.1.9"
+        with self.assertRaisesRegex(amp.IntegrationError, "requires lib >=1.2.0"):
+            amp.validate_dependency_order(manifests)
+        manifests["lib"]["version"]="1.3.0"
+        manifests["consumer"]["mafiahub"]["resourceDependencies"][1]["optional"]=False
+        with self.assertRaisesRegex(amp.IntegrationError, "depends on missing resource not-installed"):
+            amp.validate_dependency_order(manifests)
+
+    def test_academy_inferred_event_cycle_is_not_mistaken_for_loader_cycle(self):
+        selected = {"HMP_AMP_ENABLE_ACADEMY":"1", "HMP_AMP_FRAMEWORK_SELECTION":"academy", "HMP_AMP_ACADEMY_SOURCE_AUTHORIZED":"1"}
+        names = set(amp.academy_resource_map()) - {"academy-management"}
+        for name in names:
+            selected[amp.academy_env_name(name)]="1"
+        with patch.dict(os.environ, selected, clear=False):
+            self.assertEqual(len(names), len(amp.requested_academy_resources()))
+
+    def test_metadata_example_is_declarative_and_validator_rejects_commands(self):
+        example=json.loads(Path("examples/arcanemp-amp.json").read_text(encoding="utf-8"))
+        self.assertEqual(1, example["schemaVersion"])
+        with tempfile.TemporaryDirectory() as temp:
+            resource=Path(temp)/"sample-status"; resource.mkdir()
+            manifest={"name":"sample-status"}
+            (resource/"arcanemp-amp.json").write_text(json.dumps(example))
+            amp.validate_resource_metadata("sample-status", resource, manifest)
+            example["postInstallCommand"]="curl attacker"
+            (resource/"arcanemp-amp.json").write_text(json.dumps(example))
+            with self.assertRaisesRegex(amp.IntegrationError, "unsupported keys"):
+                amp.validate_resource_metadata("sample-status", resource, manifest)
+
+
 if __name__ == "__main__":
     unittest.main()
+
 
 
 

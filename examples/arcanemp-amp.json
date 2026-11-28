@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "resourceName": "sample-status",
+  "displayName": "Sample Status Resource",
+  "version": "1.0.0",
+  "description": "Example only. Replace the resource identity, compatibility, dependencies, and options before use.",
+  "author": "Example Author",
+  "license": "MIT",
+  "supportedArcaneMP": ["1.15.1"],
+  "frameworks": ["vanilla", "foundations"],
+  "category": "Utilities",
+  "administrationResource": false,
+  "dependencies": [],
+  "optionalDependencies": [],
+  "conflicts": [],
+  "configuration": [
+    {
+      "path": "config/sample-status.json",
+      "fields": [
+        {
+          "name": "message",
+          "type": "string",
+          "description": "Status message shown by the resource.",
+          "default": "Welcome",
+          "sensitive": false,
+          "restartRequired": true
+        }
+      ]
+    }
+  ],
+  "restartRequired": true,
+  "updateCompatibility": "Review the resource release notes before replacing code."
+}
+

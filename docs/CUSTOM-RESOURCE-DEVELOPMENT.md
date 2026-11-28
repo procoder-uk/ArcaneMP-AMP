@@ -12,7 +12,7 @@ Run **Validate / reconcile settings** through AMP **Status → Update** before s
 
 1. Implement the replacement in a separate instance-relative directory, outside `resources/` and `foundations-disabled/` (for example, `custom-resources/my-hud`).
 2. Follow the official version-pinned interface for the resource being replaced: preserve required exports, events, configuration shape, dependencies, startup ordering, client scripts and delivered files.
-3. Declare the replacement path in the matching `… custom replacement path` field under **Foundations → Custom Resource Replacements**.
+3. Declare the replacement path in the matching `… custom replacement path` field under **03 Framework → Foundations**.
 4. Select the official resource toggle according to the replacement mode supported by the template, then choose **Validate / reconcile settings** and run AMP **Status → Update**.
 5. Resolve every reported missing dependency or interface declaration. Test with disposable data and a client before production use.
 
@@ -21,4 +21,5 @@ The adapter verifies path containment and declared manifest contracts but cannot
 ## Preservation and updates
 
 The helper does not overwrite custom replacement source directories during Foundations updates. Official resources stay pinned as one release set; custom source stays instance-owned. Disabling Foundations parks official resource directories outside active discovery and preserves replacement sources. Do not manually move active or parked resources while an update is running. Keep independent backups of custom source and player/database data.
+
 

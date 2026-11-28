@@ -1,12 +1,12 @@
 [
   {
     "DisplayName": "Uploaded ArcaneMP Linux ZIP path",
-    "Description": "Get the official ArcaneMP Linux server ZIP from the official ArcaneMP Discord, upload it with this instance File Manager, and enter an instance-relative path (for example uploads/server-linux.zip). Then save settings, select Install / Update ArcaneMP in Server and Framework Updates, and run Status > Update. The archive is validated and staged; it is never executed.",
+    "Description": "Instance-relative path inside GenericApplication. Obtain the official release from the ArcaneMP Discord Releases channel, then either ZIP the server-linux/ directory as uploads/server-linux.zip or upload the complete official release ZIP. Upload via this instance File Manager; save, select Install / Update ArcaneMP from uploaded ZIP, and run Status → Update. Only Linux server files are imported.",
     "FieldName": "ImportArchivePath",
     "InputType": "text",
-    "Category": "Getting Started",
-    "DefaultValue": "",
-    "Subcategory": "Install Server:download:2",
+    "Category": "01 Getting Started",
+    "DefaultValue": "uploads/server-linux.zip",
+    "Subcategory": "",
     "Order": 1
   },
   {
@@ -14,65 +14,66 @@
     "Description": "Optional checksum copied from an official ArcaneMP announcement. When supplied, the import is rejected unless all 64 hexadecimal characters match.",
     "FieldName": "ImportArchiveSHA256",
     "InputType": "text",
-    "Category": "Getting Started",
+    "Category": "01 Getting Started",
     "DefaultValue": "",
-    "Subcategory": "Install Server:download:2",
+    "Subcategory": "",
     "Order": 2
   },
   {
-    "DisplayName": "Server bind address",
+    "DisplayName": "Server Configuration — bind address",
     "Description": "ArcaneMP server.json key: host. Use 0.0.0.0 to accept players on all interfaces, or a specific local interface address.",
     "FieldName": "ServerHost",
     "InputType": "text",
-    "Category": "Getting Started",
+    "Category": "01 Getting Started",
     "DefaultValue": "0.0.0.0",
-    "Subcategory": "Server Identity:badge:3",
-    "Order": 1
-  },
-  {
-    "DisplayName": "Maximum players",
-    "Description": "ArcaneMP server.json key: maxplayers. Current runtime supports up to 128.",
-    "FieldName": "MaxPlayers",
-    "InputType": "number",
-    "Category": "Getting Started",
-    "DefaultValue": "32",
-    "Subcategory": "Server Identity:badge:3",
-    "Order": 2
-  },
-  {
-    "DisplayName": "MafiaHub Masterlist / Server Push Key",
-    "Description": "ArcaneMP server.json key: server-token. Obtain the key from the MafiaHub server dashboard. It is sensitive and must not be shared or put in logs. Leave blank to keep the server unlisted. The distinct package-secret value in server.json derives the resource package key; empty falls back to this token. Changing package-secret makes clients download resources again. Keep it separate from the listing key.",
-    "FieldName": "ServerToken",
-    "InputType": "password",
-    "Category": "Getting Started",
-    "DefaultValue": "",
-    "Subcategory": "MafiaHub Listing:public:4",
-    "Order": 1
-  },
-  {
-    "DisplayName": "Join password",
-    "Description": "ArcaneMP server.json key: password. Leave blank for no join password. ArcaneMP clients accept up to 64 plain ASCII characters with no surrounding spaces.",
-    "FieldName": "JoinPassword",
-    "InputType": "password",
-    "Category": "Getting Started",
-    "DefaultValue": "",
-    "Subcategory": "Server Identity:badge:3",
+    "Subcategory": "",
     "Order": 3
   },
   {
+    "DisplayName": "Server Configuration — maximum players",
+    "Description": "ArcaneMP server.json key: maxplayers. Current runtime supports up to 128.",
+    "FieldName": "MaxPlayers",
+    "InputType": "number",
+    "Category": "01 Getting Started",
+    "DefaultValue": "32",
+    "Subcategory": "",
+    "Order": 4
+  },
+  {
+    "DisplayName": "MafiaHub Listing — Masterlist / Server Push Key",
+    "Description": "Sensitive ArcaneMP server.json → server-token value. Obtain it from the official MafiaHub server registration/dashboard workflow. Leave blank to keep the server unlisted. Never include it in source control or status reports. The separate package-secret controls the client resource package key; see its own field.",
+    "FieldName": "ServerToken",
+    "InputType": "password",
+    "Category": "01 Getting Started",
+    "DefaultValue": "",
+    "Subcategory": "",
+    "Order": 5
+  },
+  {
+    "DisplayName": "Server Configuration — join password",
+    "Description": "ArcaneMP server.json key: password. Leave blank for no join password. ArcaneMP clients accept up to 64 plain ASCII characters with no surrounding spaces.",
+    "FieldName": "JoinPassword",
+    "InputType": "password",
+    "Category": "01 Getting Started",
+    "DefaultValue": "",
+    "Subcategory": "",
+    "Order": 6
+  },
+  {
     "DisplayName": "Selected framework",
-    "Description": "Welcome. This page uses supported AMP field descriptions and ordered tabs; AMP Generic Module does not provide live readiness panels. Install the official runtime, save settings, then use Status > Update. Follow the Launch Checklist in the deployment guide and confirm the console reports successful startup before inviting players.",
+    "Description": "Select Vanilla, Foundations, Academy, Custom, or Mixture (Experimental). Selection does not install resources. Save and run validation through the maintenance operation. Mixture is currently blocked because no cross-framework set is verified.",
     "FieldName": "FrameworkSelection",
     "InputType": "enum",
-    "Category": "Getting Started",
+    "Category": "03 Framework",
     "DefaultValue": "vanilla",
-    "Subcategory": "Choose Framework:category:5",
+    "Subcategory": "General:settings:1",
     "Order": 1,
     "EnumValues": {
       "Vanilla": "vanilla",
       "HMP Foundations": "foundations",
       "Eternal Academy RP": "academy",
-      "Custom Resources": "custom"
+      "Custom Resources": "custom",
+      "Mixture (Experimental)": "mixture"
     }
   },
   {
@@ -80,21 +81,21 @@
     "Description": "On by default to preserve AMP-managed server identity settings. The helper writes host, maxplayers, server-token and password into server.json while preserving package-secret and unrelated keys. Turn off to leave those values in server.json unchanged. The allocated game port is always synchronized.",
     "FieldName": "ApplyServerSettings",
     "InputType": "checkbox",
-    "Category": "Server Settings",
+    "Category": "01 Getting Started",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "1",
-    "Subcategory": "General Settings:settings:1",
-    "Order": 1
+    "Subcategory": "",
+    "Order": 8
   },
   {
-    "DisplayName": "Update operation",
-    "Description": "Select an operation, save settings, then use AMP's normal Status > Update action. Generic Module does not document per-template action buttons or live version fields; check console output for results.",
+    "DisplayName": "Runtime and resource maintenance operation",
+    "Description": "One authoritative operation selector. Save settings, then use AMP Status > Update (Status → Update). AMP Generic Module does not document per-category shared controls or live dynamic status fields; results print in console and resource-manager/STATUS.md.",
     "FieldName": "UpdateAction",
     "InputType": "enum",
-    "Category": "Server and Framework Updates",
+    "Category": "01 Getting Started",
     "EnumValues": {
       "Check versions and compatibility": "check-updates",
       "Validate / reconcile settings": "reconcile",
@@ -106,88 +107,98 @@
       "Back up database now": "backup-database",
       "Install / Update Eternal Academy RP": "install-academy",
       "Rollback Eternal Academy RP": "rollback-academy",
-      "Validate Academy selection": "check-academy"
+      "Validate Academy selection": "check-academy",
+      "Check custom resource registry": "check-custom-resources",
+      "Install approved uploaded resources": "install-uploaded-resources",
+      "Reconcile custom resource enablement": "reconcile-custom-resources"
     },
     "DefaultValue": "reconcile",
-    "Subcategory": "Operations:update:1"
+    "Subcategory": "",
+    "Order": 9
   },
   {
     "DisplayName": "Database hostname",
     "Description": "Vanilla ArcaneMP does not require a database. HMP Foundations requires an externally managed MySQL/MariaDB service. The pinned Academy source appears JSON-file based and no SQL usage was found in static audit. Custom resources may have their own requirements.",
     "FieldName": "DatabaseHost",
     "InputType": "text",
-    "Category": "Database Setup",
+    "Category": "02 Database",
     "DefaultValue": "127.0.0.1",
-    "Subcategory": "Database Requirements:storage:1",
+    "Subcategory": "",
     "Order": 1
   },
   {
     "DisplayName": "Database port",
     "FieldName": "DatabasePort",
     "InputType": "number",
-    "Category": "Database Setup",
+    "Category": "02 Database",
     "minValue": "1",
     "maxValue": "65535",
-    "DefaultValue": "3306"
+    "DefaultValue": "3306",
+    "Subcategory": ""
   },
   {
     "DisplayName": "Database name",
     "FieldName": "DatabaseName",
     "InputType": "text",
-    "Category": "Database Setup",
-    "DefaultValue": "hogwartsmp"
+    "Category": "02 Database",
+    "DefaultValue": "hogwartsmp",
+    "Subcategory": ""
   },
   {
     "DisplayName": "Database username",
     "FieldName": "DatabaseUsername",
     "InputType": "text",
-    "Category": "Database Setup",
-    "DefaultValue": "hogwartsmp"
+    "Category": "02 Database",
+    "DefaultValue": "hogwartsmp",
+    "Subcategory": ""
   },
   {
     "DisplayName": "Database password",
     "Description": "Use a dedicated least-privilege account scoped to this database.",
     "FieldName": "DatabasePassword",
     "InputType": "password",
-    "Category": "Database Setup",
-    "DefaultValue": ""
+    "Category": "02 Database",
+    "DefaultValue": "",
+    "Subcategory": ""
   },
   {
     "DisplayName": "Back up database before updates",
     "Description": "Create a local mysqldump backup before an automatic Foundations pack update. Requires mysqldump on the AMP host and sufficient free disk space.",
     "FieldName": "BackupDatabaseBeforeUpdates",
     "InputType": "checkbox",
-    "Category": "Database Setup",
+    "Category": "02 Database",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
-    "DefaultValue": "1"
+    "DefaultValue": "1",
+    "Subcategory": ""
   },
   {
     "DisplayName": "Enable database for standalone custom resources",
     "Description": "Off by default. When enabled with Foundations off, validate the private database and pass HMP_MYSQL_* settings to ArcaneMP for standalone custom resources. Does not create a database, schema, or user.",
     "FieldName": "EnableDatabaseForCustomResources",
     "InputType": "checkbox",
-    "Category": "Database Setup",
+    "Category": "02 Database",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
-    "DefaultValue": "0"
+    "DefaultValue": "0",
+    "Subcategory": ""
   },
   {
     "DisplayName": "Enable Foundations",
     "Description": "Off by default. When off, no database settings are required and vanilla ArcaneMP or standalone custom resources can run.",
     "FieldName": "EnableFoundations",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "General Settings:settings:1",
+    "Subcategory": "Foundations:extension:2",
     "Order": 1
   },
   {
@@ -195,149 +206,149 @@
     "Description": "Reusable activity definitions, public group discovery, role composition, readiness, and session lifecycle for HogwartsMP.",
     "FieldName": "Resource_hmp_activities_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Gameplay Resources:joystick:8",
-    "Order": 1
+    "Subcategory": "Foundations:extension:2",
+    "Order": 61
   },
   {
     "DisplayName": "hmp-activities custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-activities. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_activities_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 1
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-admin — Administration",
     "Description": "Capability-gated moderation, administration, recovery and audit tools for HogwartsMP.",
     "FieldName": "Resource_hmp_admin_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Administration Resources:admin_panel_settings:4",
-    "Order": 1
+    "Subcategory": "Foundations:extension:2",
+    "Order": 21
   },
   {
     "DisplayName": "hmp-audio — Communication",
     "Description": "Owner-scoped server and client Wwise playback, aliases, and soundbank leases for HogwartsMP.",
     "FieldName": "Resource_hmp_audio_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Communication Resources:forum:6",
-    "Order": 1
+    "Subcategory": "Foundations:extension:2",
+    "Order": 41
   },
   {
     "DisplayName": "hmp-banking — Economy",
     "Description": "Server-authoritative bank accounts, transfers, cash bridges and an auditable ledger for HogwartsMP.",
     "FieldName": "Resource_hmp_banking_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Economy Resources:paid:7",
-    "Order": 1
+    "Subcategory": "Foundations:extension:2",
+    "Order": 51
   },
   {
     "DisplayName": "hmp-blips — User Interface",
     "Description": "Owner-scoped map, minimap, compass, search-area, and player tracking markers for HogwartsMP.",
     "FieldName": "Resource_hmp_blips_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "User Interface Resources:palette:10",
-    "Order": 1
+    "Subcategory": "Foundations:extension:2",
+    "Order": 81
   },
   {
     "DisplayName": "hmp-characters — Characters and Players",
     "Description": "Character creation, selection and appearance flow for hmp-core.",
     "FieldName": "Resource_hmp_characters_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Characters and Players:groups:5",
-    "Order": 1
+    "Subcategory": "Foundations:extension:2",
+    "Order": 31
   },
   {
     "DisplayName": "hmp-core — Core Framework",
     "Description": "Persistent account, identity, character, group and metadata foundations for HogwartsMP servers.",
     "FieldName": "Resource_hmp_core_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "1",
-    "Subcategory": "Core Resources:extension:3",
-    "Order": 1
+    "Subcategory": "Foundations:extension:2",
+    "Order": 11
   },
   {
     "DisplayName": "hmp-inventory — Inventory",
     "Description": "Character-scoped custom items and a unified Hogwarts Legacy inventory for HogwartsMP.",
     "FieldName": "Resource_hmp_inventory_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Inventory Resources:inventory_2:9",
-    "Order": 1
+    "Subcategory": "Foundations:extension:2",
+    "Order": 71
   },
   {
     "DisplayName": "hmp-gauntlet — Gameplay (optional)",
     "Description": "Cooperative randomized wave survival using Foundations activities, NPCs and interactions; includes its HUD and configuration UI. Requires Foundations v0.12.0 and every listed dependency. Enable in either Full or Custom mode.",
     "FieldName": "Gamemode_hmp_gauntlet_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Gamemodes:sports_esports:11",
-    "Order": 1
+    "Subcategory": "Foundations:extension:2",
+    "Order": 90
   },
   {
     "DisplayName": "Automatically install Foundations",
     "Description": "Install the selected official Foundations ZIP during AMP Update when the pack is missing. Requires a compatible manually installed server and database configuration.",
     "FieldName": "AutoInstallFoundations",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "General Settings:settings:1",
+    "Subcategory": "Foundations:extension:2",
     "Order": 2
   },
   {
@@ -345,121 +356,121 @@
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-admin. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_admin_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 2
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-beasts — Gameplay",
     "Description": "Character-scoped beast bags kept across reconnects and character switches, with released beasts returning to the world.",
     "FieldName": "Resource_hmp_beasts_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Gameplay Resources:joystick:8",
-    "Order": 2
+    "Subcategory": "Foundations:extension:2",
+    "Order": 61
   },
   {
     "DisplayName": "hmp-business — Economy",
     "Description": "Player-run businesses for HogwartsMP: job-owned counters with owner-managed prices, stock, staffing and books on top of hmp-shops, hmp-jobs and hmp-banking.",
     "FieldName": "Resource_hmp_business_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Economy Resources:paid:7",
-    "Order": 2
+    "Subcategory": "Foundations:extension:2",
+    "Order": 51
   },
   {
     "DisplayName": "hmp-emotes — User Interface",
     "Description": "Server-curated, synchronized emotes with previews, favorites, and replaceable UI.",
     "FieldName": "Resource_hmp_emotes_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "User Interface Resources:palette:10",
-    "Order": 2
+    "Subcategory": "Foundations:extension:2",
+    "Order": 81
   },
   {
     "DisplayName": "hmp-houses — Characters and Players",
     "Description": "Character-scoped Hogwarts houses, native synchronization, group projection, and an audited House Cup ledger.",
     "FieldName": "Resource_hmp_houses_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Characters and Players:groups:5",
-    "Order": 2
+    "Subcategory": "Foundations:extension:2",
+    "Order": 31
   },
   {
     "DisplayName": "hmp-lib — Core Framework",
     "Description": "Shared, dependency-free server and client utilities for HogwartsMP resources.",
     "FieldName": "Resource_hmp_lib_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "1",
-    "Subcategory": "Core Resources:extension:3",
-    "Order": 2
+    "Subcategory": "Foundations:extension:2",
+    "Order": 11
   },
   {
     "DisplayName": "hmp-webhooks — Communication",
     "Description": "Server-only queued outbound webhooks and optional event relays for HogwartsMP Foundations.",
     "FieldName": "Resource_hmp_webhooks_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Communication Resources:forum:6",
-    "Order": 2
+    "Subcategory": "Foundations:extension:2",
+    "Order": 41
   },
   {
     "DisplayName": "hmp-quidditch — Gameplay (optional)",
     "Description": "Server-authoritative Quidditch matches, practice and Snitch hunts built on the Foundations stack. Requires Foundations v0.12.0 and every listed dependency. Enable in either Full or Custom mode.",
     "FieldName": "Gamemode_hmp_quidditch_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Gamemodes:sports_esports:11",
-    "Order": 2
+    "Subcategory": "Foundations:extension:2",
+    "Order": 90
   },
   {
     "DisplayName": "Automatically update Foundations",
     "Description": "On AMP Update, update the installed pack to the selected pinned release. Database migrations are forward-only; take and retain backups.",
     "FieldName": "AutoUpdateFoundations",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "General Settings:settings:1",
+    "Subcategory": "Foundations:extension:2",
     "Order": 3
   },
   {
@@ -467,552 +478,552 @@
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-audio. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_audio_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 3
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-doors — Gameplay",
     "Description": "Server-authored physical door and logical lock access policies for HogwartsMP.",
     "FieldName": "Resource_hmp_doors_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Gameplay Resources:joystick:8",
-    "Order": 3
+    "Subcategory": "Foundations:extension:2",
+    "Order": 61
   },
   {
     "DisplayName": "hmp-jobs — Economy",
     "Description": "Persistent employment, grades, duty, permissions, management and payroll for HogwartsMP.",
     "FieldName": "Resource_hmp_jobs_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Economy Resources:paid:7",
-    "Order": 3
+    "Subcategory": "Foundations:extension:2",
+    "Order": 51
   },
   {
     "DisplayName": "hmp-progression — Characters and Players",
     "Description": "Character-scoped experience, levels, talent points, durable talent entitlements, and replay-safe rewards.",
     "FieldName": "Resource_hmp_progression_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Characters and Players:groups:5",
-    "Order": 3
+    "Subcategory": "Foundations:extension:2",
+    "Order": 31
   },
   {
     "DisplayName": "hmp-ui — User Interface",
     "Description": "Shared notifications, dialogs, context menus and progress UI for HogwartsMP resources.",
     "FieldName": "Resource_hmp_ui_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "User Interface Resources:palette:10",
-    "Order": 3
+    "Subcategory": "Foundations:extension:2",
+    "Order": 81
   },
   {
     "DisplayName": "hmp-banking custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-banking. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_banking_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 4
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-duels — Gameplay",
     "Description": "Consensual, non-lethal wizard duels built on Foundations activities and composable PvP policy.",
     "FieldName": "Resource_hmp_duels_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Gameplay Resources:joystick:8",
-    "Order": 4
+    "Subcategory": "Foundations:extension:2",
+    "Order": 61
   },
   {
     "DisplayName": "hmp-shops — Economy",
     "Description": "Server-authoritative shops, stock, currencies and purchase flows for HogwartsMP.",
     "FieldName": "Resource_hmp_shops_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Economy Resources:paid:7",
-    "Order": 4
+    "Subcategory": "Foundations:extension:2",
+    "Order": 51
   },
   {
     "DisplayName": "hmp-spawn — Characters and Players",
     "Description": "Character-scoped spawn selection and last-location persistence for HogwartsMP.",
     "FieldName": "Resource_hmp_spawn_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Characters and Players:groups:5",
-    "Order": 4
+    "Subcategory": "Foundations:extension:2",
+    "Order": 31
   },
   {
     "DisplayName": "Foundations mode",
     "Description": "Full enables all 30 official resources. Custom enables individually selected resources after dependency validation. Use Enable Foundations off for Disabled mode.",
     "FieldName": "FoundationsMode",
     "InputType": "enum",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "Full": "full",
       "Custom": "custom"
     },
     "DefaultValue": "full",
-    "Subcategory": "General Settings:settings:1",
-    "Order": 5
+    "Subcategory": "Foundations:extension:2",
+    "Order": 4
   },
   {
     "DisplayName": "hmp-beasts custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-beasts. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_beasts_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 5
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-express — Gameplay",
     "Description": "The Hogwarts Express run from the server on a timetable, with configured stops, dwell times and speeds.",
     "FieldName": "Resource_hmp_express_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Gameplay Resources:joystick:8",
-    "Order": 5
+    "Subcategory": "Foundations:extension:2",
+    "Order": 61
   },
   {
     "DisplayName": "Foundations release",
     "Description": "Automatic chooses only a release with a pinned manifest catalog and verified compatibility metadata. Currently v0.12.0 is the only supported catalog entry.",
     "FieldName": "FoundationsVersion",
     "InputType": "enum",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "Automatic": "auto",
       "v0.12.0": "v0.12.0"
     },
     "DefaultValue": "auto",
-    "Subcategory": "General Settings:settings:1",
-    "Order": 6
+    "Subcategory": "Foundations:extension:2",
+    "Order": 5
   },
   {
     "DisplayName": "hmp-blips custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-blips. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_blips_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 6
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-interact — Gameplay",
     "Description": "Server-authoritative world interaction zones and optional props for HogwartsMP resources.",
     "FieldName": "Resource_hmp_interact_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Gameplay Resources:joystick:8",
-    "Order": 6
+    "Subcategory": "Foundations:extension:2",
+    "Order": 61
   },
   {
-    "DisplayName": "Admin bootstrap secret",
-    "Description": "Optional secure first-run secret for the official hmp-admin resource. Use a unique secret and never reuse a public token.",
+    "DisplayName": "Foundations administrator bootstrap secret",
+    "Description": "Optional supported hmp-admin bootstrap secret. Configure hmp-admin enablement in Framework → Foundations. Use a unique secret of at least 16 bytes. Kept in AMP protected settings and passed only to the local server process; never included in reports or update arguments.",
     "FieldName": "AdminBootstrapSecret",
     "InputType": "password",
-    "Category": "Foundations",
+    "Category": "04 Arcane Admin",
     "DefaultValue": "",
-    "Subcategory": "General Settings:settings:1",
-    "Order": 7
+    "Subcategory": "",
+    "Order": 1
   },
   {
     "DisplayName": "hmp-business custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-business. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_business_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 7
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-loot — Gameplay",
     "Description": "Server-placed chests, moonstones and foragables with per-character or shared takes, respawn timers and persistence, replacing the game's own world loot.",
     "FieldName": "Resource_hmp_loot_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Gameplay Resources:joystick:8",
-    "Order": 7
+    "Subcategory": "Foundations:extension:2",
+    "Order": 61
   },
   {
     "DisplayName": "hmp-mysql — Database",
     "Description": "Shared promise-based MySQL and MariaDB access for HogwartsMP server resources.",
     "FieldName": "Resource_hmp_mysql_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "1",
-    "Subcategory": "Database Settings:dns:2",
-    "Order": 7
+    "Subcategory": "Foundations:extension:2",
+    "Order": 61
   },
   {
     "DisplayName": "hmp-characters custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-characters. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_characters_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 8
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-npcs — Gameplay",
     "Description": "Verified Hogwarts Legacy NPC catalog and resource-scoped spawn lifecycle for HogwartsMP.",
     "FieldName": "Resource_hmp_npcs_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Gameplay Resources:joystick:8",
-    "Order": 8
+    "Subcategory": "Foundations:extension:2",
+    "Order": 61
   },
   {
     "DisplayName": "hmp-core custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-core. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_core_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 9
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-pvp — Gameplay",
     "Description": "Composable owner-scoped PvP arbitration for HogwartsMP gameplay resources.",
     "FieldName": "Resource_hmp_pvp_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Gameplay Resources:joystick:8",
-    "Order": 9
+    "Subcategory": "Foundations:extension:2",
+    "Order": 61
   },
   {
     "DisplayName": "hmp-doors custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-doors. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_doors_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 10
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-spells — Gameplay",
     "Description": "Character-scoped spell entitlements, loadouts, policy rules, and advisory cast events for HogwartsMP.",
     "FieldName": "Resource_hmp_spells_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Gameplay Resources:joystick:8",
-    "Order": 10
+    "Subcategory": "Foundations:extension:2",
+    "Order": 61
   },
   {
     "DisplayName": "hmp-duels custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-duels. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_duels_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 11
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-world — Gameplay",
     "Description": "Server-wide environment defaults and native world policy for HogwartsMP.",
     "FieldName": "Resource_hmp_world_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Gameplay Resources:joystick:8",
-    "Order": 11
+    "Subcategory": "Foundations:extension:2",
+    "Order": 61
   },
   {
     "DisplayName": "hmp-emotes custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-emotes. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_emotes_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 12
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-worldstate — Gameplay",
     "Description": "Persisted, server-authoritative world state changed by players: repairable objects (Reparo) first, with a generic keyed store for further systems.",
     "FieldName": "Resource_hmp_worldstate_Enabled",
     "InputType": "checkbox",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "Gameplay Resources:joystick:8",
-    "Order": 12
+    "Subcategory": "Foundations:extension:2",
+    "Order": 61
   },
   {
     "DisplayName": "hmp-express custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-express. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_express_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 13
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-houses custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-houses. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_houses_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 14
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-interact custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-interact. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_interact_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 15
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-inventory custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-inventory. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_inventory_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 16
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-jobs custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-jobs. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_jobs_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 17
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-lib custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-lib. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_lib_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 18
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-loot custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-loot. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_loot_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 19
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-mysql custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-mysql. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_mysql_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 20
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-npcs custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-npcs. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_npcs_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 21
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-progression custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-progression. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_progression_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 22
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-pvp custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-pvp. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_pvp_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 23
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-shops custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-shops. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_shops_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 24
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-spawn custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-spawn. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_spawn_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 25
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-spells custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-spells. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_spells_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 26
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-ui custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-ui. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_ui_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 27
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-webhooks custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-webhooks. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_webhooks_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 28
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-world custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-world. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_world_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 29
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "hmp-worldstate custom replacement path",
     "Description": "Optional instance-relative resource directory. Must declare the official exports and pinned dependencies for hmp-worldstate. Name matching does not prove behavioral compatibility.",
     "FieldName": "Resource_hmp_worldstate_Replacement",
     "InputType": "text",
-    "Category": "Foundations",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 30
+    "Subcategory": "Foundations:extension:2",
+    "Order": 100
   },
   {
     "DisplayName": "academy-actions — Gameplay",
     "Description": "Action and interaction flows for Academy gameplay. Dependencies inferred from source references: academy-ui, academy-characters, academy-height. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_actions_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Gameplay:sports_esports:8",
-    "Order": 1,
+    "Subcategory": "Academy:school:3",
+    "Order": 91,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1023,10 +1034,10 @@
     "Description": "Administrative commands and staff tools. Dependencies inferred from source references: none identified. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_admin_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Administration:admin_panel_settings:4",
-    "Order": 1,
+    "Subcategory": "Academy:school:3",
+    "Order": 21,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1037,10 +1048,10 @@
     "Description": "Apparition travel gameplay. Dependencies inferred from source references: none identified. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_apparition_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Travel and Magic:flight:7",
-    "Order": 1,
+    "Subcategory": "Academy:school:3",
+    "Order": 51,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1051,10 +1062,10 @@
     "Description": "Character creation and character selection. Dependencies inferred from source references: academy-sorting, academy-menu, academy-ui, academy-actions. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_characters_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Characters and Players:groups:5",
-    "Order": 1,
+    "Subcategory": "Academy:school:3",
+    "Order": 31,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1065,10 +1076,10 @@
     "Description": "Academy chat interface and message handling. Dependencies inferred from source references: academy-characters. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_chat_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "User Interface:palette:10",
-    "Order": 1,
+    "Subcategory": "Academy:school:3",
+    "Order": 71,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1079,10 +1090,10 @@
     "Description": "Chess activity and interface. Dependencies inferred from source references: academy-ui, academy-characters. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_chess_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Activities:sports:9",
-    "Order": 1,
+    "Subcategory": "Academy:school:3",
+    "Order": 81,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1093,10 +1104,10 @@
     "Description": "In-game Academy clock and time display. Dependencies inferred from source references: none identified. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_clock_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "School and Sorting:school:6",
-    "Order": 1,
+    "Subcategory": "Academy:school:3",
+    "Order": 41,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1107,10 +1118,10 @@
     "Description": "Clothing selection and purchase flows. Dependencies inferred from source references: academy-ui, academy-menu, academy-galleons, academy-characters. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_clothes_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Economy and Inventory:paid:7",
-    "Order": 1,
+    "Subcategory": "Academy:school:3",
+    "Order": 61,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1121,10 +1132,10 @@
     "Description": "Shared Academy UI assets and interface foundation used by other modules. Dependencies inferred from source references: none identified. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_ui_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Core Resources:extension:3",
-    "Order": 1,
+    "Subcategory": "Academy:school:3",
+    "Order": 11,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1135,23 +1146,23 @@
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_actions_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 1
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "Enable Eternal Academy RP",
     "Description": "Off by default. Requires selected framework Eternal Academy RP, explicit authorization, a stopped server, compatible installation and passing dependency/security validation.",
     "FieldName": "EnableAcademy",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "General Settings:settings:1",
+    "Subcategory": "Academy:school:3",
     "Order": 1
   },
   {
@@ -1159,10 +1170,10 @@
     "Description": "Auror flight gameplay. Dependencies inferred from source references: academy-ui. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_aurorflight_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Travel and Magic:flight:7",
-    "Order": 2,
+    "Subcategory": "Academy:school:3",
+    "Order": 51,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1173,10 +1184,10 @@
     "Description": "Player house crest display. Dependencies inferred from source references: academy-characters. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_crest_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Characters and Players:groups:5",
-    "Order": 2,
+    "Subcategory": "Academy:school:3",
+    "Order": 31,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1187,10 +1198,10 @@
     "Description": "Detention and school discipline workflows. Dependencies inferred from source references: academy-ui, academy-characters. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_detention_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "School and Sorting:school:6",
-    "Order": 2,
+    "Subcategory": "Academy:school:3",
+    "Order": 41,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1201,10 +1212,10 @@
     "Description": "Player emote interface and playback. Dependencies inferred from source references: none identified. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_emotes_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "User Interface:palette:10",
-    "Order": 2,
+    "Subcategory": "Academy:school:3",
+    "Order": 71,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1215,10 +1226,10 @@
     "Description": "Player galleon balances and economy functions. Dependencies inferred from source references: academy-ui, academy-characters, academy-clothes. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_galleons_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Economy and Inventory:paid:7",
-    "Order": 2,
+    "Subcategory": "Academy:school:3",
+    "Order": 61,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1229,10 +1240,10 @@
     "Description": "Lesson and staff management. Blocked by unsafe hard-coded administrator and missing whitelist dependencies in the pinned source. Dependencies inferred from source references: academy-ui, academy-menu, academy-characters, academy-admin, academy-whitelist-api, academy-whitelist. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_management_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Administration:admin_panel_settings:4",
-    "Order": 2,
+    "Subcategory": "Academy:school:3",
+    "Order": 21,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1243,10 +1254,10 @@
     "Description": "Player rescue and assistance gameplay. Dependencies inferred from source references: academy-ui. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_rescue_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Gameplay:sports_esports:8",
-    "Order": 2,
+    "Subcategory": "Academy:school:3",
+    "Order": 91,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1257,10 +1268,10 @@
     "Description": "Shared Academy world gameplay integration. Dependencies inferred from source references: none identified. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_world_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Core Resources:extension:3",
-    "Order": 2,
+    "Subcategory": "Academy:school:3",
+    "Order": 11,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1271,23 +1282,23 @@
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_admin_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 2
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "I have permission to install the pinned Academy source",
     "Description": "The pinned upstream repository has no LICENSE file. Enable only if you have independent authorization from its copyright holder. This does not grant redistribution rights.",
     "FieldName": "AcademySourceAuthorized",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "0",
-    "Subcategory": "General Settings:settings:1",
+    "Subcategory": "Academy:school:3",
     "Order": 2
   },
   {
@@ -1295,10 +1306,10 @@
     "Description": "Combat gameplay and presentation. Dependencies inferred from source references: academy-ui. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_combat_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Travel and Magic:flight:7",
-    "Order": 3,
+    "Subcategory": "Academy:school:3",
+    "Order": 51,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1309,10 +1320,10 @@
     "Description": "Character height selection and presentation. Dependencies inferred from source references: academy-characters, academy-ui. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_height_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Characters and Players:groups:5",
-    "Order": 3,
+    "Subcategory": "Academy:school:3",
+    "Order": 31,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1323,10 +1334,10 @@
     "Description": "Player inventory interface and state. Dependencies inferred from source references: academy-galleons. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_inventory_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Economy and Inventory:paid:7",
-    "Order": 3,
+    "Subcategory": "Academy:school:3",
+    "Order": 61,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1337,10 +1348,10 @@
     "Description": "Main Academy menus and navigation. Dependencies inferred from source references: academy-ui, academy-characters, academy-detention. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_menu_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "User Interface:palette:10",
-    "Order": 3,
+    "Subcategory": "Academy:school:3",
+    "Order": 71,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1351,10 +1362,10 @@
     "Description": "House sorting and sorting interaction. Dependencies inferred from source references: academy-ui, academy-characters. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_sorting_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "School and Sorting:school:6",
-    "Order": 3,
+    "Subcategory": "Academy:school:3",
+    "Order": 41,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1365,19 +1376,19 @@
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_apparition_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 3
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "Pinned Academy source commit",
     "Description": "Immutable source commit. Updates are not selected from the moving main branch.",
     "FieldName": "AcademyVersion",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "1b8043d52ce7eb81a5568ab0241c260a25970756",
-    "Subcategory": "General Settings:settings:1",
+    "Subcategory": "Academy:school:3",
     "Order": 3
   },
   {
@@ -1385,10 +1396,10 @@
     "Description": "Floo travel points and travel flow. Dependencies inferred from source references: academy-trace, academy-ui. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_floo_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Travel and Magic:flight:7",
-    "Order": 4,
+    "Subcategory": "Academy:school:3",
+    "Order": 51,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1399,10 +1410,10 @@
     "Description": "Player list, player details and related actions. Dependencies inferred from source references: academy-characters, academy-ui, academy-xp, academy-menu, academy-detention. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_players_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Characters and Players:groups:5",
-    "Order": 4,
+    "Subcategory": "Academy:school:3",
+    "Order": 31,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1413,10 +1424,10 @@
     "Description": "Radial menu interface for player actions. Dependencies inferred from source references: academy-inventory, academy-wardrobe. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_radial_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "User Interface:palette:10",
-    "Order": 4,
+    "Subcategory": "Academy:school:3",
+    "Order": 71,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1427,10 +1438,10 @@
     "Description": "Academy time-management feature. Dependencies inferred from source references: none identified. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_tm_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "School and Sorting:school:6",
-    "Order": 4,
+    "Subcategory": "Academy:school:3",
+    "Order": 41,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1441,10 +1452,10 @@
     "Description": "Player wardrobe selection and appearance UI. Dependencies inferred from source references: none identified. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_wardrobe_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Economy and Inventory:paid:7",
-    "Order": 4,
+    "Subcategory": "Academy:school:3",
+    "Order": 61,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1455,20 +1466,20 @@
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_aurorflight_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 4
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-trace — Travel and Magic",
     "Description": "Trace and restricted-area gameplay. Dependencies inferred from source references: academy-ui, academy-characters, academy-detention. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_trace_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "Travel and Magic:flight:7",
-    "Order": 5,
+    "Subcategory": "Academy:school:3",
+    "Order": 51,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1479,10 +1490,10 @@
     "Description": "Welcome and first-join interface. Dependencies inferred from source references: none identified. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_welcome_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "User Interface:palette:10",
-    "Order": 5,
+    "Subcategory": "Academy:school:3",
+    "Order": 71,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1493,10 +1504,10 @@
     "Description": "Player experience and progression display. Dependencies inferred from source references: academy-ui. Not upstream-declared.",
     "FieldName": "AcademyResource_academy_xp_Enabled",
     "InputType": "checkbox",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "0",
-    "Subcategory": "School and Sorting:school:6",
-    "Order": 5,
+    "Subcategory": "Academy:school:3",
+    "Order": 41,
     "EnumValues": {
       "False": "0",
       "True": "1"
@@ -1507,273 +1518,298 @@
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_characters_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 5
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-chat custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_chat_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 6
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-chess custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_chess_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 7
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-clock custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_clock_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 8
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-clothes custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_clothes_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 9
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-combat custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_combat_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 10
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-crest custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_crest_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 11
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-detention custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_detention_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 12
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-emotes custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_emotes_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 13
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-floo custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_floo_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 14
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-galleons custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_galleons_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 15
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-height custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_height_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 16
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-inventory custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_inventory_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 17
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-management custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_management_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 18
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-menu custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_menu_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 19
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-players custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_players_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 20
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-radial custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_radial_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 21
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-rescue custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_rescue_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 22
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-sorting custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_sorting_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 23
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-tm custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_tm_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 24
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-trace custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_trace_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 25
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-ui custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_ui_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 26
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-wardrobe custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_wardrobe_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 27
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-welcome custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_welcome_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 28
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-world custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_world_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 29
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "academy-xp custom replacement path",
     "Description": "Optional instance-relative directory outside active resource discovery. Matching a module name does not establish compatibility.",
     "FieldName": "AcademyResource_academy_xp_Replacement",
     "InputType": "text",
-    "Category": "Eternal Academy RP",
+    "Category": "03 Framework",
     "DefaultValue": "",
-    "Subcategory": "Custom Resource Replacements:swap_horiz:12",
-    "Order": 30
+    "Subcategory": "Academy:school:3",
+    "Order": 100
   },
   {
     "DisplayName": "Enable custom resources",
-    "Description": "Allow standalone resource directories directly inside resources/ in vanilla mode. Custom resources are preserved during Foundations updates.",
+    "Description": "Allows independent resources under resources/. For the current file-based manager, edit resource-manager/registry.json in AMP File Manager, review code, then use the maintenance operation. Framework module selection remains in Framework → General.",
     "FieldName": "EnableCustomResources",
     "InputType": "checkbox",
-    "Category": "Custom Resources",
+    "Category": "03 Framework",
     "EnumValues": {
       "False": "0",
       "True": "1"
     },
     "DefaultValue": "1",
-    "Subcategory": "General Settings:settings:1",
+    "Subcategory": "Custom:widgets:4",
+    "Order": 1
+  },
+  {
+    "DisplayName": "ArcaneMP package secret",
+    "Description": "Optional server.json → package-secret. Blank preserves any existing value. Changing it may cause clients to download resource packages again. It is distinct from the MafiaHub server-token. No secret is generated automatically.",
+    "FieldName": "PackageSecret",
+    "InputType": "password",
+    "Category": "01 Getting Started",
+    "DefaultValue": "",
+    "Subcategory": "",
+    "Order": 7
+  },
+  {
+    "DisplayName": "I have reviewed custom resource code before installation",
+    "Description": "Per-instance approval gate for the uploaded-resource installer. Review the JavaScript source and permissions first; resource code runs as the ArcaneMP instance user. This is a workflow confirmation, not a malware scan or safety guarantee.",
+    "FieldName": "ReviewCustomResourceCode",
+    "InputType": "checkbox",
+    "Category": "05 Custom Resources",
+    "EnumValues": {
+      "False": "0",
+      "True": "1"
+    },
+    "DefaultValue": "0",
+    "Subcategory": "General:widgets:1",
     "Order": 1
   }
 ]
+

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Consolidate AMP configuration into five ordered, selector-safe categories with one-page Getting Started/Database pages and Framework tabs. Preserve existing field identifiers/defaults; add optional `PackageSecret` and move the existing Foundations admin bootstrap secret under Arcane Admin.
+- Prepare instance directories and upload instructions safely on first Update. New Linux instances default to `uploads/server-linux.zip`; refreshing existing values does not replace an operator-configured path.
+- Accept the full official ArcaneMP release ZIP as well as a prepared Linux server ZIP, selecting only the Linux runtime subtree.
+- Add per-instance custom-resource registry/status snapshots, GitHub release/ref metadata checks, and safe installation/parking for one reviewed uploaded resource at a time. Remote custom GitHub installation and updates remain disabled.
+- Add declarative `arcanemp-amp.json` schema, sample and validator. AMP dynamic config controls remain unsupported and are not claimed.
+- Document MariaDB networking, Arcane Admin, mixed frameworks and Windows platform limits. Keep Windows unsupported and Mixture blocked.
+- Treat Academy's inferred event/callback cycles as co-selection references rather than topological loader dependencies; actual package manifest dependencies remain validated.
+- Increment `Meta.ConfigVersion` to 2 for the refreshed template config.
+
 - Add first-position **Getting Started** settings for manual official runtime upload, bind/player/join values, MafiaHub listing key and a default-Vanilla framework selector; preserve existing setting identifiers and add a fail-closed migration message for existing Foundations instances.
 - Map token and join-password settings through the per-instance environment, write server identity only when the AMP setting is enabled, retain the `package-secret` and unrelated JSON values, and document that `server-name` is not an official ArcaneMP 1.15.1 key.
 - Add optional Eternal Academy RP support pinned to upstream commit `1b8043d52ce7eb81a5568ab0241c260a25970756`: 30 catalogued modular resources, default-off per-resource controls, inferred dependency validation, safe pinned archive extraction, custom replacement paths, per-instance code snapshots, non-destructive parking, rollback and console status.
@@ -66,6 +75,7 @@
 - Add safe manual archive import, AMP-managed port configuration, and live stdio integration.
 - Add optional Foundations installation, pinned releases, dependency checks, database validation, backups, and reversible disable behavior.
 - Add CI and integration helper tests.
+
 
 
 

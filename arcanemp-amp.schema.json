@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/procoder-uk/ArcaneMP-AMP/blob/main/arcanemp-amp.schema.json",
+  "title": "ArcaneMP AMP resource metadata",
+  "description": "Optional, declarative metadata for documenting and validating an ArcaneMP resource. This file is never executed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "resourceName", "displayName", "version", "description", "frameworks", "dependencies", "conflicts", "configuration"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "resourceName": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"},
+    "displayName": {"type": "string", "minLength": 1, "maxLength": 120},
+    "version": {"type": "string", "maxLength": 80},
+    "description": {"type": "string", "maxLength": 2000},
+    "author": {"type": "string", "maxLength": 200},
+    "license": {"type": "string", "maxLength": 100},
+    "supportedArcaneMP": {"type": "array", "items": {"type": "string", "maxLength": 80}, "uniqueItems": true},
+    "frameworks": {"type": "array", "items": {"enum": ["vanilla", "foundations", "academy"]}, "uniqueItems": true},
+    "category": {"type": "string", "maxLength": 80},
+    "administrationResource": {"type": "boolean", "default": false},
+    "dependencies": {"type": "array", "items": {"$ref": "#/$defs/resourceRef"}, "uniqueItems": true},
+    "optionalDependencies": {"type": "array", "items": {"$ref": "#/$defs/resourceRef"}, "uniqueItems": true},
+    "conflicts": {"type": "array", "items": {"$ref": "#/$defs/resourceRef"}, "uniqueItems": true},
+    "configuration": {"type": "array", "items": {"$ref": "#/$defs/configFile"}},
+    "restartRequired": {"type": "boolean", "default": true},
+    "updateCompatibility": {"type": "string", "maxLength": 1000}
+  },
+  "$defs": {
+    "resourceRef": {"type": "object", "additionalProperties": false, "required": ["resourceName"], "properties": {"resourceName": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$"}, "version": {"type": "string", "maxLength": 80}}},
+    "configFile": {"type": "object", "additionalProperties": false, "required": ["path", "fields"], "properties": {"path": {"type": "string", "minLength": 1, "maxLength": 240}, "fields": {"type": "array", "items": {"$ref": "#/$defs/configField"}}}},
+    "configField": {"type": "object", "additionalProperties": false, "required": ["name", "type"], "properties": {"name": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,100}$"}, "type": {"enum": ["boolean", "string", "integer", "number", "enum", "password", "path"]}, "description": {"type": "string", "maxLength": 1000}, "default": {}, "sensitive": {"type": "boolean", "default": false}, "restartRequired": {"type": "boolean", "default": true}, "minimum": {"type": "number"}, "maximum": {"type": "number"}, "enumValues": {"type": "array", "items": {"type": "string", "maxLength": 200}, "uniqueItems": true}, "pattern": {"type": "string", "maxLength": 256}}}
+  }
+}
+

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pin the AMP helper, server configuration and both resource catalogs to the immutable tested commit containing these fixes.
+
 - Fix every AMP dropdown to use canonical stored values as enum keys and human-readable labels as values, with exact legacy operation-label normalization. Make the framework mode derive from independent component toggles, retain the old selector hidden for compatibility, and have Apply Configuration install missing authorized Academy selections. Default new Foundations installations to auto-install while keeping Foundations itself disabled. Switch AMP stop handling to the documented SIGTERM path, forward shutdown signals to the isolated server process group, and report forced SIGKILL separately.
 
 - Expand the MafiaHub listing investigation. Document ArcaneMP's token-only runtime settings, the authenticated dashboard boundary, local information API limits, manual registration/listing checks, and the distinction between ArcaneMP documentation and KCDC's documented registration metadata. No speculative AMP fields, management API calls, or listing diagnostics were added.

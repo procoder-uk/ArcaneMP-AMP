@@ -53,7 +53,7 @@ MafiaHub's authenticated dashboard and public directory are linked in [Getting S
 
 ## Frameworks
 
-`Framework → General → Selected framework` is the canonical selector. Selection alone does not install or start a framework. Keep Foundation and Academy toggles off for a vanilla first start.
+The Framework page uses independent Foundations, Academy and Custom Resources toggles; Vanilla is derived when all are off. Keep all three off for a vanilla first start. Apply Configuration (Status → Update) validates and reconciles the selected state.
 
 - **Vanilla** — no framework database dependency.
 - **Foundations** — official v0.12.0 release, complete resource set pinned together. Read [compatibility and resource details](docs/FOUNDATIONS-COMPATIBILITY.md) and [database setup](docs/DATABASE.md) before enabling.

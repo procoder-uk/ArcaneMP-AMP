@@ -10,6 +10,7 @@
 - Document MariaDB networking, Arcane Admin, mixed frameworks and Windows platform limits. Keep Windows unsupported and Mixture blocked.
 - Treat Academy's inferred event/callback cycles as co-selection references rather than topological loader dependencies; actual package manifest dependencies remain validated.
 - Increment `Meta.ConfigVersion` to 2 for the refreshed template config.
+- Repin all AMP FetchURL sources to the immutable commit containing this implementation, so refreshed instances receive the reviewed helper and catalogs.
 
 - Add first-position **Getting Started** settings for manual official runtime upload, bind/player/join values, MafiaHub listing key and a default-Vanilla framework selector; preserve existing setting identifiers and add a fail-closed migration message for existing Foundations instances.
 - Map token and join-password settings through the per-instance environment, write server identity only when the AMP setting is enabled, retain the `package-secret` and unrelated JSON values, and document that `server-name` is not an official ArcaneMP 1.15.1 key.

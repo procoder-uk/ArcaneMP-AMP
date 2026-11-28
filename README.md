@@ -45,6 +45,12 @@ The AMP identity controls map only to documented ArcaneMP settings: `host`, `por
 
 See [Getting Started and runtime install](docs/GETTING-STARTED.md) and [controlled deployment](docs/DEPLOYMENT-OVH.md).
 
+## MafiaHub Server Listings
+
+ArcaneMP's documented listing control is the private `server-token` in `server.json`: leave it empty to stay unlisted, or use the key from MafiaHub to announce publicly. AMP never shows the key in status output. The public-facing name is not a documented ArcaneMP `server.json`, command-line, or environment setting, so there is no AMP Server Name field.
+
+MafiaHub's authenticated dashboard and public directory are linked in [Getting Started](docs/GETTING-STARTED.md). The official Kingdoms Connected guide documents editable registration name, region, logo, website and Discord metadata for that game, but ArcaneMP's public hosting guide does not confirm which of those dashboard fields apply to HogwartsMP. Inspect the existing ArcaneMP registration while signed in; do not create a duplicate or assume the push key is an account-management credential. The same guide explains what can be checked locally versus what needs a public listing check.
+
 ## Frameworks
 
 `Framework → General → Selected framework` is the canonical selector. Selection alone does not install or start a framework. Keep Foundation and Academy toggles off for a vanilla first start.

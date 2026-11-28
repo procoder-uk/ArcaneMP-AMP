@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Expand the MafiaHub listing investigation. Document ArcaneMP's token-only runtime settings, the authenticated dashboard boundary, local information API limits, manual registration/listing checks, and the distinction between ArcaneMP documentation and KCDC's documented registration metadata. No speculative AMP fields, management API calls, or listing diagnostics were added.
 - Audit ArcaneMP server identity against its current configuration reference, official hosting example and masterlist guide. Confirmed that no server-name override or editable listing metadata fields are documented; do not add a nonfunctional AMP Server Name field or guessed JSON property. Document supported visibility via `server-token` and preserve existing unrecognized `server.json` metadata.
 - Rename the user-facing AMP application and Create Instance template to **Hogwarts Legacy MP** while retaining ArcaneMP as the underlying server software.
 - Populate AMP-supported subcategories for Getting Started, Database and Arcane Admin so their single-tab settings render. Use verified Material icon identifiers and numeric subcategory ordering; preserve all 160 field records and runtime metadata.
